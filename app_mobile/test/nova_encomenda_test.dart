@@ -41,7 +41,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Encomendas'), findsOneWidget);
     }
-    final entrada = find.text(aPartirDePedidos ? 'Novo' : 'Nova Encomenda');
+    // A Nova encomenda abre-se pelo "Novo" da barra de baixo.
+    final entrada = find.text('Novo');
     await tester.ensureVisible(entrada);
     await tester.tap(entrada);
     await tester.pumpAndSettle();
