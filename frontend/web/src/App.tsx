@@ -22,6 +22,8 @@ import ClinicDesktopDashboard, {
 import PublicLanding from './views/institucional/PublicLanding'
 import { ThemeToggle } from './theme'
 import { useMockWorkState } from './mockWorkStore'
+import { pedido } from './api'
+import { paraUser, type UtilizadorSessaoApi } from './conversoes'
 import { AppIcon, type IconName } from './components/icons'
 
 // ─── Nav config ───────────────────────────────────────────────────────────────
@@ -494,6 +496,8 @@ function DesktopAdminGuard({ onLogout }: { onLogout: () => void }) {
 export default function App() {
   useMockWorkState()
   const [user, setUser] = useState<User | null>(null)
+  // true enquanto se pergunta à API se já há sessão (ao abrir o site)
+  const [checkingSession, setCheckingSession] = useState(true)
   const [activeSection, setActiveSection] = useState<AppSection>('dashboard')
   const [selectedWorkId, setSelectedWorkId] = useState<string | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -506,6 +510,15 @@ export default function App() {
   const isTabletLayout = windowWidth >= 768 && windowWidth < 1024
   const sidebarCollapsed = isTabletLayout
   const showHamburger = isMobileLayout
+
+  // Ao abrir o site: GET /sessao. Se o cookie da sessão ainda servir, entra logo;
+  // se responder 401 (sem sessão ou já expirou), mostra o site e o login.
+  useEffect(() => {
+    pedido<UtilizadorSessaoApi>('GET', '/sessao')
+      .then((utilizador) => setUser(paraUser(utilizador)))
+      .catch(() => setUser(null))
+      .finally(() => setCheckingSession(false))
+  }, [])
 
   useEffect(() => {
     const onHashChange = () => setRoute(window.location.hash || '#/')
@@ -583,6 +596,17 @@ export default function App() {
     )
   }
 
+  // Terminar sessão: DELETE /sessao apaga o cookie
+  const handleLogout = async () => {
+    await pedido('DELETE', '/sessao').catch(() => undefined)
+    setUser(null)
+    navigate('#/entrar')
+  }
+
+  if (checkingSession) {
+    return <div className="min-h-screen bg-[var(--paper)]" />
+  }
+
   if (!user && (route === '#/' || route === '#' || route === '')) {
     return <PublicLanding onPortal={() => navigate('#/entrar')} />
   }
@@ -591,14 +615,7 @@ export default function App() {
     return <Login onLogin={handleLabLogin} onBack={() => navigate('#/')} />
 
   if (user.role === 'admin' && adminDesktopBlocked) {
-    return (
-      <DesktopAdminGuard
-        onLogout={() => {
-          setUser(null)
-          navigate('#/entrar')
-        }}
-      />
-    )
+    return <DesktopAdminGuard onLogout={handleLogout} />
   }
 
   const handleSelectWork = (id: string) => {
@@ -656,10 +673,7 @@ export default function App() {
             : activeSection
       }
       onNav={handleNav}
-      onLogout={() => {
-        setUser(null)
-        navigate('#/entrar')
-      }}
+      onLogout={handleLogout}
       collapsed={isMobileLayout ? false : sidebarCollapsed}
       onClose={() => setDrawerOpen(false)}
     />

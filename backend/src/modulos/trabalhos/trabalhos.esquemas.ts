@@ -6,6 +6,7 @@ import { camposTrabalho } from '../ordens/ordens.esquemas.ts';
 const etiqueta = ['Trabalhos'];
 
 const textoOuNulo = { type: ['string', 'null'] };
+const dataOuNula = { type: ['string', 'null'], format: 'date' };
 const momentoOuNulo = { type: ['string', 'null'], format: 'date-time' };
 
 // Uma etapa da produção de um trabalho, tal como vem da vista vw_etapa_trabalho.
@@ -42,12 +43,23 @@ export const esquemaTrabalhoEmProducao = {
     cliente: { type: 'string', description: 'Nome da clínica.' },
     nome_paciente: textoOuNulo,
     estado_ordem: { type: 'string' },
-    prazo_entrega: { type: ['string', 'null'], format: 'date' },
+    prazo_entrega: dataOuNula,
+    // Mais dados da ordem, para os ecrãs do laboratório não terem de a pedir à parte
+    cliente_id: { type: 'integer' },
+    nome_medico_responsavel: { type: 'string' },
+    sexo_paciente: { ...textoOuNulo, description: 'M ou F.' },
+    idade_paciente: { type: ['integer', 'null'] },
+    data_proxima_consulta: dataOuNula,
+    observacoes: { ...textoOuNulo, description: 'Instruções clínicas da ordem.' },
+    criado_por: { type: 'string', description: 'Nome de quem criou a ordem.' },
+    data_criacao: { type: 'string', format: 'date-time', description: 'Quando a ordem foi criada.' },
     etapas: { type: 'array', items: { $ref: 'EtapaTrabalho#' } },
   },
   required: [
     'id', 'ordem_trabalho_id', 'tipo_trabalho', 'natureza', 'cor', 'dentes', 'etapa_atual',
-    'cliente', 'nome_paciente', 'estado_ordem', 'prazo_entrega', 'etapas',
+    'cliente', 'nome_paciente', 'estado_ordem', 'prazo_entrega',
+    'cliente_id', 'nome_medico_responsavel', 'sexo_paciente', 'idade_paciente', 'data_proxima_consulta',
+    'observacoes', 'criado_por', 'data_criacao', 'etapas',
   ],
 };
 
