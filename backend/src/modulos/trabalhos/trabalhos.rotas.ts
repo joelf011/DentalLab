@@ -14,7 +14,7 @@ import {
 
 // Rotas dos trabalhos e da sua produção (cada trabalho pertence a uma ordem: ex.: a coroa de um paciente).
 // Os trabalhos criam-se com a encomenda (POST /ordens), e cada um recebe as etapas do seu tipo.
-// Ler: vistas vw_trabalho, vw_ordem_trabalho e vw_etapa_trabalho.
+// Ler: vista vw_trabalho_producao (cada trabalho já traz os dados da ordem e as etapas) e vw_etapa_trabalho.
 // Escrever: fn_trabalho_crud, fn_etapa_trabalho_crud, pr_iniciar_etapa, pr_concluir_etapa e pr_mudar_estado_ordem.
 // Tudo isto é do laboratório: a clínica nunca vê as etapas de produção.
 // As regras dos dados estão em trabalhos.esquemas.ts.
@@ -33,34 +33,10 @@ interface DadosConclusao {
   destino: 'avancar' | 'prova';
 }
 
-// Os trabalhos, com os dados da sua ordem (as duas vistas juntas pelo id da ordem)
-const SQL_TRABALHOS = `
-  SELECT t.*, o.cliente, o.nome_paciente, o.estado AS estado_ordem, o.prazo_entrega,
-         o.cliente_id, o.nome_medico_responsavel, o.sexo_paciente, o.idade_paciente,
-         o.data_proxima_consulta, o.observacoes, o.criado_por, o.data_criacao
-  FROM vw_trabalho t
-  JOIN vw_ordem_trabalho o ON o.id = t.ordem_trabalho_id`;
-
-// Junta a cada trabalho as suas etapas, pela ordem (uma só consulta para todos os trabalhos)
-async function juntarEtapas(trabalhos: Record<string, unknown>[]) {
-  if (trabalhos.length === 0) {
-    return trabalhos;
-  }
-  const ids = trabalhos.map((trabalho) => trabalho.id);
-  const resultado = await bd.query('SELECT * FROM vw_etapa_trabalho WHERE trabalho_id = ANY($1) ORDER BY ordem', [ids]);
-  for (const trabalho of trabalhos) {
-    trabalho.etapas = resultado.rows.filter((etapa) => etapa.trabalho_id === trabalho.id);
-  }
-  return trabalhos;
-}
-
 // Uma etapa de um trabalho, com o id da ordem (para mudar o estado da ordem ao mandar para prova)
 async function obterEtapa(id: number) {
   const resultado = await bd.query(
-    `SELECT et.id, et.trabalho_id, et.ordem, et.responsavel_id, t.ordem_trabalho_id
-     FROM vw_etapa_trabalho et
-     JOIN vw_trabalho t ON t.id = et.trabalho_id
-     WHERE et.id = $1`,
+    'SELECT id, trabalho_id, ordem, responsavel_id, ordem_trabalho_id FROM vw_etapa_trabalho WHERE id = $1',
     [id],
   );
   return resultado.rows[0];
@@ -78,23 +54,22 @@ export async function rotasTrabalhos(app: FastifyInstance) {
   app.get('/trabalhos', { schema: listarTrabalhos, preHandler: laboratorio }, async (request) => {
     const { abertos } = request.query as { abertos?: boolean };
     const resultado = await bd.query(
-      `${SQL_TRABALHOS}
-       WHERE NOT $1 OR o.estado NOT IN ('Concluído', 'Entregue', 'Rejeitado')
-       ORDER BY o.prazo_entrega NULLS LAST, t.id`,
+      `SELECT * FROM vw_trabalho_producao
+       WHERE NOT $1 OR ordem_aberta
+       ORDER BY prazo_entrega NULLS LAST, id`,
       [abertos === true],
     );
-    return juntarEtapas(resultado.rows);
+    return resultado.rows;
   });
 
   // GET /api/v1/trabalhos/1: um trabalho, com as etapas
   app.get('/trabalhos/:id', { schema: obterTrabalho, preHandler: laboratorio }, async (request, reply) => {
     const { id } = request.params as { id: number };
-    const resultado = await bd.query(`${SQL_TRABALHOS} WHERE t.id = $1`, [id]);
+    const resultado = await bd.query('SELECT * FROM vw_trabalho_producao WHERE id = $1', [id]);
     if (resultado.rows.length === 0) {
       return enviarErro(reply, 404, 'O trabalho não existe.');
     }
-    const [trabalho] = await juntarEtapas(resultado.rows);
-    return trabalho;
+    return resultado.rows[0];
   });
 
   // PATCH /api/v1/trabalhos/1: o Administrador altera um trabalho (só os campos que vierem)

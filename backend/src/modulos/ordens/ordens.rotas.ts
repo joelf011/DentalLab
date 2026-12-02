@@ -16,7 +16,7 @@ import {
 
 // Rotas das ordens de trabalho: as "encomendas" que a clínica envia ao laboratório.
 // Uma ordem é um paciente com um ou mais trabalhos (ex.: uma coroa e uma ponte).
-// Ler: vistas vw_ordem_trabalho e vw_trabalho.
+// Ler: vista vw_ordem_trabalho (cada ordem já traz os seus trabalhos, sem as etapas de produção).
 // Escrever: fn_ordem_trabalho_crud, fn_trabalho_crud, pr_aceitar_ordem e pr_mudar_estado_ordem.
 // A clínica só vê as suas ordens, e nunca as etapas de produção (são internas do laboratório).
 // As regras dos dados estão em ordens.esquemas.ts.
@@ -46,22 +46,6 @@ interface DadosEncomenda extends DadosOrdem {
   trabalhos: TrabalhoNovo[];
 }
 
-// Junta a cada ordem os seus trabalhos (vista vw_trabalho), com uma só consulta para todas as ordens.
-// Para a clínica, a etapa_atual vai a null: as etapas de produção são internas do laboratório.
-async function juntarTrabalhos(ordens: Record<string, unknown>[], eClinica: boolean) {
-  if (ordens.length === 0) {
-    return ordens;
-  }
-  const ids = ordens.map((ordem) => ordem.id);
-  const resultado = await bd.query('SELECT * FROM vw_trabalho WHERE ordem_trabalho_id = ANY($1) ORDER BY id', [ids]);
-  for (const ordem of ordens) {
-    ordem.trabalhos = resultado.rows
-      .filter((trabalho) => trabalho.ordem_trabalho_id === ordem.id)
-      .map((trabalho) => (eClinica ? { ...trabalho, etapa_atual: null } : trabalho));
-  }
-  return ordens;
-}
-
 export async function rotasOrdens(app: FastifyInstance) {
   // Esquemas com nome, usados pelas respostas das leituras
   app.addSchema(esquemaTrabalho);
@@ -75,6 +59,7 @@ export async function rotasOrdens(app: FastifyInstance) {
     const { estado } = request.query as { estado?: string };
     const eClinica = request.user.cargo === 'Cliente';
     // "$1 IS NULL OR ..." quer dizer: se o filtro não vier, não filtra.
+    // Cada ordem já traz os seus trabalhos (coluna trabalhos da vista).
     const resultado = await bd.query(
       `SELECT * FROM vw_ordem_trabalho
        WHERE ($1::bigint IS NULL OR cliente_id = $1)
@@ -82,7 +67,7 @@ export async function rotasOrdens(app: FastifyInstance) {
        ORDER BY data_criacao DESC`,
       [eClinica ? request.user.cliente_id : null, estado ?? null],
     );
-    return juntarTrabalhos(resultado.rows, eClinica);
+    return resultado.rows;
   });
 
   // GET /api/v1/ordens/1: uma ordem, com os seus trabalhos
@@ -95,8 +80,7 @@ export async function rotasOrdens(app: FastifyInstance) {
     if (!ordem || (eClinica && ordem.cliente_id !== request.user.cliente_id)) {
       return enviarErro(reply, 404, 'A ordem de trabalho não existe.');
     }
-    const [comTrabalhos] = await juntarTrabalhos([ordem], eClinica);
-    return comTrabalhos;
+    return ordem;
   });
 
   // POST /api/v1/ordens: cria a encomenda (a ordem e os seus trabalhos, tudo de uma vez)

@@ -230,6 +230,17 @@ AS $BODY$
 $BODY$;
 
 
+-- O password_hash de uma conta ativa, pelo id (para mudar ou recuperar a palavra-passe,
+-- quando já se sabe quem é). Se a conta não existir ou estiver desativada, devolve NULL.
+CREATE OR REPLACE FUNCTION public.fn_utilizador_password_hash(
+    p_utilizador_id bigint)
+RETURNS character varying
+LANGUAGE 'sql'
+AS $BODY$
+    SELECT password_hash FROM utilizador WHERE id = p_utilizador_id AND ativo;
+$BODY$;
+
+
 -- (origem: crud/crud_cargo_utilizador.sql)
 -- registo de clínica
 

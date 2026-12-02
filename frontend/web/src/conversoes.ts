@@ -73,7 +73,13 @@ export interface EtapaTrabalhoApi {
   data_inicio: string | null
   data_conclusao: string | null
   estado: 'Por iniciar' | 'Em curso' | 'Concluída'
+  ordem_trabalho_id: number
 }
+
+// Situação do prazo de entrega, calculada na BD: Urgente até 2 dias, Próximo até 7.
+// null: a ordem ainda não tem prazo, ou já acabou.
+export type SituacaoPrazo =
+  'Atrasado' | 'Urgente' | 'Próximo' | 'No prazo' | null
 
 // Um trabalho como o laboratório o vê (GET /trabalhos), com os dados da ordem e as etapas
 export interface TrabalhoApi {
@@ -96,18 +102,22 @@ export interface TrabalhoApi {
   observacoes: string | null
   criado_por: string
   data_criacao: string
+  referencia: string // LCD-2026-0001
+  dias_para_prazo: number | null
+  situacao_prazo: SituacaoPrazo
+  ordem_aberta: boolean
+  responsavel_atual_id: number | null // quem tem a etapa atual (null: está disponível)
+  responsavel_atual: string | null
   etapas: EtapaTrabalhoApi[]
 }
 
-// Um trabalho dentro de uma ordem (GET /ordens)
+// Um trabalho dentro de uma ordem (GET /ordens). Sem as etapas de produção (são internas do laboratório).
 export interface TrabalhoDaOrdemApi {
   id: number
-  ordem_trabalho_id: number
   tipo_trabalho: string
   natureza: 'FISICO' | 'DIGITAL'
   cor: string | null
   dentes: number[]
-  etapa_atual: string | null // vem sempre a null para a clínica
 }
 
 // Uma ordem de trabalho (GET /ordens), com os seus trabalhos
@@ -133,6 +143,10 @@ export interface OrdemApi {
   motivo_rejeicao: string | null
   cliente_id: number
   estado_ordem_id: number
+  referencia: string // LCD-2026-0001
+  estado_cliente: 'Iniciar' | 'Processamento' | 'Concluído' | 'Rejeitado'
+  dias_para_prazo: number | null
+  situacao_prazo: SituacaoPrazo
   trabalhos: TrabalhoDaOrdemApi[]
 }
 
@@ -181,12 +195,6 @@ function paraEstadoEtapa(estado: EtapaTrabalhoApi['estado']): StepStatus {
   return 'nao_iniciado'
 }
 
-// A referência que o site mostra: LCD-<ano>-<número da ordem com 4 algarismos>
-export function referenciaOrdem(ordemId: number, dataCriacao: string) {
-  const ano = new Date(dataCriacao).getFullYear()
-  return `LCD-${ano}-${String(ordemId).padStart(4, '0')}`
-}
-
 function paraEtapa(etapa: EtapaTrabalhoApi): WorkOrderStep {
   return {
     id: String(etapa.id),
@@ -204,11 +212,9 @@ function paraEtapa(etapa: EtapaTrabalhoApi): WorkOrderStep {
 
 // Um trabalho do laboratório (GET /trabalhos ou GET /trabalhos/:id)
 export function paraWorkOrder(trabalho: TrabalhoApi): WorkOrder {
-  // A etapa atual é a primeira por concluir: o seu responsável é o do trabalho
-  const atual = trabalho.etapas.find((etapa) => etapa.estado !== 'Concluída')
   return {
     id: String(trabalho.id),
-    ref: referenciaOrdem(trabalho.ordem_trabalho_id, trabalho.data_criacao),
+    ref: trabalho.referencia,
     clienteId: String(trabalho.cliente_id),
     clienteName: trabalho.cliente,
     medico: trabalho.nome_medico_responsavel,
@@ -225,10 +231,10 @@ export function paraWorkOrder(trabalho: TrabalhoApi): WorkOrder {
     prazo: trabalho.prazo_entrega ?? '',
     status: paraEstadoTrabalho(trabalho.estado_ordem),
     etapaAtual: trabalho.etapa_atual ?? '',
-    responsavelId: atual?.responsavel_id
-      ? String(atual.responsavel_id)
+    responsavelId: trabalho.responsavel_atual_id
+      ? String(trabalho.responsavel_atual_id)
       : undefined,
-    responsavelName: atual?.responsavel ?? undefined,
+    responsavelName: trabalho.responsavel_atual ?? undefined,
     dentes: trabalho.dentes,
     descricao: trabalho.observacoes ?? '',
     criadoEm: trabalho.data_criacao,
@@ -242,7 +248,7 @@ export function paraWorkOrder(trabalho: TrabalhoApi): WorkOrder {
 export function paraWorkOrders(ordem: OrdemApi): WorkOrder[] {
   return ordem.trabalhos.map((trabalho) => ({
     id: String(trabalho.id),
-    ref: referenciaOrdem(ordem.id, ordem.data_criacao),
+    ref: ordem.referencia,
     clienteId: String(ordem.cliente_id),
     clienteName: ordem.cliente,
     medico: ordem.nome_medico_responsavel,
@@ -258,7 +264,7 @@ export function paraWorkOrders(ordem: OrdemApi): WorkOrder[] {
     proximaConsulta: ordem.data_proxima_consulta ?? '',
     prazo: ordem.prazo_entrega ?? '',
     status: paraEstadoTrabalho(ordem.estado),
-    etapaAtual: trabalho.etapa_atual ?? '',
+    etapaAtual: '',
     dentes: trabalho.dentes,
     descricao: ordem.observacoes ?? '',
     criadoEm: ordem.data_criacao,
