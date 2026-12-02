@@ -29,6 +29,9 @@ export const configuracao = {
     database: process.env.DB_NAME,
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
+    // Ligação cifrada (SSL): obrigatória numa BD na internet, como a do Supabase (DB_SSL=true).
+    // Cifra a ligação, mas não confirma o certificado do servidor (o Supabase usa um certificado próprio).
+    ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
   },
   jwt: {
     // Segredo para assinar os tokens de login. Está no .env e nunca vai para o Git.

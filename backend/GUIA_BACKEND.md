@@ -125,6 +125,9 @@ app.post('/etapas', { schema: criarEtapa, preHandler: exigirCargo('Administrador
 
 ### 3.3 Atualizar a BD de alguém sem apagar os dados
 
+Cada mudança da BD leva um ficheiro em `ModelosBaseDeDados/atualizacoes/`, que põe uma BD já criada igual à nova
+(como fazer: [ModelosBaseDeDados/README.md](../ModelosBaseDeDados/README.md#mudar-a-base-de-dados)). O que lá se põe:
+
 - `02_vistas.sql`, `03_funcoes.sql` e `04_procedimentos.sql` podem correr-se outra vez por inteiro (são `CREATE OR REPLACE`).
 - No `05_triggers.sql`, as funções dos triggers também. Mas o `CREATE TRIGGER` dá erro se o trigger já existir: um trigger novo corre-se à parte, com `DROP TRIGGER IF EXISTS ...` antes.
 - Tabelas novas ou colunas novas numa tabela (`01`) precisam de um `ALTER TABLE` próprio.

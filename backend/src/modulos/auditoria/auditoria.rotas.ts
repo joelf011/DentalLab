@@ -15,11 +15,12 @@ interface FiltrosAtividades {
   ate?: string;
   utilizador_id?: number;
   entidade?: string;
+  tipo_acao?: string;
   pesquisa?: string;
 }
 
 export async function rotasAuditoria(app: FastifyInstance) {
-  // GET /api/v1/auditoria?pagina=1&tamanho=50&de=2026-11-01&pesquisa=ordem
+  // GET /api/v1/auditoria?pagina=1&tamanho=50&de=2026-11-01&tipo_acao=Estado&pesquisa=ordem
   app.get('/auditoria', { schema: listarAtividades, preHandler: exigirCargo('Administrador') }, async (request) => {
     const filtros = request.query as FiltrosAtividades;
 
@@ -31,20 +32,22 @@ export async function rotasAuditoria(app: FastifyInstance) {
         AND ($2::date IS NULL OR data_hora < $2::date + 1)
         AND ($3::bigint IS NULL OR utilizador_id = $3)
         AND ($4::text IS NULL OR entidade_afetada = $4)
-        AND ($5::text IS NULL OR descricao ILIKE '%' || $5 || '%' OR autor ILIKE '%' || $5 || '%')`;
+        AND ($5::text IS NULL OR descricao ILIKE '%' || $5 || '%' OR autor ILIKE '%' || $5 || '%')
+        AND ($6::text IS NULL OR tipo_acao = $6)`;
     const valores = [
       filtros.de ?? null,
       filtros.ate ?? null,
       filtros.utilizador_id ?? null,
       filtros.entidade ?? null,
       filtros.pesquisa ?? null,
+      filtros.tipo_acao ?? null,
     ];
 
     const total = await bd.query(`SELECT count(*) AS total FROM vw_registo_auditoria ${condicoes}`, valores);
     const pagina = await bd.query(
       `SELECT * FROM vw_registo_auditoria ${condicoes}
        ORDER BY data_hora DESC, id DESC
-       LIMIT $6 OFFSET $7`,
+       LIMIT $7 OFFSET $8`,
       [...valores, filtros.tamanho, (filtros.pagina - 1) * filtros.tamanho],
     );
     return {

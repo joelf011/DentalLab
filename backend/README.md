@@ -43,6 +43,19 @@ A base de dados chama-se **`abd_lab_cd`**. Para a criar:
 
 Como mudar a BD, e o que é cada ficheiro: ver [ModelosBaseDeDados/README.md](../ModelosBaseDeDados/README.md).
 
+## Base de dados no Supabase
+
+A BD partilhada do grupo está no Supabase (criada com o mesmo `script_completo.sql`). Para a API a usar:
+
+1. No Supabase, **Connect → Session pooler**: copiar o host, a porta, o utilizador e a base de dados para o `.env` (exemplo no `.env.example`).
+2. `DB_SSL=true` no `.env`: o Supabase só aceita ligações cifradas.
+3. Em **Project Settings → Data API**, desligar o **Data API**. O Supabase publica sozinho as tabelas do esquema `public` numa API dele; o DentalLab não a usa (tem a sua), e ligada expunha as tabelas a quem tivesse a chave do projeto.
+
+Cuidados, por ser partilhada:
+
+- Desenvolve-se e testa-se na BD do próprio PC. Na do Supabase só entram as mudanças que já estão na `main`, com os ficheiros de `ModelosBaseDeDados/atualizacoes/` (pela ordem e uma só vez).
+- O administrador criado pelo `06_dados_iniciais.sql` tem a palavra-passe que está neste README. Antes de pôr o site ou a app a usar esta BD, muda-se (`PUT /api/v1/conta/palavra-passe`).
+
 ## Organização
 
 ```text
@@ -281,7 +294,7 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `GET /api/v1/utilizadores` | Lista as contas; `?por_aprovar=true` só as que estão à espera de aprovação (Administrador) |
 | `GET /api/v1/utilizadores/:id` | Mostra uma conta (Administrador) |
 | `POST /api/v1/utilizadores` | Cria uma conta já aprovada: `{ "nome", "email", "cargo_id", "cliente_id", "password" }`; a palavra-passe é temporária (Administrador) |
-| `PATCH /api/v1/utilizadores/:id` | Altera uma conta (só os campos que vierem); com `"password"`, define uma nova palavra-passe temporária (Administrador) |
+| `PATCH /api/v1/utilizadores/:id` | Altera uma conta (só os campos que vierem); com `"password"`, define uma nova palavra-passe temporária; `"ausente"` marca uma pessoa do laboratório como ausente (Administrador) |
 | `DELETE /api/v1/utilizadores/:id` | Desativa uma conta ou recusa um registo; não pode ser a própria (Administrador) |
 | `POST /api/v1/utilizadores/:id/aprovar` | Aprova uma conta à espera (Administrador) |
 | `GET /api/v1/tipos-trabalho` | Tipos de trabalho: o Administrador vê todos, os outros só os ativos (login) |
@@ -317,8 +330,8 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `GET /api/v1/ordens/:id/ficheiros` | Ficheiros da ordem (Cliente: só as suas) |
 | `GET /api/v1/trabalhos/:id/ficheiros` | Ficheiros do trabalho (laboratório) |
 | `GET /api/v1/ficheiros/:id` | Descarrega o ficheiro, com o nome original |
-| `GET /api/v1/auditoria` | Registo de Atividades, por páginas: `?pagina`, `tamanho`, `de`, `ate`, `utilizador_id`, `entidade`, `pesquisa` (Administrador) |
-| `GET /api/v1/colaboradores` | Pessoas ativas do laboratório, para atribuir etapas (laboratório) |
+| `GET /api/v1/auditoria` | Registo de Atividades, por páginas: `?pagina`, `tamanho`, `de`, `ate`, `utilizador_id`, `entidade`, `tipo_acao`, `pesquisa` (Administrador) |
+| `GET /api/v1/colaboradores` | Pessoas ativas do laboratório, com o `ausente`, para atribuir etapas (laboratório) |
 | `POST /api/v1/contactos` | Público. Formulário de contacto do site: `{ "clinica", "nome", "email", "telefone", "assunto", "mensagem" }`. Vai por email para o laboratório; 503 se o email falhar |
 
 ## Comandos

@@ -85,7 +85,8 @@ $BODY$;
 -- (origem: crud/crud_cargo_utilizador.sql)
 -- A password chega já em hash (gerado pela aplicação), nunca em texto simples.
 -- p_aprovado_por aprova a conta. DELETE desativa a conta (ativo = FALSE);
--- UPDATE com p_ativo = TRUE reativa-a.
+-- UPDATE com p_ativo = TRUE reativa-a. p_ausente marca uma pessoa do laboratório
+-- como ausente (TRUE) ou de volta (FALSE).
 CREATE OR REPLACE FUNCTION public.fn_utilizador_crud(
     p_operacao            character varying,
     p_id                  bigint,
@@ -96,7 +97,8 @@ CREATE OR REPLACE FUNCTION public.fn_utilizador_crud(
     p_password_hash       character varying DEFAULT NULL,
     p_password_temporaria boolean           DEFAULT NULL,
     p_ativo               boolean           DEFAULT NULL,
-    p_aprovado_por        bigint            DEFAULT NULL)
+    p_aprovado_por        bigint            DEFAULT NULL,
+    p_ausente             boolean           DEFAULT NULL)
 RETURNS bigint
 LANGUAGE 'plpgsql'
 AS $BODY$
@@ -158,6 +160,7 @@ BEGIN
             password_hash       = COALESCE(p_password_hash, password_hash),
             password_temporaria = COALESCE(p_password_temporaria, password_temporaria),
             ativo               = COALESCE(p_ativo, ativo),
+            ausente             = COALESCE(p_ausente, ausente),
             aprovado_por        = COALESCE(p_aprovado_por, aprovado_por),
             data_aprovacao      = CASE WHEN p_aprovado_por IS NOT NULL THEN now()
                                        ELSE data_aprovacao END
@@ -184,6 +187,10 @@ BEGIN
             RAISE EXCEPTION 'Um utilizador com o cargo Cliente tem de ter um cliente associado';
         ELSIF v_cargo <> 'Cliente' AND v_cliente IS NOT NULL THEN
             RAISE EXCEPTION 'Só os utilizadores com o cargo Cliente podem ter cliente associado';
+        END IF;
+
+        IF v_cargo = 'Cliente' AND p_ausente THEN
+            RAISE EXCEPTION 'Só as pessoas do laboratório podem ficar ausentes';
         END IF;
     END IF;
 

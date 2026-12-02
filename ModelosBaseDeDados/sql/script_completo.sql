@@ -88,6 +88,8 @@ CREATE TABLE utilizador (
     -- obriga a definir nova password no próximo login
     password_temporaria  BOOLEAN NOT NULL DEFAULT FALSE,
     ativo           BOOLEAN      NOT NULL DEFAULT TRUE,
+    -- pessoa do laboratório ausente (férias, baixa): não recebe etapas novas
+    ausente         BOOLEAN      NOT NULL DEFAULT FALSE,
     aprovado_por    BIGINT       REFERENCES utilizador (id),
     data_aprovacao  TIMESTAMPTZ,
     criado_em       TIMESTAMPTZ  NOT NULL DEFAULT now(),
@@ -405,7 +407,7 @@ FROM cargo c;
 -- utilizador
 
 -- Não mostra o password_hash.
--- cargo_id e cliente_id estão no fim porque foram acrescentados depois
+-- cargo_id, cliente_id e ausente estão no fim porque foram acrescentados depois
 -- (o CREATE OR REPLACE VIEW só aceita colunas novas no fim).
 CREATE OR REPLACE VIEW vw_utilizador AS
 SELECT u.id, u.nome, u.email,
@@ -413,7 +415,8 @@ SELECT u.id, u.nome, u.email,
        cl.nome      AS cliente,
        u.password_temporaria, u.ativo,
        u.aprovado_por, u.data_aprovacao, u.criado_em,
-       u.cargo_id, u.cliente_id
+       u.cargo_id, u.cliente_id,
+       u.ausente
 FROM utilizador u
 JOIN cargo c         ON c.id = u.cargo_id
 LEFT JOIN cliente cl ON cl.id = u.cliente_id;
@@ -616,6 +619,9 @@ WHERE f.eliminado_em IS NULL;
 -- Cada linha de registo_auditoria (preenchida pelo trigger fn_trg_auditoria), com quem fez a alteração
 -- e uma descrição em português. As ações mais comuns têm uma descrição própria; as outras ficam com uma
 -- descrição geral ("Alterou a clínica n.º 3"). Os valores antes e depois ficam para ver o pormenor.
+-- tipo_acao (no fim, acrescentada depois) agrupa as alterações para o filtro "Ação" do site:
+-- Criação, Atualização, Eliminação, Estado (a ordem mudou de estado, ou uma etapa começou ou acabou)
+-- e Reabertura (uma ordem concluída ou entregue voltou à produção).
 CREATE OR REPLACE VIEW vw_registo_auditoria AS
 SELECT a.id, a.data_hora, a.utilizador_id,
        u.nome       AS autor,
@@ -660,6 +666,10 @@ SELECT a.id, a.data_hora, a.utilizador_id,
                THEN format('%s a conta de %s',
                            CASE WHEN (a.valores_posteriores ->> 'ativo')::boolean THEN 'Reativou' ELSE 'Desativou' END,
                            a.valores_posteriores ->> 'nome')
+           WHEN a.entidade_afetada = 'utilizador' AND a.acao = 'UPDATE'
+                AND a.valores_anteriores ->> 'ausente' <> a.valores_posteriores ->> 'ausente'
+               THEN format('Marcou %s como %s', a.valores_posteriores ->> 'nome',
+                           CASE WHEN (a.valores_posteriores ->> 'ausente')::boolean THEN 'ausente' ELSE 'disponível' END)
 
            -- clínicas
            WHEN a.entidade_afetada = 'cliente' AND a.acao = 'INSERT'
@@ -692,7 +702,23 @@ SELECT a.id, a.data_hora, a.utilizador_id,
                        END,
                        a.id_entidade_afetada)
        END AS descricao,
-       a.valores_anteriores, a.valores_posteriores
+       a.valores_anteriores, a.valores_posteriores,
+       CASE
+           WHEN a.entidade_afetada = 'ordem_trabalho' AND a.acao = 'UPDATE'
+                AND ea.designacao IN ('Concluído', 'Entregue')
+                AND ep.designacao NOT IN ('Concluído', 'Entregue', 'Rejeitado')
+               THEN 'Reabertura'
+           WHEN a.entidade_afetada = 'ordem_trabalho' AND a.acao = 'UPDATE'
+                AND ea.id IS DISTINCT FROM ep.id
+               THEN 'Estado'
+           WHEN a.entidade_afetada = 'etapa_trabalho' AND a.acao = 'UPDATE'
+                AND (a.valores_anteriores ->> 'data_inicio' IS DISTINCT FROM a.valores_posteriores ->> 'data_inicio'
+                     OR a.valores_anteriores ->> 'data_conclusao' IS DISTINCT FROM a.valores_posteriores ->> 'data_conclusao')
+               THEN 'Estado'
+           WHEN a.acao = 'INSERT' THEN 'Criação'
+           WHEN a.acao = 'DELETE' THEN 'Eliminação'
+           ELSE 'Atualização'
+       END AS tipo_acao
 FROM registo_auditoria a
 LEFT JOIN utilizador u    ON u.id = a.utilizador_id
 LEFT JOIN cargo c         ON c.id = u.cargo_id
@@ -794,7 +820,8 @@ $BODY$;
 -- (origem: crud/crud_cargo_utilizador.sql)
 -- A password chega já em hash (gerado pela aplicação), nunca em texto simples.
 -- p_aprovado_por aprova a conta. DELETE desativa a conta (ativo = FALSE);
--- UPDATE com p_ativo = TRUE reativa-a.
+-- UPDATE com p_ativo = TRUE reativa-a. p_ausente marca uma pessoa do laboratório
+-- como ausente (TRUE) ou de volta (FALSE).
 CREATE OR REPLACE FUNCTION public.fn_utilizador_crud(
     p_operacao            character varying,
     p_id                  bigint,
@@ -805,7 +832,8 @@ CREATE OR REPLACE FUNCTION public.fn_utilizador_crud(
     p_password_hash       character varying DEFAULT NULL,
     p_password_temporaria boolean           DEFAULT NULL,
     p_ativo               boolean           DEFAULT NULL,
-    p_aprovado_por        bigint            DEFAULT NULL)
+    p_aprovado_por        bigint            DEFAULT NULL,
+    p_ausente             boolean           DEFAULT NULL)
 RETURNS bigint
 LANGUAGE 'plpgsql'
 AS $BODY$
@@ -867,6 +895,7 @@ BEGIN
             password_hash       = COALESCE(p_password_hash, password_hash),
             password_temporaria = COALESCE(p_password_temporaria, password_temporaria),
             ativo               = COALESCE(p_ativo, ativo),
+            ausente             = COALESCE(p_ausente, ausente),
             aprovado_por        = COALESCE(p_aprovado_por, aprovado_por),
             data_aprovacao      = CASE WHEN p_aprovado_por IS NOT NULL THEN now()
                                        ELSE data_aprovacao END
@@ -893,6 +922,10 @@ BEGIN
             RAISE EXCEPTION 'Um utilizador com o cargo Cliente tem de ter um cliente associado';
         ELSIF v_cargo <> 'Cliente' AND v_cliente IS NOT NULL THEN
             RAISE EXCEPTION 'Só os utilizadores com o cargo Cliente podem ter cliente associado';
+        END IF;
+
+        IF v_cargo = 'Cliente' AND p_ausente THEN
+            RAISE EXCEPTION 'Só as pessoas do laboratório podem ficar ausentes';
         END IF;
     END IF;
 
@@ -2191,6 +2224,7 @@ $BODY$;
 --   T6 trg_etapa_trabalho_validar_inicio      etapas só em ordens aceites e pela ordem certa
 --   T7 trg_etapa_trabalho_atualizar_ordem     o progresso das etapas muda o estado da ordem
 --   T8 trg_comentario_data_edicao             data de edição dos comentários
+--   T9 trg_comentario_notificar               avisa a outra parte de uma mensagem nova na ordem
 --
 -- Correr depois de 04_procedimentos.sql.
 -- =====================================================================
@@ -2543,6 +2577,59 @@ CREATE TRIGGER trg_comentario_data_edicao
     FOR EACH ROW
     WHEN (OLD.conteudo IS DISTINCT FROM NEW.conteudo)
     EXECUTE FUNCTION fn_trg_comentario_data_edicao();
+
+
+-- ---------------------------------------------------------------------
+-- T9. Avisar a outra parte de uma mensagem nova na ordem
+-- As mensagens da ordem (ordem_trabalho_id) são a conversa entre a clínica e o laboratório:
+--   * a clínica escreve: avisa os administradores;
+--   * o laboratório escreve: avisa as contas ativas da clínica.
+-- As notas internas de um trabalho (trabalho_id) não avisam ninguém: a clínica não as vê.
+-- ---------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.fn_trg_comentario_notificar()
+RETURNS trigger
+LANGUAGE 'plpgsql'
+AS $BODY$
+DECLARE
+    v_cargo_autor character varying;
+    v_cliente_id  bigint;
+    v_cliente     character varying;
+BEGIN
+    SELECT c.designacao INTO v_cargo_autor
+    FROM utilizador u
+    JOIN cargo c ON c.id = u.cargo_id
+    WHERE u.id = NEW.utilizador_id;
+
+    SELECT o.cliente_id, cl.nome INTO v_cliente_id, v_cliente
+    FROM ordem_trabalho o
+    JOIN cliente cl ON cl.id = o.cliente_id
+    WHERE o.id = NEW.ordem_trabalho_id;
+
+    IF v_cargo_autor = 'Cliente' THEN
+        INSERT INTO notificacao(utilizador_id, ordem_trabalho_id, mensagem)
+        SELECT u.id, NEW.ordem_trabalho_id,
+               format('Nova mensagem de %s na ordem n.º %s.', v_cliente, NEW.ordem_trabalho_id)
+        FROM utilizador u
+        JOIN cargo c ON c.id = u.cargo_id
+        WHERE c.designacao = 'Administrador' AND u.ativo;
+    ELSE
+        INSERT INTO notificacao(utilizador_id, ordem_trabalho_id, mensagem)
+        SELECT u.id, NEW.ordem_trabalho_id,
+               format('Nova mensagem do laboratório na ordem n.º %s.', NEW.ordem_trabalho_id)
+        FROM utilizador u
+        WHERE u.cliente_id = v_cliente_id AND u.ativo;
+    END IF;
+
+    RETURN NULL;
+END;
+$BODY$;
+
+CREATE TRIGGER trg_comentario_notificar
+    AFTER INSERT ON comentario
+    FOR EACH ROW
+    WHEN (NEW.ordem_trabalho_id IS NOT NULL)
+    EXECUTE FUNCTION fn_trg_comentario_notificar();
 
 
 -- #####################################################################
