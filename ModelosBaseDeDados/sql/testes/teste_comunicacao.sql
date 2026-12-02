@@ -1,5 +1,5 @@
 -- Teste das funções da comunicação (03_funcoes.sql): comentários, ficheiros e notificações,
--- e do aviso de mensagem nova (trigger trg_comentario_notificar, 05_triggers.sql).
+-- e dos avisos de mensagem nova e de etapa atribuída (triggers T9 e T10, 05_triggers.sql).
 --
 -- Como usar: abrir no Query Tool da BD abd_lab_cd e correr tudo (F5).
 -- Os resultados aparecem no separador "Messages".
@@ -19,6 +19,8 @@ DECLARE
     v_id       bigint;
     v_tipo     bigint;
     v_clinica  bigint;
+    v_colab    bigint;
+    v_etapa    bigint;
     n          integer;
 BEGIN
     SELECT id INTO v_admin FROM vw_utilizador WHERE cargo = 'Administrador' AND ativo ORDER BY id LIMIT 1;
@@ -110,6 +112,24 @@ BEGIN
                                p_utilizador_id => v_admin, p_conteudo => 'Só para o laboratório.');
     SELECT count(*) INTO n FROM vw_notificacao WHERE utilizador_id = v_clinica AND NOT lida;
     RAISE NOTICE '8. Depois de uma nota interna, avisos à clínica: % (esperado: 1)', n;
+
+    -- 9. Aviso de etapa atribuída
+    SELECT id INTO v_colab FROM vw_utilizador WHERE cargo = 'Colaborador' AND ativo ORDER BY id LIMIT 1;
+    CALL pr_marcar_notificacoes_lidas(v_colab);
+    -- o administrador atribui uma etapa à colaboradora: ela é avisada
+    CALL pr_definir_utilizador(v_admin);
+    SELECT id INTO v_etapa FROM vw_etapa_trabalho WHERE trabalho_id = v_trabalho ORDER BY ordem DESC LIMIT 1;
+    PERFORM fn_etapa_trabalho_crud('UPDATE', v_etapa, p_responsavel_id => v_colab);
+    SELECT count(*) INTO n FROM vw_notificacao
+     WHERE utilizador_id = v_colab AND NOT lida AND mensagem LIKE 'Ficou com a etapa%';
+    RAISE NOTICE '9. Etapa atribuída pelo administrador: avisos à colaboradora: % (esperado: 1)', n;
+    -- a colaboradora fica ela própria com outra etapa: não há aviso
+    CALL pr_definir_utilizador(v_colab);
+    SELECT id INTO v_etapa FROM vw_etapa_trabalho WHERE trabalho_id = v_trabalho ORDER BY ordem DESC OFFSET 1 LIMIT 1;
+    PERFORM fn_etapa_trabalho_crud('UPDATE', v_etapa, p_responsavel_id => v_colab);
+    SELECT count(*) INTO n FROM vw_notificacao
+     WHERE utilizador_id = v_colab AND NOT lida AND mensagem LIKE 'Ficou com a etapa%';
+    RAISE NOTICE '9. Depois de ficar ela própria com outra: avisos: % (esperado: 1)', n;
 
     RAISE NOTICE 'Teste terminado sem problemas.';
 END

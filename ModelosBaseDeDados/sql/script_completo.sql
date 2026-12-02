@@ -457,8 +457,10 @@ SELECT et.id, et.trabalho_id, et.nome, et.ordem,
             WHEN et.data_inicio IS NOT NULL    THEN 'Em curso'
             ELSE 'Por iniciar'
        END AS estado,
-       -- no fim (acrescentado depois): a API confirma quem é o responsável da etapa
-       et.responsavel_id
+       -- no fim (acrescentados depois): a API confirma quem é o responsável da etapa,
+       -- e a ordem (para a mudar para "Em prova" ao concluir)
+       et.responsavel_id,
+       t.ordem_trabalho_id
 FROM etapa_trabalho et
 JOIN trabalho t        ON t.id = et.trabalho_id
 LEFT JOIN utilizador u ON u.id = et.responsavel_id
@@ -496,10 +498,35 @@ SELECT e.id, e.designacao
 FROM estado_ordem e;
 
 
+-- (origem: crud/crud_tipo_trabalho_trabalho.sql)
+-- trabalho
+
+-- Mostra os dentes (trabalho_dente) e a etapa atual (vista vw_trabalho_etapa_atual
+-- do modelo físico). Não mostra trabalhos eliminados.
+CREATE OR REPLACE VIEW vw_trabalho AS
+SELECT t.id, t.ordem_trabalho_id,
+       tt.nome AS tipo_trabalho,
+       t.natureza, t.cor,
+       ARRAY(SELECT d.numero_fdi FROM trabalho_dente d
+             WHERE d.trabalho_id = t.id ORDER BY d.numero_fdi) AS dentes,
+       ea.nome AS etapa_atual
+FROM trabalho t
+JOIN tipo_trabalho tt ON tt.id = t.tipo_trabalho_id
+LEFT JOIN vw_trabalho_etapa_atual ea ON ea.trabalho_id = t.id
+WHERE t.eliminado_em IS NULL;
+
+
 -- (origem: crud/crud_estado_ordem_ordem_trabalho.sql)
 -- ordem_trabalho
 
 -- Não mostra as ordens eliminadas.
+-- No fim (acrescentadas depois), o que o site e a app mostram e assim não têm de calcular:
+--   referencia       o número da ordem que se mostra: LCD-<ano>-<número com 4 algarismos>
+--   estado_cliente   o estado resumido que a clínica vê: Iniciar, Processamento, Concluído (ou Rejeitado)
+--   dias_para_prazo  dias que faltam até ao prazo de entrega (negativo: atrasada), pelo dia de Portugal
+--   situacao_prazo   Atrasado, Urgente (até 2 dias), Próximo (até 7 dias) ou No prazo;
+--                    NULL quando ainda não tem prazo ou já acabou
+--   trabalhos        os trabalhos da ordem, em JSON, sem a etapa de produção (é interna do laboratório)
 CREATE OR REPLACE VIEW vw_ordem_trabalho AS
 SELECT o.id,
        c.nome  AS cliente,
@@ -511,13 +538,58 @@ SELECT o.id,
        o.data_criacao, o.data_aceitacao, o.data_inicio, o.data_conclusao, o.data_entrega,
        o.motivo_espera, o.motivo_rejeicao,
        -- ids no fim (acrescentados depois): a API filtra as ordens de cada clínica e pelo estado
-       o.cliente_id, o.estado_ordem_id
+       o.cliente_id, o.estado_ordem_id,
+       format('LCD-%s-%s', extract(year FROM o.data_criacao AT TIME ZONE 'Europe/Lisbon'),
+              lpad(o.id::text, 4, '0')) AS referencia,
+       CASE
+           WHEN e.designacao IN ('Em avaliação', 'Por iniciar')                  THEN 'Iniciar'
+           WHEN e.designacao IN ('Em processamento', 'Em espera', 'Em prova') THEN 'Processamento'
+           WHEN e.designacao IN ('Concluído', 'Entregue')                     THEN 'Concluído'
+           ELSE e.designacao
+       END AS estado_cliente,
+       o.prazo_entrega - h.hoje AS dias_para_prazo,
+       CASE
+           WHEN o.prazo_entrega IS NULL
+                OR e.designacao IN ('Concluído', 'Entregue', 'Rejeitado') THEN NULL
+           WHEN o.prazo_entrega < h.hoje      THEN 'Atrasado'
+           WHEN o.prazo_entrega - h.hoje <= 2 THEN 'Urgente'
+           WHEN o.prazo_entrega - h.hoje <= 7 THEN 'Próximo'
+           ELSE 'No prazo'
+       END AS situacao_prazo,
+       (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                   'id', t.id, 'tipo_trabalho', t.tipo_trabalho, 'natureza', t.natureza,
+                   'cor', t.cor, 'dentes', t.dentes) ORDER BY t.id), '[]'::jsonb)
+        FROM vw_trabalho t
+        WHERE t.ordem_trabalho_id = o.id) AS trabalhos
 FROM ordem_trabalho o
 JOIN cliente c          ON c.id = o.cliente_id
 JOIN utilizador uc      ON uc.id = o.criado_por
 LEFT JOIN utilizador ua ON ua.id = o.aceite_por
 JOIN estado_ordem e     ON e.id = o.estado_ordem_id
+-- o dia de hoje em Portugal (a BD pode estar noutro fuso horário, como no Supabase)
+CROSS JOIN (SELECT (now() AT TIME ZONE 'Europe/Lisbon')::date AS hoje) h
 WHERE o.eliminado_em IS NULL;
+
+
+-- Um trabalho como o laboratório o vê (GET /trabalhos): o trabalho, os dados da sua ordem,
+-- quem tem a etapa atual e todas as etapas, pela ordem, em JSON.
+-- ordem_aberta: a ordem ainda não acabou (não está Concluída, Entregue nem Rejeitada).
+CREATE OR REPLACE VIEW vw_trabalho_producao AS
+SELECT t.id, t.ordem_trabalho_id, t.tipo_trabalho, t.natureza, t.cor, t.dentes, t.etapa_atual,
+       o.cliente, o.nome_paciente, o.estado AS estado_ordem, o.prazo_entrega,
+       o.cliente_id, o.nome_medico_responsavel, o.sexo_paciente, o.idade_paciente,
+       o.data_proxima_consulta, o.observacoes, o.criado_por, o.data_criacao,
+       o.referencia, o.dias_para_prazo, o.situacao_prazo,
+       o.estado NOT IN ('Concluído', 'Entregue', 'Rejeitado') AS ordem_aberta,
+       ea.responsavel_id AS responsavel_atual_id,
+       u.nome            AS responsavel_atual,
+       (SELECT COALESCE(jsonb_agg(to_jsonb(et) ORDER BY et.ordem), '[]'::jsonb)
+        FROM vw_etapa_trabalho et
+        WHERE et.trabalho_id = t.id) AS etapas
+FROM vw_trabalho t
+JOIN vw_ordem_trabalho o             ON o.id = t.ordem_trabalho_id
+LEFT JOIN vw_trabalho_etapa_atual ea ON ea.trabalho_id = t.id
+LEFT JOIN utilizador u               ON u.id = ea.responsavel_id;
 
 
 -- (origem: crud/crud_tipo_trabalho_trabalho.sql)
@@ -545,24 +617,6 @@ FROM etapa_tipo_trabalho ett
 JOIN etapa e ON e.id = ett.etapa_id
 ORDER BY ett.tipo_trabalho_id, ett.ordem;
 
--- (origem: crud/crud_tipo_trabalho_trabalho.sql)
--- trabalho
-
--- Mostra os dentes (trabalho_dente) e a etapa atual (vista vw_trabalho_etapa_atual
--- do modelo físico). Não mostra trabalhos eliminados.
-CREATE OR REPLACE VIEW vw_trabalho AS
-SELECT t.id, t.ordem_trabalho_id,
-       tt.nome AS tipo_trabalho,
-       t.natureza, t.cor,
-       ARRAY(SELECT d.numero_fdi FROM trabalho_dente d
-             WHERE d.trabalho_id = t.id ORDER BY d.numero_fdi) AS dentes,
-       ea.nome AS etapa_atual
-FROM trabalho t
-JOIN tipo_trabalho tt ON tt.id = t.tipo_trabalho_id
-LEFT JOIN vw_trabalho_etapa_atual ea ON ea.trabalho_id = t.id
-WHERE t.eliminado_em IS NULL;
-
-
 -- ---------------------------------------------------------------------
 -- Comunicação: comentários, notificações e ficheiros
 -- ---------------------------------------------------------------------
@@ -575,7 +629,9 @@ SELECT c.id, c.ordem_trabalho_id, c.trabalho_id,
        c.utilizador_id,
        u.nome      AS autor,
        ca.designacao AS cargo_autor,
-       c.conteudo, c.data_criacao, c.data_edicao
+       c.conteudo, c.data_criacao, c.data_edicao,
+       -- no fim (acrescentado depois): escrito pela clínica (true) ou pelo laboratório (false)
+       ca.designacao = 'Cliente' AS da_clinica
 FROM comentario c
 JOIN utilizador u ON u.id = c.utilizador_id
 JOIN cargo ca     ON ca.id = u.cargo_id
@@ -962,6 +1018,17 @@ AS $BODY$
     FROM utilizador u
     JOIN cargo c ON c.id = u.cargo_id
     WHERE lower(u.email) = lower(p_email);
+$BODY$;
+
+
+-- O password_hash de uma conta ativa, pelo id (para mudar ou recuperar a palavra-passe,
+-- quando já se sabe quem é). Se a conta não existir ou estiver desativada, devolve NULL.
+CREATE OR REPLACE FUNCTION public.fn_utilizador_password_hash(
+    p_utilizador_id bigint)
+RETURNS character varying
+LANGUAGE 'sql'
+AS $BODY$
+    SELECT password_hash FROM utilizador WHERE id = p_utilizador_id AND ativo;
 $BODY$;
 
 
@@ -2225,6 +2292,7 @@ $BODY$;
 --   T7 trg_etapa_trabalho_atualizar_ordem     o progresso das etapas muda o estado da ordem
 --   T8 trg_comentario_data_edicao             data de edição dos comentários
 --   T9 trg_comentario_notificar               avisa a outra parte de uma mensagem nova na ordem
+--   T10 trg_etapa_trabalho_notificar_atribuicao  avisa quem ficou com uma etapa
 --
 -- Correr depois de 04_procedimentos.sql.
 -- =====================================================================
@@ -2630,6 +2698,42 @@ CREATE TRIGGER trg_comentario_notificar
     FOR EACH ROW
     WHEN (NEW.ordem_trabalho_id IS NOT NULL)
     EXECUTE FUNCTION fn_trg_comentario_notificar();
+
+
+-- ---------------------------------------------------------------------
+-- T10. Avisar quem ficou com uma etapa
+-- Quando alguém atribui uma etapa a outra pessoa (ex.: ao concluir a anterior, "atribuir a outro"),
+-- essa pessoa recebe uma notificação. Quem assume a etapa para si não é avisado.
+-- ---------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.fn_trg_etapa_trabalho_notificar_atribuicao()
+RETURNS trigger
+LANGUAGE 'plpgsql'
+AS $BODY$
+DECLARE
+    v_ordem bigint;
+BEGIN
+    -- quem fez a alteração (pr_definir_utilizador); se foi o próprio, não há aviso
+    IF NEW.responsavel_id = NULLIF(current_setting('app.utilizador_id', TRUE), '')::bigint THEN
+        RETURN NULL;
+    END IF;
+
+    SELECT ordem_trabalho_id INTO v_ordem FROM trabalho WHERE id = NEW.trabalho_id;
+
+    INSERT INTO notificacao(utilizador_id, ordem_trabalho_id, trabalho_id, mensagem)
+    VALUES (NEW.responsavel_id, v_ordem, NEW.trabalho_id,
+            format('Ficou com a etapa "%s" do trabalho n.º %s (ordem n.º %s).',
+                   NEW.nome, NEW.trabalho_id, v_ordem));
+
+    RETURN NULL;
+END;
+$BODY$;
+
+CREATE TRIGGER trg_etapa_trabalho_notificar_atribuicao
+    AFTER UPDATE OF responsavel_id ON etapa_trabalho
+    FOR EACH ROW
+    WHEN (NEW.responsavel_id IS NOT NULL AND NEW.responsavel_id IS DISTINCT FROM OLD.responsavel_id)
+    EXECUTE FUNCTION fn_trg_etapa_trabalho_notificar_atribuicao();
 
 
 -- #####################################################################

@@ -22,6 +22,7 @@
 --   T7 trg_etapa_trabalho_atualizar_ordem     o progresso das etapas muda o estado da ordem
 --   T8 trg_comentario_data_edicao             data de edição dos comentários
 --   T9 trg_comentario_notificar               avisa a outra parte de uma mensagem nova na ordem
+--   T10 trg_etapa_trabalho_notificar_atribuicao  avisa quem ficou com uma etapa
 --
 -- Correr depois de 04_procedimentos.sql.
 -- =====================================================================
@@ -427,3 +428,39 @@ CREATE TRIGGER trg_comentario_notificar
     FOR EACH ROW
     WHEN (NEW.ordem_trabalho_id IS NOT NULL)
     EXECUTE FUNCTION fn_trg_comentario_notificar();
+
+
+-- ---------------------------------------------------------------------
+-- T10. Avisar quem ficou com uma etapa
+-- Quando alguém atribui uma etapa a outra pessoa (ex.: ao concluir a anterior, "atribuir a outro"),
+-- essa pessoa recebe uma notificação. Quem assume a etapa para si não é avisado.
+-- ---------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.fn_trg_etapa_trabalho_notificar_atribuicao()
+RETURNS trigger
+LANGUAGE 'plpgsql'
+AS $BODY$
+DECLARE
+    v_ordem bigint;
+BEGIN
+    -- quem fez a alteração (pr_definir_utilizador); se foi o próprio, não há aviso
+    IF NEW.responsavel_id = NULLIF(current_setting('app.utilizador_id', TRUE), '')::bigint THEN
+        RETURN NULL;
+    END IF;
+
+    SELECT ordem_trabalho_id INTO v_ordem FROM trabalho WHERE id = NEW.trabalho_id;
+
+    INSERT INTO notificacao(utilizador_id, ordem_trabalho_id, trabalho_id, mensagem)
+    VALUES (NEW.responsavel_id, v_ordem, NEW.trabalho_id,
+            format('Ficou com a etapa "%s" do trabalho n.º %s (ordem n.º %s).',
+                   NEW.nome, NEW.trabalho_id, v_ordem));
+
+    RETURN NULL;
+END;
+$BODY$;
+
+CREATE TRIGGER trg_etapa_trabalho_notificar_atribuicao
+    AFTER UPDATE OF responsavel_id ON etapa_trabalho
+    FOR EACH ROW
+    WHEN (NEW.responsavel_id IS NOT NULL AND NEW.responsavel_id IS DISTINCT FROM OLD.responsavel_id)
+    EXECUTE FUNCTION fn_trg_etapa_trabalho_notificar_atribuicao();
