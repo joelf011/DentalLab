@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:app_mobile/app_go_router.dart';
+import 'package:app_mobile/autenticacao/janela_palavra_passe.dart';
 import 'package:app_mobile/autenticacao/dados/servidor_autenticacao.dart';
 import 'package:app_mobile/autenticacao/dados/sessao.dart';
 import 'package:app_mobile/comum/tema/cores_app.dart';
@@ -30,6 +31,7 @@ class _PaginaLoginState extends State<PaginaLogin> {
     super.initState();
     _controladorEmail = TextEditingController();
     _controladorPalavraPasse = TextEditingController();
+    _retomarSessao();
   }
 
   @override
@@ -37,6 +39,23 @@ class _PaginaLoginState extends State<PaginaLogin> {
     _controladorEmail.dispose();
     _controladorPalavraPasse.dispose();
     super.dispose();
+  }
+
+  // Ao abrir a app: se o token guardado no telemóvel ainda servir, entra logo.
+  Future<void> _retomarSessao() async {
+    final sessao = await _servidor.retomarSessao();
+    if (sessao == null || !mounted) return;
+    _abrirVista(sessao);
+  }
+
+  // Guarda quem entrou e abre a vista certa.
+  void _abrirVista(Sessao sessao) {
+    Sessao.atual = sessao;
+    if (sessao.perfil == Perfil.cliente) {
+      context.go(Rotas.cliente);
+    } else {
+      context.go(Rotas.colaborador);
+    }
   }
 
   Future<void> _entrar() async {
@@ -58,13 +77,13 @@ class _PaginaLoginState extends State<PaginaLogin> {
         });
         return;
       }
-      // Guarda quem entrou e abre a vista certa.
+      // Conta com palavra-passe provisória: pede logo uma nova.
       Sessao.atual = sessao;
-      if (sessao.perfil == Perfil.cliente) {
-        context.go(Rotas.cliente);
-      } else {
-        context.go(Rotas.colaborador);
+      if (sessao.passwordTemporaria) {
+        await mostrarJanelaPalavraPasse(context);
+        if (!mounted) return;
       }
+      _abrirVista(sessao);
     } on Exception catch (erro) {
       if (!mounted) return;
       setState(() {

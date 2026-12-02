@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:app_mobile/app_go_router.dart';
+import 'package:app_mobile/autenticacao/dados/servidor_autenticacao.dart';
 import 'package:app_mobile/autenticacao/dados/sessao.dart';
 import 'package:app_mobile/colaborador/inicio/pagina_inicio_colaborador.dart';
 import 'package:app_mobile/colaborador/perfil/pagina_perfil.dart';
@@ -36,8 +37,10 @@ class _EcraColaboradorState extends State<EcraColaborador> {
     _selecionarDestino(_separadorOsMeus);
   }
 
-  void _sair() {
-    Sessao.atual = null;
+  // Esquece quem entrou e apaga o token guardado no telemóvel.
+  Future<void> _sair() async {
+    await const ServidorAutenticacao().terminarSessao();
+    if (!mounted) return;
     context.go(Rotas.login);
   }
 

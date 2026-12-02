@@ -1,25 +1,55 @@
-import 'dart:convert';
-
 import 'package:http/http.dart' as http;
 
 import 'package:app_mobile/autenticacao/dados/sessao.dart';
+import 'package:app_mobile/autenticacao/dados/sessao_guardada.dart';
 import 'package:app_mobile/cliente/dados/clinica.dart';
 import 'package:app_mobile/cliente/dados/dados_demo_cliente.dart';
+import 'package:app_mobile/comum/api.dart';
 import 'package:app_mobile/configuracao.dart';
 
-// Pedidos de autenticação: login e registo de clínica.
+// Pedidos de autenticação: login, sessão guardada, registo de clínica e palavra-passe.
 // O url da API vem no construtor e cada pedido é uma tarefa assíncrona.
 class ServidorAutenticacao {
   const ServidorAutenticacao({this.url = urlApi});
 
   final String url;
 
-  // Devolve a sessão, ou null se o e-mail ou a palavra-passe estiverem errados.
-  // Noutros erros (conta por aprovar, sem ligação...) lança uma Exception
-  // com a mensagem a mostrar.
+  // Devolve a sessão, ou null se o e-mail ou a palavra-passe estiverem errados
+  // (só nos dados de demonstração). Com a API, os erros (palavra-passe errada,
+  // conta por aprovar, sem ligação...) lançam uma Exception com a mensagem a mostrar.
   Future<Sessao?> entrar(String identificador, String palavraPasse) async {
     if (usarDadosDemo) return _entrarDemo(identificador, palavraPasse);
-    return _entrarNaApi(identificador, palavraPasse);
+
+    // POST /tokens: {"token": "...", "utilizador": {"id", "nome", "cargo", "cliente_id", "email", "password_temporaria"}}
+    final resposta = await pedidoPost('/tokens', {
+      'email': identificador.trim(),
+      'password': palavraPasse,
+    });
+    final token = resposta['token'] as String;
+    final sessao = await _criarSessao(resposta['utilizador'], token);
+    await SessaoGuardada.guardar(token);
+    return sessao;
+  }
+
+  // Ao abrir a app: se houver um token guardado e ainda servir (GET /sessao),
+  // devolve a sessão sem pedir o login. Senão, devolve null.
+  Future<Sessao?> retomarSessao() async {
+    final token = await SessaoGuardada.ler();
+    if (token == null) return null;
+    try {
+      final utilizador = await _pedirComToken('/sessao', token);
+      return await _criarSessao(utilizador, token);
+    } on Exception {
+      // O token expirou (401) ou não há ligação: pede-se o login.
+      await SessaoGuardada.apagar();
+      return null;
+    }
+  }
+
+  // Termina a sessão: esquece quem entrou e apaga o token guardado.
+  Future<void> terminarSessao() async {
+    Sessao.atual = null;
+    await SessaoGuardada.apagar();
   }
 
   // Regista uma clínica. A conta fica a aguardar validação do laboratório.
@@ -36,23 +66,15 @@ class ServidorAutenticacao {
       await Future<void>.delayed(const Duration(milliseconds: 800));
       return;
     }
-    // POST /api/auth/registo (backend/src/rotas/auth.ts)
-    final resultado = await http.post(
-      Uri.parse('$url/auth/registo'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'nome': nome.trim(),
-        'nif': nif.trim(),
-        'morada_faturacao': morada.trim(),
-        'telefone': telefone.trim(),
-        'email': email.trim(),
-        'password': palavraPasse,
-      }),
-    );
-    if (resultado.statusCode != 201) {
-      final resposta = jsonDecode(resultado.body);
-      throw Exception(resposta['erro'] ?? 'Não foi possível fazer o registo.');
-    }
+    // POST /registos
+    await pedidoPost('/registos', {
+      'nome': nome.trim(),
+      'nif': nif.trim(),
+      'morada_faturacao': morada.trim(),
+      'telefone': telefone.trim(),
+      'email': email.trim(),
+      'password': palavraPasse,
+    });
   }
 
   // Altera a palavra-passe de quem tem sessão.
@@ -63,56 +85,54 @@ class ServidorAutenticacao {
       await Future<void>.delayed(const Duration(milliseconds: 800));
       return;
     }
-    // PUT /api/auth/password (backend/src/rotas/auth.ts)
-    final resultado = await http.put(
-      Uri.parse('$url/auth/password'),
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ${Sessao.atual!.token}',
-      },
-      body: jsonEncode({'password_atual': atual, 'password_nova': nova}),
-    );
-    if (resultado.statusCode != 200) {
-      final resposta = jsonDecode(resultado.body);
-      throw Exception(
-        resposta['erro'] ?? 'Não foi possível alterar a palavra-passe.',
-      );
-    }
+    // PUT /conta/palavra-passe
+    await pedidoPut('/conta/palavra-passe', {
+      'password_atual': atual,
+      'password_nova': nova,
+    });
   }
 
-  // POST /api/auth/login (backend/src/rotas/auth.ts)
-  // Resposta: {"token": "...", "utilizador": {"id", "nome", "cargo", "cliente_id", "email"}}
-  Future<Sessao?> _entrarNaApi(String email, String palavraPasse) async {
-    final resultado = await http.post(
-      Uri.parse('$url/auth/login'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'email': email.trim(), 'password': palavraPasse}),
-    );
-    final resposta = jsonDecode(resultado.body);
-    if (resultado.statusCode == 401) return null;
-    if (resultado.statusCode != 200) {
-      throw Exception(resposta['erro'] ?? 'Não foi possível iniciar sessão.');
-    }
-
-    final utilizador = resposta['utilizador'];
-    final cargo = utilizador['cargo'].toString();
+  // Cria a sessão a partir de quem entrou. Numa clínica, vai também buscar
+  // os dados da clínica (GET /clientes/:id), para mostrar o nome dela.
+  Future<Sessao> _criarSessao(
+    Map<String, dynamic> utilizador,
+    String token,
+  ) async {
+    final cargo = utilizador['cargo'] as String;
     final eCliente = cargo == 'Cliente';
+    Clinica? clinica;
+    if (eCliente) {
+      final dados = await _pedirComToken(
+        '/clientes/${utilizador['cliente_id']}',
+        token,
+      );
+      clinica = Clinica.deJson(dados);
+    }
     return Sessao(
       id: utilizador['id'] as int,
-      nome: utilizador['nome'].toString(),
-      email: utilizador['email'].toString(),
+      nome: utilizador['nome'] as String,
+      email: utilizador['email'] as String,
       cargo: cargo,
       // Colaborador e Administrador entram os dois na vista do colaborador.
       perfil: eCliente ? Perfil.cliente : Perfil.colaborador,
-      clinica: eCliente
-          ? Clinica(
-              id: utilizador['cliente_id'] as int,
-              nome: utilizador['nome'].toString(),
-              email: utilizador['email'].toString(),
-            )
-          : null,
-      token: resposta['token'].toString(),
+      clinica: clinica,
+      token: token,
+      passwordTemporaria: utilizador['password_temporaria'] as bool,
     );
+  }
+
+  // GET com um token que ainda não está na sessão (antes de entrar).
+  Future<dynamic> _pedirComToken(String caminho, String token) async {
+    final http.Response resposta;
+    try {
+      resposta = await http.get(
+        Uri.parse('$url$caminho'),
+        headers: {'Authorization': 'Bearer $token'},
+      );
+    } on http.ClientException {
+      throw Exception('Não foi possível ligar ao servidor. Tente novamente.');
+    }
+    return lerResposta(resposta);
   }
 
   // Contas de demonstração:

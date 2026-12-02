@@ -4,6 +4,7 @@ import 'package:app_mobile/cliente/dados/dados_demo_cliente.dart';
 import 'package:app_mobile/cliente/dados/encomenda.dart';
 import 'package:app_mobile/cliente/dados/encomenda_nova.dart';
 import 'package:app_mobile/cliente/dados/notificacao.dart';
+import 'package:app_mobile/comum/api.dart';
 import 'package:app_mobile/configuracao.dart';
 
 // Pedidos de dados da vista da clínica. O url da API vem no construtor e
@@ -24,8 +25,12 @@ class ServidorCliente {
 
   // GET /api/clientes/:id (vista vw_cliente): dados da clínica de quem tem sessão.
   Future<Clinica> obterClinica() async {
-    await _esperar();
-    return clinicasDemo.firstWhere((clinica) => clinica.id == _clienteId);
+    if (usarDadosDemo) {
+      await _esperar();
+      return clinicasDemo.firstWhere((clinica) => clinica.id == _clienteId);
+    }
+    final dados = await pedidoGet('/clientes/$_clienteId');
+    return Clinica.deJson(dados);
   }
 
   // GET /api/ordens (com os trabalhos e comentários de cada ordem)

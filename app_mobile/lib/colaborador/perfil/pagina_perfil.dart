@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:app_mobile/app_go_router.dart';
+import 'package:app_mobile/autenticacao/dados/servidor_autenticacao.dart';
 import 'package:app_mobile/autenticacao/dados/sessao.dart';
 import 'package:app_mobile/autenticacao/janela_palavra_passe.dart';
 import 'package:app_mobile/comum/tema/cores_app.dart';
@@ -23,8 +24,10 @@ class _PaginaPerfilState extends State<PaginaPerfil> {
     mostrarJanelaPalavraPasse(context);
   }
 
-  void _terminarSessao() {
-    Sessao.atual = null;
+  // Esquece quem entrou e apaga o token guardado no telemóvel.
+  Future<void> _terminarSessao() async {
+    await const ServidorAutenticacao().terminarSessao();
+    if (!mounted) return;
     context.go(Rotas.login);
   }
 
