@@ -20,21 +20,26 @@ const textoOuNulo = { type: ['string', 'null'] };
 const dataOuNula = { type: ['string', 'null'], format: 'date' };
 const momentoOuNulo = { type: ['string', 'null'], format: 'date-time' };
 
-// Um trabalho de uma ordem, tal como vem da vista vw_trabalho
+// Um trabalho de uma ordem (coluna trabalhos da vista vw_ordem_trabalho).
+// Não tem as etapas de produção: são internas do laboratório (ver GET /trabalhos).
 export const esquemaTrabalho = {
   $id: 'Trabalho',
   type: 'object',
   properties: {
     id: { type: 'integer' },
-    ordem_trabalho_id: { type: 'integer' },
     tipo_trabalho: { type: 'string', examples: ['Coroa em zircónia'] },
     natureza: { type: 'string', enum: ['FISICO', 'DIGITAL'] },
     cor: textoOuNulo,
     dentes: { type: 'array', items: { type: 'integer' }, description: 'Numeração FDI.' },
-    etapa_atual: { ...textoOuNulo, description: 'Etapa de produção em curso. Vem sempre a null para a clínica.' },
   },
-  required: ['id', 'ordem_trabalho_id', 'tipo_trabalho', 'natureza', 'cor', 'dentes', 'etapa_atual'],
+  required: ['id', 'tipo_trabalho', 'natureza', 'cor', 'dentes'],
 };
+
+// O estado resumido que a clínica vê (coluna estado_cliente)
+const estadosCliente = ['Iniciar', 'Processamento', 'Concluído', 'Rejeitado'];
+
+// Situação do prazo de entrega (coluna situacao_prazo); null quando não há prazo ou a ordem já acabou
+export const situacoesPrazo = ['Atrasado', 'Urgente', 'Próximo', 'No prazo'];
 
 // Uma ordem, tal como vem da vista vw_ordem_trabalho, com os seus trabalhos.
 // Tem nome ($id), por isso regista-se no módulo (app.addSchema) e as rotas usam { $ref: 'Ordem#' }.
@@ -63,13 +68,26 @@ export const esquemaOrdem = {
     data_entrega: momentoOuNulo,
     motivo_espera: textoOuNulo,
     motivo_rejeicao: textoOuNulo,
+    referencia: { type: 'string', description: 'O número que se mostra.', examples: ['LCD-2026-0001'] },
+    estado_cliente: {
+      type: 'string',
+      enum: estadosCliente,
+      description: 'O estado resumido que a clínica vê (Iniciar: em avaliação ou por iniciar; Processamento: em processamento, em espera ou em prova).',
+    },
+    dias_para_prazo: { type: ['integer', 'null'], description: 'Dias até ao prazo de entrega (negativo: atrasada).' },
+    situacao_prazo: {
+      type: ['string', 'null'],
+      enum: [...situacoesPrazo, null],
+      description: 'Urgente: até 2 dias. Próximo: até 7 dias. null: sem prazo, ou a ordem já acabou.',
+    },
     trabalhos: { type: 'array', items: { $ref: 'Trabalho#' } },
   },
   required: [
     'id', 'cliente_id', 'cliente', 'criado_por', 'aceite_por', 'estado_ordem_id', 'estado',
     'nome_medico_responsavel', 'nome_paciente', 'sexo_paciente', 'idade_paciente',
     'data_proxima_consulta', 'observacoes', 'prazo_entrega', 'data_criacao', 'data_aceitacao',
-    'data_inicio', 'data_conclusao', 'data_entrega', 'motivo_espera', 'motivo_rejeicao', 'trabalhos',
+    'data_inicio', 'data_conclusao', 'data_entrega', 'motivo_espera', 'motivo_rejeicao',
+    'referencia', 'estado_cliente', 'dias_para_prazo', 'situacao_prazo', 'trabalhos',
   ],
 };
 

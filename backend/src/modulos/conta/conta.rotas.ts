@@ -11,7 +11,8 @@ import { concluirRecuperacao, mudarPalavraPasse, pedirRecuperacao, registarClini
 
 // Rotas da conta: uma clínica regista-se, quem está ligado muda a palavra-passe,
 // e quem se esqueceu dela recupera-a por email.
-// A BD nunca recebe a palavra-passe, só o hash (bcrypt). O password_hash só se lê com fn_utilizador_login.
+// A BD nunca recebe a palavra-passe, só o hash (bcrypt). O password_hash só se lê com fn_utilizador_login (pelo email)
+// ou com fn_utilizador_password_hash (pelo id).
 // As regras dos dados (obrigatórios, tamanhos, NIF) estão em conta.esquemas.ts.
 
 // Registo de uma clínica
@@ -90,15 +91,15 @@ export async function rotasConta(app: FastifyInstance) {
       return enviarErro(reply, 400, 'A nova palavra-passe tem de ser diferente da atual.');
     }
 
-    // Vai buscar o hash atual: primeiro o email (pelo id da sessão), depois as credenciais.
-    const conta = await bd.query('SELECT email FROM vw_utilizador WHERE id = $1 AND ativo', [request.user.id]);
-    if (conta.rows.length === 0) {
+    // O hash atual (NULL se a conta já não estiver ativa)
+    const credenciais = await bd.query('SELECT fn_utilizador_password_hash($1) AS password_hash', [request.user.id]);
+    const hashAtual = credenciais.rows[0].password_hash;
+    if (hashAtual === null) {
       return enviarSemSessao(reply, 'Esta conta já não está ativa.', true);
     }
-    const credenciais = await bd.query('SELECT password_hash FROM fn_utilizador_login($1)', [conta.rows[0].email]);
 
     // 400 e não 401: o frontend trata o 401 como "sessão terminada", e aqui a sessão está boa.
-    if (!(await bcrypt.compare(dados.password_atual, credenciais.rows[0].password_hash))) {
+    if (!(await bcrypt.compare(dados.password_atual, hashAtual))) {
       return enviarErro(reply, 400, 'A palavra-passe atual está errada.');
     }
 
@@ -170,12 +171,9 @@ export async function rotasConta(app: FastifyInstance) {
     }
 
     // 2. A conta tem de continuar ativa, e a palavra-passe tem de ser a mesma de quando o link foi pedido
-    const conta = await bd.query('SELECT email FROM vw_utilizador WHERE id = $1 AND ativo', [recuperacao.id]);
-    if (conta.rows.length === 0) {
-      return enviarErro(reply, 400, LINK_INVALIDO);
-    }
-    const credenciais = await bd.query('SELECT password_hash FROM fn_utilizador_login($1)', [conta.rows[0].email]);
-    if (impressaoDe(credenciais.rows[0].password_hash) !== recuperacao.impressao) {
+    const credenciais = await bd.query('SELECT fn_utilizador_password_hash($1) AS password_hash', [recuperacao.id]);
+    const hashAtual = credenciais.rows[0].password_hash;
+    if (hashAtual === null || impressaoDe(hashAtual) !== recuperacao.impressao) {
       return enviarErro(reply, 400, LINK_INVALIDO);
     }
 

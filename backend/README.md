@@ -307,14 +307,14 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `POST /api/v1/etapas` | Cria uma etapa: `{ "nome", "descricao" }` (Administrador) |
 | `PATCH /api/v1/etapas/:id` | Altera uma etapa; `"ativa": true` reativa-a (Administrador) |
 | `DELETE /api/v1/etapas/:id` | Desativa uma etapa (Administrador) |
-| `GET /api/v1/ordens` | Ordens (encomendas), com os trabalhos; `?estado=...` filtra (Cliente: só as suas; laboratório: todas) |
+| `GET /api/v1/ordens` | Ordens (encomendas), com os trabalhos, a `referencia`, o `estado_cliente` (o estado resumido da clínica) e a `situacao_prazo`; `?estado=...` filtra (Cliente: só as suas; laboratório: todas) |
 | `GET /api/v1/ordens/:id` | Uma ordem, com os trabalhos (Cliente: só as suas) |
 | `POST /api/v1/ordens` | Cria a encomenda com os trabalhos, de uma vez: `{ "nome_medico_responsavel", ..., "trabalhos": [{ "tipo_trabalho_id", "natureza", "cor", "dentes" }] }` (Cliente; o Administrador indica o `cliente_id`) |
 | `PATCH /api/v1/ordens/:id` | Altera os dados da ordem: médico, paciente, consulta, observações, prazo (Administrador) |
 | `POST /api/v1/ordens/:id/aceitar` | Aceita a ordem "Em avaliação": `{ "prazo_entrega" }` (laboratório) |
 | `POST /api/v1/ordens/:id/estado` | Muda o estado: `{ "estado", "motivo" }`; "Em espera" e "Rejeitado" precisam de motivo (laboratório) |
 | `PATCH /api/v1/trabalhos/:id` | Altera um trabalho: natureza, cor, dentes (Administrador) |
-| `GET /api/v1/trabalhos` | Trabalhos com as etapas de produção e os dados da ordem; `?abertos=true` só os de ordens por acabar (laboratório) |
+| `GET /api/v1/trabalhos` | Trabalhos com as etapas de produção, os dados da ordem e quem tem a etapa atual; `?abertos=true` só os de ordens por acabar (laboratório) |
 | `GET /api/v1/trabalhos/:id` | Um trabalho, com as etapas (laboratório) |
 | `POST /api/v1/etapas-trabalho/:id/assumir` | Assume e começa a etapa (laboratório; uma etapa atribuída a outra pessoa só ela a assume) |
 | `POST /api/v1/etapas-trabalho/:id/concluir` | Conclui a etapa: `{ "atribuicao": "livre" \| "eu" \| "outro", "colaborador_id", "destino": "avancar" \| "prova" }` (quem a assumiu, ou o Administrador) |

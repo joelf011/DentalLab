@@ -1,5 +1,5 @@
 import { paramId, resposta, respostaId, respostasErro } from '../../comum/esquemas.ts';
-import { camposTrabalho } from '../ordens/ordens.esquemas.ts';
+import { camposTrabalho, situacoesPrazo } from '../ordens/ordens.esquemas.ts';
 
 // Esquemas das rotas dos trabalhos e da sua produção (ver comum/esquemas.ts)
 
@@ -24,11 +24,15 @@ export const esquemaEtapaTrabalho = {
     data_inicio: momentoOuNulo,
     data_conclusao: momentoOuNulo,
     estado: { type: 'string', enum: ['Por iniciar', 'Em curso', 'Concluída'] },
+    ordem_trabalho_id: { type: 'integer' },
   },
-  required: ['id', 'trabalho_id', 'nome', 'ordem', 'responsavel_id', 'responsavel', 'data_inicio', 'data_conclusao', 'estado'],
+  required: [
+    'id', 'trabalho_id', 'nome', 'ordem', 'responsavel_id', 'responsavel', 'data_inicio', 'data_conclusao', 'estado',
+    'ordem_trabalho_id',
+  ],
 };
 
-// Um trabalho como o laboratório o vê: o trabalho (vw_trabalho), dados da sua ordem e as etapas, pela ordem.
+// Um trabalho como o laboratório o vê (vista vw_trabalho_producao): o trabalho, dados da sua ordem e as etapas, pela ordem.
 export const esquemaTrabalhoEmProducao = {
   $id: 'TrabalhoEmProducao',
   type: 'object',
@@ -53,13 +57,24 @@ export const esquemaTrabalhoEmProducao = {
     observacoes: { ...textoOuNulo, description: 'Instruções clínicas da ordem.' },
     criado_por: { type: 'string', description: 'Nome de quem criou a ordem.' },
     data_criacao: { type: 'string', format: 'date-time', description: 'Quando a ordem foi criada.' },
+    referencia: { type: 'string', description: 'O número da ordem que se mostra.', examples: ['LCD-2026-0001'] },
+    dias_para_prazo: { type: ['integer', 'null'], description: 'Dias até ao prazo de entrega (negativo: atrasada).' },
+    situacao_prazo: {
+      type: ['string', 'null'],
+      enum: [...situacoesPrazo, null],
+      description: 'Urgente: até 2 dias. Próximo: até 7 dias. null: sem prazo, ou a ordem já acabou.',
+    },
+    ordem_aberta: { type: 'boolean', description: 'false: a ordem já acabou (Concluído, Entregue ou Rejeitado).' },
+    responsavel_atual_id: { type: ['integer', 'null'], description: 'Quem tem a etapa atual (null: ninguém, está disponível).' },
+    responsavel_atual: textoOuNulo,
     etapas: { type: 'array', items: { $ref: 'EtapaTrabalho#' } },
   },
   required: [
     'id', 'ordem_trabalho_id', 'tipo_trabalho', 'natureza', 'cor', 'dentes', 'etapa_atual',
     'cliente', 'nome_paciente', 'estado_ordem', 'prazo_entrega',
     'cliente_id', 'nome_medico_responsavel', 'sexo_paciente', 'idade_paciente', 'data_proxima_consulta',
-    'observacoes', 'criado_por', 'data_criacao', 'etapas',
+    'observacoes', 'criado_por', 'data_criacao', 'referencia', 'dias_para_prazo', 'situacao_prazo',
+    'ordem_aberta', 'responsavel_atual_id', 'responsavel_atual', 'etapas',
   ],
 };
 

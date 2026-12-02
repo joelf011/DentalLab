@@ -19,8 +19,12 @@ export const esquemaComentario = {
     conteudo: { type: 'string' },
     data_criacao: { type: 'string', format: 'date-time' },
     data_edicao: { type: ['string', 'null'], format: 'date-time' },
+    da_clinica: { type: 'boolean', description: 'true: escrito pela clínica; false: pelo laboratório.' },
   },
-  required: ['id', 'ordem_trabalho_id', 'trabalho_id', 'utilizador_id', 'autor', 'cargo_autor', 'conteudo', 'data_criacao', 'data_edicao'],
+  required: [
+    'id', 'ordem_trabalho_id', 'trabalho_id', 'utilizador_id', 'autor', 'cargo_autor', 'conteudo', 'data_criacao',
+    'data_edicao', 'da_clinica',
+  ],
 };
 
 // O que se envia para escrever
