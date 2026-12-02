@@ -35,7 +35,9 @@ interface DadosConclusao {
 
 // Os trabalhos, com os dados da sua ordem (as duas vistas juntas pelo id da ordem)
 const SQL_TRABALHOS = `
-  SELECT t.*, o.cliente, o.nome_paciente, o.estado AS estado_ordem, o.prazo_entrega
+  SELECT t.*, o.cliente, o.nome_paciente, o.estado AS estado_ordem, o.prazo_entrega,
+         o.cliente_id, o.nome_medico_responsavel, o.sexo_paciente, o.idade_paciente,
+         o.data_proxima_consulta, o.observacoes, o.criado_por, o.data_criacao
   FROM vw_trabalho t
   JOIN vw_ordem_trabalho o ON o.id = t.ordem_trabalho_id`;
 
