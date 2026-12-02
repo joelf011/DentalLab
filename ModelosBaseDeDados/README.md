@@ -1,6 +1,6 @@
 # Base de dados DentalLab (`abd_lab_cd`)
 
-A base de dados do projeto chama-se **`abd_lab_cd`** (PostgreSQL 12 ou mais recente). É a mesma para todos: no PC de cada um e no servidor da ESTGV.
+A base de dados do projeto chama-se **`abd_lab_cd`** (PostgreSQL 12 ou mais recente). É a mesma para todos: no PC de cada um e no Supabase (a BD partilhada do grupo; como ligar a API: [backend/README.md](../backend/README.md#base-de-dados-no-supabase)).
 
 ## Ficheiros
 
@@ -16,6 +16,7 @@ A base de dados do projeto chama-se **`abd_lab_cd`** (PostgreSQL 12 ou mais rece
 | `sql/script_completo.sql` | Os ficheiros 01 a 06 juntos, numa só transação. **Não se edita à mão**: é gerado pelo `juntar.py` |
 | `sql/juntar.py` | Gera o `script_completo.sql` |
 | `sql/testes/` | Testes das funções, procedimentos e triggers. Desfazem tudo no fim (`ROLLBACK`); o resultado aparece no separador **Messages** do pgAdmin |
+| `atualizacoes/` | Uma BD já criada fica igual à do `script_completo.sql` atual, sem perder os dados. Cada ficheiro corre-se uma vez, pela ordem dos números |
 | `modelofisico.sql`, `modeloconceptual*.plantuml` | Modelos originais (documentação; não se correm) |
 
 ## Criar a base de dados
@@ -32,17 +33,15 @@ A base de dados do projeto chama-se **`abd_lab_cd`** (PostgreSQL 12 ou mais rece
 
 ## Mudar a base de dados
 
-1. Combinar a mudança com a outra pessoa.
-2. Editar o ficheiro numerado certo (`01` a `06`), nunca o `script_completo.sql`.
+1. Editar o ficheiro numerado certo (`01` a `06`), nunca o `script_completo.sql`.
+   - Se mudares os **parâmetros** de uma função ou procedimento, faz primeiro `DROP FUNCTION` ou `DROP PROCEDURE` da versão antiga. Senão ficam duas.
+   - Numa vista, as colunas novas só podem ir para o fim.
+2. Os erros das funções (`RAISE EXCEPTION`) seguem a regra dos códigos explicada no início do `sql/03_funcoes.sql` (404, 409 ou 400 na API).
 3. Voltar a gerar o script completo:
    ```bash
    python ModelosBaseDeDados/sql/juntar.py
    ```
-4. Os erros das funções (`RAISE EXCEPTION`) seguem a regra dos códigos explicada no início do `sql/03_funcoes.sql` (404, 409 ou 400 na API).
-5. Para atualizar a BD de alguém sem apagar os dados, ver a secção 3.3 do [guia do backend](../backend/GUIA_BACKEND.md).
-4. Aplicar a mudança na tua BD:
-   - **Vistas, funções e procedimentos** (`02`, `03`, `04`): basta correr de novo esse ficheiro, porque usam `CREATE OR REPLACE`.
-     - Se mudares os **parâmetros** de uma função ou procedimento, faz primeiro `DROP FUNCTION` ou `DROP PROCEDURE` da versão antiga. Senão ficam duas.
-     - Numa vista, as colunas novas só podem ir para o fim.
-   - **Tabelas e triggers** (`01`, `05`): o mais simples é recriar a BD. Apaga-a no pgAdmin (botão direito → Delete), cria-a outra vez e corre o `script_completo.sql` (e o `07_dados_exemplo.sql`). Perdem-se os dados que lá tinhas.
-5. No PR, avisar a outra pessoa do que tem de correr.
+4. Criar o ficheiro de atualização em `atualizacoes/`, com o número seguinte: o `ALTER TABLE` das colunas novas e as vistas, funções e triggers que mudaram (ver os que já lá estão).
+   Tem de poder correr duas vezes sem dar erro (`IF NOT EXISTS`, `DROP ... IF EXISTS`, `CREATE OR REPLACE`).
+5. Testar na tua BD: correr o ficheiro de atualização e os testes de `sql/testes/`.
+6. No PR, dizer que ficheiro de atualização os outros têm de correr. Na BD do Supabase, corre-se depois do merge na `main`.

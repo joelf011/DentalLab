@@ -68,6 +68,8 @@ CREATE TABLE utilizador (
     -- obriga a definir nova password no próximo login
     password_temporaria  BOOLEAN NOT NULL DEFAULT FALSE,
     ativo           BOOLEAN      NOT NULL DEFAULT TRUE,
+    -- pessoa do laboratório ausente (férias, baixa): não recebe etapas novas
+    ausente         BOOLEAN      NOT NULL DEFAULT FALSE,
     aprovado_por    BIGINT       REFERENCES utilizador (id),
     data_aprovacao  TIMESTAMPTZ,
     criado_em       TIMESTAMPTZ  NOT NULL DEFAULT now(),

@@ -1,4 +1,5 @@
--- Teste das funções da comunicação (03_funcoes.sql): comentários, ficheiros e notificações.
+-- Teste das funções da comunicação (03_funcoes.sql): comentários, ficheiros e notificações,
+-- e do aviso de mensagem nova (trigger trg_comentario_notificar, 05_triggers.sql).
 --
 -- Como usar: abrir no Query Tool da BD abd_lab_cd e correr tudo (F5).
 -- Os resultados aparecem no separador "Messages".
@@ -17,6 +18,7 @@ DECLARE
     v_trabalho bigint;
     v_id       bigint;
     v_tipo     bigint;
+    v_clinica  bigint;
     n          integer;
 BEGIN
     SELECT id INTO v_admin FROM vw_utilizador WHERE cargo = 'Administrador' AND ativo ORDER BY id LIMIT 1;
@@ -80,6 +82,34 @@ BEGIN
     CALL pr_marcar_notificacoes_lidas(v_admin);
     SELECT count(*) INTO n FROM vw_notificacao WHERE utilizador_id = v_admin AND NOT lida;
     RAISE NOTICE '7. Notificações por ler do administrador: % (esperado: 0)', n;
+
+    -- 8. Aviso de mensagem nova na ordem
+    SELECT u.id INTO v_clinica
+    FROM vw_utilizador u
+    JOIN vw_ordem_trabalho o ON o.cliente_id = u.cliente_id
+    WHERE o.id = v_ordem AND u.ativo
+    ORDER BY u.id LIMIT 1;
+    CALL pr_marcar_notificacoes_lidas(v_clinica);
+
+    -- a clínica escreve: o administrador é avisado
+    PERFORM fn_comentario_crud('CREATE', NULL, p_ordem_trabalho_id => v_ordem,
+                               p_utilizador_id => v_clinica, p_conteudo => 'Podem antecipar a entrega?');
+    SELECT count(*) INTO n FROM vw_notificacao
+     WHERE utilizador_id = v_admin AND NOT lida AND mensagem LIKE 'Nova mensagem de %';
+    RAISE NOTICE '8. A clínica escreveu: avisos ao administrador: % (esperado: 1)', n;
+
+    -- o laboratório escreve: a clínica é avisada
+    PERFORM fn_comentario_crud('CREATE', NULL, p_ordem_trabalho_id => v_ordem,
+                               p_utilizador_id => v_admin, p_conteudo => 'Sim, fica para sexta.');
+    SELECT count(*) INTO n FROM vw_notificacao
+     WHERE utilizador_id = v_clinica AND NOT lida AND mensagem LIKE 'Nova mensagem do laboratório%';
+    RAISE NOTICE '8. O laboratório escreveu: avisos à clínica: % (esperado: 1)', n;
+
+    -- uma nota interna do trabalho não avisa a clínica
+    PERFORM fn_comentario_crud('CREATE', NULL, p_trabalho_id => v_trabalho,
+                               p_utilizador_id => v_admin, p_conteudo => 'Só para o laboratório.');
+    SELECT count(*) INTO n FROM vw_notificacao WHERE utilizador_id = v_clinica AND NOT lida;
+    RAISE NOTICE '8. Depois de uma nota interna, avisos à clínica: % (esperado: 1)', n;
 
     RAISE NOTICE 'Teste terminado sem problemas.';
 END

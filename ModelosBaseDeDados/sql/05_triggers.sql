@@ -21,6 +21,7 @@
 --   T6 trg_etapa_trabalho_validar_inicio      etapas só em ordens aceites e pela ordem certa
 --   T7 trg_etapa_trabalho_atualizar_ordem     o progresso das etapas muda o estado da ordem
 --   T8 trg_comentario_data_edicao             data de edição dos comentários
+--   T9 trg_comentario_notificar               avisa a outra parte de uma mensagem nova na ordem
 --
 -- Correr depois de 04_procedimentos.sql.
 -- =====================================================================
@@ -373,3 +374,56 @@ CREATE TRIGGER trg_comentario_data_edicao
     FOR EACH ROW
     WHEN (OLD.conteudo IS DISTINCT FROM NEW.conteudo)
     EXECUTE FUNCTION fn_trg_comentario_data_edicao();
+
+
+-- ---------------------------------------------------------------------
+-- T9. Avisar a outra parte de uma mensagem nova na ordem
+-- As mensagens da ordem (ordem_trabalho_id) são a conversa entre a clínica e o laboratório:
+--   * a clínica escreve: avisa os administradores;
+--   * o laboratório escreve: avisa as contas ativas da clínica.
+-- As notas internas de um trabalho (trabalho_id) não avisam ninguém: a clínica não as vê.
+-- ---------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.fn_trg_comentario_notificar()
+RETURNS trigger
+LANGUAGE 'plpgsql'
+AS $BODY$
+DECLARE
+    v_cargo_autor character varying;
+    v_cliente_id  bigint;
+    v_cliente     character varying;
+BEGIN
+    SELECT c.designacao INTO v_cargo_autor
+    FROM utilizador u
+    JOIN cargo c ON c.id = u.cargo_id
+    WHERE u.id = NEW.utilizador_id;
+
+    SELECT o.cliente_id, cl.nome INTO v_cliente_id, v_cliente
+    FROM ordem_trabalho o
+    JOIN cliente cl ON cl.id = o.cliente_id
+    WHERE o.id = NEW.ordem_trabalho_id;
+
+    IF v_cargo_autor = 'Cliente' THEN
+        INSERT INTO notificacao(utilizador_id, ordem_trabalho_id, mensagem)
+        SELECT u.id, NEW.ordem_trabalho_id,
+               format('Nova mensagem de %s na ordem n.º %s.', v_cliente, NEW.ordem_trabalho_id)
+        FROM utilizador u
+        JOIN cargo c ON c.id = u.cargo_id
+        WHERE c.designacao = 'Administrador' AND u.ativo;
+    ELSE
+        INSERT INTO notificacao(utilizador_id, ordem_trabalho_id, mensagem)
+        SELECT u.id, NEW.ordem_trabalho_id,
+               format('Nova mensagem do laboratório na ordem n.º %s.', NEW.ordem_trabalho_id)
+        FROM utilizador u
+        WHERE u.cliente_id = v_cliente_id AND u.ativo;
+    END IF;
+
+    RETURN NULL;
+END;
+$BODY$;
+
+CREATE TRIGGER trg_comentario_notificar
+    AFTER INSERT ON comentario
+    FOR EACH ROW
+    WHEN (NEW.ordem_trabalho_id IS NOT NULL)
+    EXECUTE FUNCTION fn_trg_comentario_notificar();

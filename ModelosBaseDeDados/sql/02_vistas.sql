@@ -31,7 +31,7 @@ FROM cargo c;
 -- utilizador
 
 -- Não mostra o password_hash.
--- cargo_id e cliente_id estão no fim porque foram acrescentados depois
+-- cargo_id, cliente_id e ausente estão no fim porque foram acrescentados depois
 -- (o CREATE OR REPLACE VIEW só aceita colunas novas no fim).
 CREATE OR REPLACE VIEW vw_utilizador AS
 SELECT u.id, u.nome, u.email,
@@ -39,7 +39,8 @@ SELECT u.id, u.nome, u.email,
        cl.nome      AS cliente,
        u.password_temporaria, u.ativo,
        u.aprovado_por, u.data_aprovacao, u.criado_em,
-       u.cargo_id, u.cliente_id
+       u.cargo_id, u.cliente_id,
+       u.ausente
 FROM utilizador u
 JOIN cargo c         ON c.id = u.cargo_id
 LEFT JOIN cliente cl ON cl.id = u.cliente_id;
@@ -242,6 +243,9 @@ WHERE f.eliminado_em IS NULL;
 -- Cada linha de registo_auditoria (preenchida pelo trigger fn_trg_auditoria), com quem fez a alteração
 -- e uma descrição em português. As ações mais comuns têm uma descrição própria; as outras ficam com uma
 -- descrição geral ("Alterou a clínica n.º 3"). Os valores antes e depois ficam para ver o pormenor.
+-- tipo_acao (no fim, acrescentada depois) agrupa as alterações para o filtro "Ação" do site:
+-- Criação, Atualização, Eliminação, Estado (a ordem mudou de estado, ou uma etapa começou ou acabou)
+-- e Reabertura (uma ordem concluída ou entregue voltou à produção).
 CREATE OR REPLACE VIEW vw_registo_auditoria AS
 SELECT a.id, a.data_hora, a.utilizador_id,
        u.nome       AS autor,
@@ -286,6 +290,10 @@ SELECT a.id, a.data_hora, a.utilizador_id,
                THEN format('%s a conta de %s',
                            CASE WHEN (a.valores_posteriores ->> 'ativo')::boolean THEN 'Reativou' ELSE 'Desativou' END,
                            a.valores_posteriores ->> 'nome')
+           WHEN a.entidade_afetada = 'utilizador' AND a.acao = 'UPDATE'
+                AND a.valores_anteriores ->> 'ausente' <> a.valores_posteriores ->> 'ausente'
+               THEN format('Marcou %s como %s', a.valores_posteriores ->> 'nome',
+                           CASE WHEN (a.valores_posteriores ->> 'ausente')::boolean THEN 'ausente' ELSE 'disponível' END)
 
            -- clínicas
            WHEN a.entidade_afetada = 'cliente' AND a.acao = 'INSERT'
@@ -318,7 +326,23 @@ SELECT a.id, a.data_hora, a.utilizador_id,
                        END,
                        a.id_entidade_afetada)
        END AS descricao,
-       a.valores_anteriores, a.valores_posteriores
+       a.valores_anteriores, a.valores_posteriores,
+       CASE
+           WHEN a.entidade_afetada = 'ordem_trabalho' AND a.acao = 'UPDATE'
+                AND ea.designacao IN ('Concluído', 'Entregue')
+                AND ep.designacao NOT IN ('Concluído', 'Entregue', 'Rejeitado')
+               THEN 'Reabertura'
+           WHEN a.entidade_afetada = 'ordem_trabalho' AND a.acao = 'UPDATE'
+                AND ea.id IS DISTINCT FROM ep.id
+               THEN 'Estado'
+           WHEN a.entidade_afetada = 'etapa_trabalho' AND a.acao = 'UPDATE'
+                AND (a.valores_anteriores ->> 'data_inicio' IS DISTINCT FROM a.valores_posteriores ->> 'data_inicio'
+                     OR a.valores_anteriores ->> 'data_conclusao' IS DISTINCT FROM a.valores_posteriores ->> 'data_conclusao')
+               THEN 'Estado'
+           WHEN a.acao = 'INSERT' THEN 'Criação'
+           WHEN a.acao = 'DELETE' THEN 'Eliminação'
+           ELSE 'Atualização'
+       END AS tipo_acao
 FROM registo_auditoria a
 LEFT JOIN utilizador u    ON u.id = a.utilizador_id
 LEFT JOIN cargo c         ON c.id = u.cargo_id
