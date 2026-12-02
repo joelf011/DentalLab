@@ -55,6 +55,31 @@ class ServidorAutenticacao {
     }
   }
 
+  // Altera a palavra-passe de quem tem sessão.
+  // Em caso de erro (palavra-passe atual errada, ...) lança uma Exception
+  // com a mensagem a mostrar.
+  Future<void> alterarPalavraPasse(String atual, String nova) async {
+    if (usarDadosDemo) {
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+      return;
+    }
+    // PUT /api/auth/password (backend/src/rotas/auth.ts)
+    final resultado = await http.put(
+      Uri.parse('$url/auth/password'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ${Sessao.atual!.token}',
+      },
+      body: jsonEncode({'password_atual': atual, 'password_nova': nova}),
+    );
+    if (resultado.statusCode != 200) {
+      final resposta = jsonDecode(resultado.body);
+      throw Exception(
+        resposta['erro'] ?? 'Não foi possível alterar a palavra-passe.',
+      );
+    }
+  }
+
   // POST /api/auth/login (backend/src/rotas/auth.ts)
   // Resposta: {"token": "...", "utilizador": {"id", "nome", "cargo", "cliente_id", "email"}}
   Future<Sessao?> _entrarNaApi(String email, String palavraPasse) async {
@@ -73,7 +98,7 @@ class ServidorAutenticacao {
     final cargo = utilizador['cargo'].toString();
     final eCliente = cargo == 'Cliente';
     return Sessao(
-      id: utilizador['id'].toString(),
+      id: utilizador['id'] as int,
       nome: utilizador['nome'].toString(),
       email: utilizador['email'].toString(),
       cargo: cargo,
@@ -81,7 +106,7 @@ class ServidorAutenticacao {
       perfil: eCliente ? Perfil.cliente : Perfil.colaborador,
       clinica: eCliente
           ? Clinica(
-              id: utilizador['cliente_id'].toString(),
+              id: utilizador['cliente_id'] as int,
               nome: utilizador['nome'].toString(),
               email: utilizador['email'].toString(),
             )
@@ -103,9 +128,9 @@ class ServidorAutenticacao {
       final completo = login == clinica.email && palavraPasse == 'clinica';
       if (atalho || completo) {
         return Sessao(
-          id: 'u-${clinica.id}',
+          id: 100 + clinica.id,
           nome: clinica.nome,
-          email: clinica.email,
+          email: clinica.email ?? login,
           cargo: 'Cliente',
           perfil: Perfil.cliente,
           clinica: clinica,
@@ -115,7 +140,7 @@ class ServidorAutenticacao {
 
     if (login == 'colaborador' && palavraPasse == '123') {
       return const Sessao(
-        id: 's1',
+        id: 2,
         nome: 'Ana Martins',
         email: 'ana@lcd.pt',
         cargo: 'Colaborador',
@@ -125,7 +150,7 @@ class ServidorAutenticacao {
 
     if (login == 'catarina@lcd.pt' && palavraPasse == 'admin') {
       return const Sessao(
-        id: 'admin',
+        id: 1,
         nome: 'Catarina Domingos',
         email: 'catarina@lcd.pt',
         cargo: 'Administrador',

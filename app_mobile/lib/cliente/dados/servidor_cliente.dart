@@ -1,3 +1,5 @@
+import 'package:app_mobile/autenticacao/dados/sessao.dart';
+import 'package:app_mobile/cliente/dados/clinica.dart';
 import 'package:app_mobile/cliente/dados/dados_demo_cliente.dart';
 import 'package:app_mobile/cliente/dados/encomenda.dart';
 import 'package:app_mobile/cliente/dados/encomenda_nova.dart';
@@ -8,6 +10,7 @@ import 'package:app_mobile/configuracao.dart';
 // cada método é uma tarefa assíncrona (Future).
 // Enquanto usarDadosDemo for true, devolvem os dados de demonstração;
 // depois passam a usar http.get / http.post + jsonDecode.
+// A clínica só recebe as suas encomendas: a API sabe quem é pelo token.
 class ServidorCliente {
   const ServidorCliente({this.url = urlApi});
 
@@ -17,55 +20,122 @@ class ServidorCliente {
   Future<void> _esperar() =>
       Future<void>.delayed(const Duration(milliseconds: 300));
 
-  // Encomendas da clínica.
-  Future<List<Encomenda>> obterEncomendas(String clinicaId) async {
+  int get _clienteId => Sessao.atual!.clinica!.id;
+
+  // GET /api/clientes/:id (vista vw_cliente): dados da clínica de quem tem sessão.
+  Future<Clinica> obterClinica() async {
+    await _esperar();
+    return clinicasDemo.firstWhere((clinica) => clinica.id == _clienteId);
+  }
+
+  // GET /api/ordens (com os trabalhos e comentários de cada ordem)
+  Future<List<Encomenda>> obterEncomendas() async {
     await _esperar();
     return encomendasDemo
-        .where((encomenda) => encomenda.clinicaId == clinicaId)
+        .where((encomenda) => encomenda.clienteId == _clienteId)
         .toList();
   }
 
-  // Notificações da clínica.
-  Future<List<Notificacao>> obterNotificacoes(String clinicaId) async {
+  // GET /api/ordens/:id: uma encomenda da clínica (null se não existir).
+  Future<Encomenda?> obterEncomenda(int ordemTrabalhoId) async {
+    final encomendas = await obterEncomendas();
+    for (final encomenda in encomendas) {
+      if (encomenda.id == ordemTrabalhoId) return encomenda;
+    }
+    return null;
+  }
+
+  // GET /api/notificacoes: notificações de quem tem sessão,
+  // das mais recentes para as mais antigas.
+  Future<List<Notificacao>> obterNotificacoes() async {
     await _esperar();
     final idsDaClinica = encomendasDemo
-        .where((encomenda) => encomenda.clinicaId == clinicaId)
+        .where((encomenda) => encomenda.clienteId == _clienteId)
         .map((encomenda) => encomenda.id)
         .toSet();
-    return notificacoesDemo
-        .where((notificacao) => idsDaClinica.contains(notificacao.encomendaId))
+    final lista = notificacoesDemo
+        .where((n) => idsDaClinica.contains(n.ordemTrabalhoId))
         .toList();
+    lista.sort((a, b) => b.dataCriacao.compareTo(a.dataCriacao));
+    return lista;
   }
 
-  // Catálogo de tipos de trabalho.
+  // Quantas notificações estão por ler (número no sino).
+  Future<int> contarNotificacoesPorLer() async {
+    final notificacoes = await obterNotificacoes();
+    return notificacoes.where((notificacao) => !notificacao.lida).length;
+  }
+
+  // POST /api/notificacoes/:id/lida: preenche data_leitura.
+  Future<void> marcarNotificacaoLida(int notificacaoId) async {
+    await _esperar();
+    _marcarLidaDemo(notificacaoId);
+  }
+
+  // Preenche data_leitura de todas as notificações por ler.
+  Future<void> marcarTodasLidas() async {
+    final notificacoes = await obterNotificacoes();
+    for (final notificacao in notificacoes) {
+      _marcarLidaDemo(notificacao.id);
+    }
+  }
+
+  // Na demonstração, troca a notificação por uma cópia já lida.
+  void _marcarLidaDemo(int notificacaoId) {
+    for (var i = 0; i < notificacoesDemo.length; i++) {
+      final notificacao = notificacoesDemo[i];
+      if (notificacao.id == notificacaoId && !notificacao.lida) {
+        notificacoesDemo[i] = Notificacao(
+          id: notificacao.id,
+          mensagem: notificacao.mensagem,
+          dataCriacao: notificacao.dataCriacao,
+          ordemTrabalhoId: notificacao.ordemTrabalhoId,
+          dataLeitura: DateTime.now(),
+        );
+      }
+    }
+  }
+
+  // GET /api/tipos-trabalho (só os ativos)
   Future<List<TipoTrabalho>> obterTiposTrabalho() async {
     await _esperar();
     return tiposTrabalhoDemo;
   }
 
-  // Envia a encomenda e devolve a referência criada.
-  Future<String> enviarEncomenda(EncomendaNova nova) async {
+  // POST /api/ordens e POST /api/ordens/:id/trabalhos.
+  // Devolve o número da nova ordem. A ordem começa "Em avaliação".
+  Future<int> enviarEncomenda(EncomendaNova nova) async {
     await _esperar();
-    final referencia =
-        'ENC-${DateTime.now().year}-${encomendasDemo.length + 100}';
+    final id = encomendasDemo.last.id + 1;
     // Na demonstração, a encomenda passa a aparecer nos Pedidos.
     encomendasDemo.add(
       Encomenda(
-        id: referencia,
-        clinicaId: nova.clinicaId,
-        referencia: referencia,
-        tipo: nova.trabalhos.first.tipo.nome,
-        paciente: nova.paciente,
-        estado: 'por_receber',
-        etapa: 'A aguardar receção',
+        id: id,
+        clienteId: _clienteId,
+        estado: 'Em avaliação',
         medico: nova.medico,
+        paciente: nova.paciente,
+        sexoPaciente: nova.sexoPaciente,
+        idadePaciente: nova.idadePaciente,
+        observacoes: nova.observacoes,
+        dataCriacao: DateTime.now(),
+        trabalhos: [
+          for (final trabalho in nova.trabalhos)
+            TrabalhoEncomenda(
+              id: 0,
+              tipoTrabalho: trabalho.tipo.nome,
+              natureza: trabalho.natureza,
+              cor: trabalho.cor,
+              dentes: trabalho.dentes,
+            ),
+        ],
       ),
     );
-    return referencia;
+    return id;
   }
 
-  // Envia uma mensagem ao laboratório.
-  Future<void> enviarMensagem(String encomendaId, String texto) async {
+  // Comentário da clínica sobre a encomenda (visível para o laboratório).
+  Future<void> enviarComentario(int ordemTrabalhoId, String conteudo) async {
     await _esperar();
   }
 }

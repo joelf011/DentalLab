@@ -23,50 +23,57 @@ class CartaoEncomenda extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final prazo = encomenda.prazo;
+    final prazo = encomenda.prazoEntrega;
     return Card(
       color: CoresApp.superficie,
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: 10),
+      elevation: 1,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: CoresApp.linha),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: _abrir,
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(20),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 children: [
                   Expanded(
                     child: Text(
-                      encomenda.paciente,
+                      encomenda.paciente ?? 'Encomenda n.º ${encomenda.id}',
                       style: const TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                         color: CoresApp.textoForte,
                       ),
                     ),
                   ),
+                  const SizedBox(width: 12),
                   const Icon(
                     Icons.chevron_right,
                     color: CoresApp.douradoEscuro,
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Text(
-                encomenda.tipo,
+                '${encomenda.resumoTrabalhos} · n.º ${encomenda.id}',
                 style: const TextStyle(
                   fontSize: 14,
                   color: CoresApp.textoSuave,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               // Wrap: se não couber numa linha, a data passa para baixo.
               Wrap(
                 alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 8,
+                spacing: 10,
+                runSpacing: 10,
                 children: [
                   EtiquetaEstado(estado: encomenda.estado, paraClinica: true),
                   if (prazo != null)
