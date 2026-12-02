@@ -1,41 +1,10 @@
 import BrandLogo from '../../components/BrandLogo'
 import { useState } from 'react'
 import type { User } from '../../data'
-import { COLABORADORES, CLIENTES } from '../../data'
-import '../../mockWorkStore'
+import { pedido } from '../../api'
+import { paraUser, type UtilizadorSessaoApi } from '../../conversoes'
 
 import { ThemeToggle } from '../../theme'
-
-const DEMO_USERS = [
-  {
-    email: 'catarina@lcd.pt',
-    password: 'admin',
-    role: 'admin' as const,
-    label: 'Admin',
-    name: 'Catarina Domingos',
-  },
-  {
-    email: 'marta@lcd.pt',
-    password: 'colaborador',
-    role: 'colaborador' as const,
-    label: 'Marta',
-    name: 'Marta Oliveira',
-  },
-  {
-    email: 'ana@lcd.pt',
-    password: 'colaborador',
-    role: 'colaborador' as const,
-    label: 'Colaborador',
-    name: 'Ana Martins',
-  },
-  {
-    email: 'geral@horizonte.pt',
-    password: 'clinica',
-    role: 'clinica' as const,
-    label: 'Clínica',
-    name: 'Clínica Dental Horizonte',
-  },
-]
 
 interface LoginProps {
   onLogin: (user: User) => void
@@ -51,46 +20,24 @@ export default function Login({ onLogin, onBack, onSwitchApp }: LoginProps) {
   const [showForgot, setShowForgot] = useState(false)
   const [forgotSent, setForgotSent] = useState(false)
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // POST /sessao: a API guarda a sessão num cookie e devolve quem entrou.
+  // 401 = email ou palavra-passe errados; 403 = conta desativada ou por aprovar.
+  // Nos dois casos, a mensagem da API já vem pronta a mostrar.
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
     setLoading(true)
-    setTimeout(() => {
-      const identifier = email.trim().toLowerCase()
-      const alias = DEMO_USERS.find(
-        (u) => u.role === identifier || u.label.toLowerCase() === identifier,
-      )
-      const loginEmail = alias?.email ?? identifier
-      const clinic = CLIENTES.find((c) => c.email.toLowerCase() === loginEmail)
-      const colab = COLABORADORES.find(
-        (c) => c.email.toLowerCase() === loginEmail,
-      )
-      if (clinic && password === 'clinica') {
-        if (clinic.status !== 'ativo')
-          setError(
-            clinic.status === 'suspenso'
-              ? 'Conta suspensa. Contacte o laboratório.'
-              : 'Conta a aguardar aprovação.',
-          )
-        else
-          onLogin({
-            id: clinic.id,
-            name: clinic.name,
-            email: clinic.email,
-            role: 'clinica',
-          })
-      } else if (colab && !colab.deletedAt && password === colab.role) {
-        onLogin({
-          id: colab.id,
-          name: colab.name,
-          email: colab.email,
-          role: colab.role,
-        })
-      } else {
-        setError('Credenciais inválidas. Verifique o e-mail e a palavra-passe.')
-      }
+    try {
+      const utilizador = await pedido<UtilizadorSessaoApi>('POST', '/sessao', {
+        email: email.trim(),
+        password,
+      })
+      onLogin(paraUser(utilizador))
+    } catch (erro) {
+      setError((erro as Error).message)
+    } finally {
       setLoading(false)
-    }, 800)
+    }
   }
 
   const handleForgot = (e: React.FormEvent) => {
@@ -203,7 +150,7 @@ export default function Login({ onLogin, onBack, onSwitchApp }: LoginProps) {
               E-mail
             </label>
             <input
-              type="text"
+              type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
