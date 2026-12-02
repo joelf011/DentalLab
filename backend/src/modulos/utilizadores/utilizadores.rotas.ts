@@ -40,6 +40,7 @@ interface DadosUtilizador {
   cliente_id?: number;
   password?: string; // nova palavra-passe temporária
   ativo?: boolean;
+  ausente?: boolean; // só pessoas do laboratório
 }
 
 export async function rotasUtilizadores(app: FastifyInstance) {
@@ -125,7 +126,8 @@ export async function rotasUtilizadores(app: FastifyInstance) {
          p_email               => $5,
          p_password_hash       => $6,
          p_password_temporaria => $7,
-         p_ativo               => $8
+         p_ativo               => $8,
+         p_ausente             => $9
        ) AS id`,
       [
         id,
@@ -137,6 +139,7 @@ export async function rotasUtilizadores(app: FastifyInstance) {
         // nova palavra-passe = temporária; sem palavra-passe nova = fica como está (null)
         passwordHash !== null ? true : null,
         dados.ativo,
+        dados.ausente,
       ],
     );
     return resultado.rows[0];
@@ -160,7 +163,7 @@ export async function rotasUtilizadores(app: FastifyInstance) {
     { schema: listarColaboradores, preHandler: exigirCargo('Administrador', 'Colaborador') },
     async () => {
       const resultado = await bd.query(
-        'SELECT id, nome, cargo FROM vw_utilizador WHERE ativo AND cliente_id IS NULL ORDER BY nome',
+        'SELECT id, nome, cargo, ausente FROM vw_utilizador WHERE ativo AND cliente_id IS NULL ORDER BY nome',
       );
       return resultado.rows;
     },

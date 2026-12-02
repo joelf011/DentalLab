@@ -8,6 +8,9 @@ const entidades = [
   'tipo_trabalho', 'trabalho', 'etapa_trabalho', 'ficheiro',
 ];
 
+// Os tipos de ação (coluna tipo_acao da vista): o filtro "Ação" do site
+const tiposAcao = ['Criação', 'Atualização', 'Eliminação', 'Estado', 'Reabertura'];
+
 const jsonOuNulo = {
   type: ['object', 'null'],
   additionalProperties: true,
@@ -29,10 +32,15 @@ const esquemaAtividade = {
     descricao: { type: 'string', examples: ['A ordem n.º 5 passou de "Em avaliação" para "Por iniciar"'] },
     valores_anteriores: jsonOuNulo,
     valores_posteriores: jsonOuNulo,
+    tipo_acao: {
+      type: 'string',
+      enum: tiposAcao,
+      description: 'Estado: a ordem mudou de estado, ou uma etapa começou ou acabou. Reabertura: uma ordem concluída voltou à produção.',
+    },
   },
   required: [
     'id', 'data_hora', 'utilizador_id', 'autor', 'cargo_autor', 'acao', 'entidade_afetada',
-    'id_entidade_afetada', 'descricao', 'valores_anteriores', 'valores_posteriores',
+    'id_entidade_afetada', 'descricao', 'valores_anteriores', 'valores_posteriores', 'tipo_acao',
   ],
 };
 
@@ -53,6 +61,7 @@ export const listarAtividades = {
       ate: { type: 'string', format: 'date', description: 'Até este dia (inclusive).' },
       utilizador_id: { type: 'integer', minimum: 1, description: 'Só o que esta pessoa fez.' },
       entidade: { type: 'string', enum: entidades, description: 'Só alterações nesta tabela.' },
+      tipo_acao: { type: 'string', enum: tiposAcao, description: 'Só este tipo de ação.' },
       pesquisa: { type: 'string', minLength: 1, maxLength: 100, description: 'Texto a procurar na descrição ou no autor.' },
     },
     additionalProperties: false,

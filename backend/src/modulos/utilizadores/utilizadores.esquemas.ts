@@ -30,10 +30,11 @@ export const esquemaUtilizador = {
     aprovado_por: { type: ['integer', 'null'], description: 'Id de quem aprovou; null = à espera de aprovação.' },
     data_aprovacao: { type: ['string', 'null'], format: 'date-time' },
     criado_em: { type: 'string', format: 'date-time' },
+    ausente: { type: 'boolean', description: 'Pessoa do laboratório ausente (férias, baixa): não recebe etapas novas.' },
   },
   required: [
     'id', 'nome', 'email', 'cargo', 'cargo_id', 'cliente', 'cliente_id',
-    'password_temporaria', 'ativo', 'aprovado_por', 'data_aprovacao', 'criado_em',
+    'password_temporaria', 'ativo', 'aprovado_por', 'data_aprovacao', 'criado_em', 'ausente',
   ],
 };
 
@@ -108,11 +109,12 @@ export const alterarUtilizador = {
   summary: 'Alterar uma conta',
   description:
     'Só o Administrador. Muda só os campos enviados. Com "password", essa passa a ser a nova ' +
-    'palavra-passe temporária. Não pode desativar a sua própria conta.',
+    'palavra-passe temporária. Não pode desativar a sua própria conta. ' +
+    '"ausente": true marca uma pessoa do laboratório como ausente; false, de volta (uma clínica dá 400).',
   params: paramId,
   body: {
     type: 'object',
-    properties: { ...camposUtilizador, ativo: { type: 'boolean' } },
+    properties: { ...camposUtilizador, ativo: { type: 'boolean' }, ausente: { type: 'boolean' } },
     minProperties: 1,
     additionalProperties: false,
   },
@@ -155,7 +157,7 @@ export const listarColaboradores = {
   summary: 'Listar quem trabalha no laboratório',
   description:
     'O laboratório (Administrador e Colaborador): as contas ativas do laboratório, por nome. ' +
-    'Serve para escolher a quem fica a etapa seguinte ao concluir uma etapa.',
+    'Serve para escolher a quem fica a etapa seguinte ao concluir uma etapa (quem está ausente não deve ser escolhido).',
   response: {
     200: resposta('As pessoas do laboratório.', {
       type: 'array',
@@ -165,8 +167,9 @@ export const listarColaboradores = {
           id: { type: 'integer' },
           nome: { type: 'string' },
           cargo: { type: 'string' },
+          ausente: { type: 'boolean' },
         },
-        required: ['id', 'nome', 'cargo'],
+        required: ['id', 'nome', 'cargo', 'ausente'],
       },
     }),
     ...respostasErro(401, 403),
