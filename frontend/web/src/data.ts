@@ -70,8 +70,8 @@ export interface WorkOrder {
   medico: string
   requisitadoPor: string
   identificadorPaciente: string
-  sexo: 'M' | 'F'
-  idade: number
+  sexo: 'M' | 'F' | '' // '' = não indicado
+  idade: number | null
   tipoId: string
   tipoName: string
   natureza: WorkNature
