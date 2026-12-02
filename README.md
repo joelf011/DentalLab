@@ -4,7 +4,7 @@ Sistema integrado de gestão para o **Laboratório Catarina Domingos - Laborató
 
 Projeto desenvolvido no âmbito da unidade curricular **Projeto Integrado IV** da Licenciatura em Tecnologias e Design de Multimédia (ESTGV), ano letivo 2026/2027.
 
-> 🚧 **Em desenvolvimento** - o projeto encontra-se numa fase inicial.
+> **Em desenvolvimento.**
 
 ## Objetivo
 
@@ -14,15 +14,21 @@ Plataforma digital para centralizar a informação do laboratório e acompanhar 
 
 | Componente | Descrição | Pasta |
 | --- | --- | --- |
-| Portal de Backoffice | Gestão de clientes, colaboradores e trabalhos (Administrador, Colaborador e Cliente) | `frontend/` |
-| Website institucional | Página de apresentação do laboratório | `frontend/` |
-| Aplicação móvel | Vista da clínica (encomendas e acompanhamento) e vista do colaborador (execução das etapas) | `app_mobile/` |
-| Backend / API | Serviço de dados da plataforma | `backend/` |
-| Base de dados | Modelo conceptual e modelo físico | `ModelosBaseDeDados/` |
+| Site e backoffice | Página do laboratório e portal do Administrador, do Colaborador e da Clínica | `frontend/web/` |
+| Aplicação móvel | Encomendas da clínica e produção do laboratório | `app_mobile/` |
+| API | Serviço de dados usado pelo site e pela app | `backend/` |
+| Base de dados | Tabelas, vistas, funções, procedimentos, triggers e testes | `ModelosBaseDeDados/` |
+
+## Como pôr a funcionar
+
+1. **Base de dados:** [ModelosBaseDeDados/README.md](ModelosBaseDeDados/README.md).
+2. **API:** [backend/README.md](backend/README.md). Com a API a correr, a documentação das rotas está em http://localhost:3000/api/v1/docs.
+3. **Site:** dentro de `frontend/web`, `npm install` e `npm run dev`.
+4. **App:** [app_mobile/README.md](app_mobile/README.md).
 
 ## Tecnologias
 
-- **Frontend:** React, TypeScript, Vite, Tailwind CSS
-- **Backend:** Node.js, Fastify, TypeScript
+- **Site e backoffice:** React, TypeScript, Vite, Tailwind CSS
+- **Aplicação móvel:** Flutter
+- **API:** Node.js, Fastify, TypeScript
 - **Base de dados:** PostgreSQL
-- **Aplicação móvel:** Flutter (Dart), go_router, http

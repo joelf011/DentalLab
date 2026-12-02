@@ -132,6 +132,6 @@ app.post('/etapas', { schema: criarEtapa, preHandler: exigirCargo('Administrador
 
 ## 4. Git
 
-- O backend e o SQL estão na branch `api`.
+- O ramo base é a `main`. Cada tarefa tem o seu ramo, criado a partir da `main`, e entra com um PR.
 - Commits pequenos, com a mensagem em português a dizer o que mudou.
 - Nunca vão para o Git: o `.env`, a pasta `backend/ficheiros/` (os ficheiros enviados) e o `node_modules/`.
