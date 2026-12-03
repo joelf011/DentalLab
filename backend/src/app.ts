@@ -29,6 +29,9 @@ import { construirValidador } from './plugins/validacao.ts';
 export function construirApp(mostrarPedidos = true) {
   const app = Fastify({
     logger: mostrarPedidos ? { transport: { target: 'pino-pretty' } } : false,
+    // Online (Render), os pedidos passam primeiro por um servidor do Render, que diz à API se o pedido
+    // original veio por HTTPS. Sem isto, a API achava que era HTTP e o cookie da sessão não ficava "Secure".
+    trustProxy: true,
     // Validação dos pedidos com os esquemas das rotas (plugins/validacao.ts)
     schemaController: { compilersFactory: { buildValidator: construirValidador } },
   });
