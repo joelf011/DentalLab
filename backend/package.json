@@ -4,9 +4,12 @@
   "private": true,
   "description": "API do DentalLab (Node.js + Fastify + PostgreSQL)",
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "tsx watch src/servidor.ts",
-    "start": "tsx src/servidor.ts",
+    "start": "node src/servidor.ts",
     "typecheck": "tsc"
   },
   "dependencies": {

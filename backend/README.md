@@ -47,14 +47,47 @@ Como mudar a BD, e o que é cada ficheiro: ver [ModelosBaseDeDados/README.md](..
 
 A BD partilhada do grupo está no Supabase (criada com o mesmo `script_completo.sql`). Para a API a usar:
 
-1. No Supabase, **Connect → Session pooler**: copiar o host, a porta, o utilizador e a base de dados para o `.env` (exemplo no `.env.example`).
-2. `DB_SSL=true` no `.env`: o Supabase só aceita ligações cifradas.
+1. No Supabase, carregar no botão **Connect** (no topo do projeto) e escolher **Session pooler**. Copiar o endereço (URI), que começa por `postgresql://`.
+2. No `.env`, pôr esse endereço em `DB_URL`, trocando `[YOUR-PASSWORD]` pela palavra-passe da BD, e `DB_SSL=true` (o Supabase só aceita ligações cifradas). Exemplo no `.env.example`.
+   - A palavra-passe da BD é a que se escolheu ao criar o projeto. Se ninguém se lembrar: **Project Settings → Database → Reset database password**.
+   - Se a palavra-passe tiver `@`, `#`, `/`, `?` ou `%`, o endereço fica mal lido: o mais simples é escolher uma só com letras e números.
 3. Em **Project Settings → Data API**, desligar o **Data API**. O Supabase publica sozinho as tabelas do esquema `public` numa API dele; o DentalLab não a usa (tem a sua), e ligada expunha as tabelas a quem tivesse a chave do projeto.
 
 Cuidados, por ser partilhada:
 
 - Desenvolve-se e testa-se na BD do próprio PC. Na do Supabase só entram as mudanças que já estão na `main`, com os ficheiros de `ModelosBaseDeDados/atualizacoes/` (pela ordem e uma só vez).
 - O administrador criado pelo `06_dados_iniciais.sql` tem a palavra-passe que está neste README. Antes de pôr o site ou a app a usar esta BD, muda-se (`PUT /api/v1/conta/palavra-passe`).
+
+## Online: API no Render e site no Vercel
+
+A API está no Render e o site no Vercel (planos gratuitos), ligados à BD do Supabase. Cada merge na `main` volta a publicá-los sozinho.
+
+**No Supabase (uma vez):**
+
+1. Em **Storage**, criar um bucket chamado `ficheiros`, **privado** (sem "Public bucket"). É onde ficam as fotografias e os STL, porque o disco do Render apaga-se sempre que a API reinicia.
+2. Em **Project Settings → API Keys**, copiar uma **Secret key** (começa por `sb_secret_`). Dá acesso a tudo: só vai para o Render e para o `.env`, nunca para o Git nem para mensagens.
+
+**A API** (Render → **New → Web Service**, ligado ao repositório do GitHub):
+
+- Branch `main`, Root Directory `backend`, Build Command `npm install`, Start Command `npm start`, Instance Type **Free**.
+- Health Check Path: `/api/v1/saude`.
+- Environment: `DB_URL` e `DB_SSL=true` (como acima), `JWT_SEGREDO` (um novo, gerado como diz o `.env.example`), `SUPABASE_URL` e `SUPABASE_CHAVE_SECRETA`, e `CORS_ORIGENS` e `URL_SITE` com o endereço do site no Vercel. O `PORT` não é preciso: o Render indica-o à API.
+
+**O site** (Vercel → **Add New → Project**, o mesmo repositório):
+
+- Root Directory `frontend/web`. O Vercel reconhece o Vite sozinho (Build `npm run build`, Output `dist`).
+- Environment Variables: `VITE_URL_API=/api/v1`.
+- O [`frontend/web/vercel.json`](../frontend/web/vercel.json) passa os pedidos de `/api/...` à API no Render.
+  O cookie da sessão é `SameSite=Strict`: o navegador só o envia ao próprio site. Assim, o navegador só fala com o site, e o Vercel passa os pedidos de `/api` à API.
+  Se o endereço da API mudar, muda-se lá.
+
+**A app** fala diretamente com a API (não usa cookies): `urlApi` em `lib/comum/configuracao.dart` passa a ser `https://<endereço da API>.onrender.com/api/v1`.
+
+Limites do plano gratuito:
+
+- A API adormece depois de 15 minutos sem pedidos. O primeiro pedido a seguir demora cerca de um minuto; os outros são normais.
+- O Render gratuito não deixa enviar emails por SMTP: os emails não saem e aparecem em **Logs**, no Render.
+- O Supabase gratuito põe o projeto em pausa depois de uma semana sem uso. Volta a ligar-se no painel do Supabase.
 
 ## Organização
 
@@ -66,6 +99,7 @@ src/
   comum/                peças usadas por todos os módulos
     bd.ts               ligação à base de dados: ler (bd.query) e escrever (escreverComo)
     acesso.ts           controlo de acesso às rotas (exigirLogin, exigirCargo)
+    armazenamento.ts    onde ficam os ficheiros enviados: Supabase Storage ou uma pasta do PC
     erros.ts            formato das respostas de erro e mensagens em português
     esquemas.ts         peças dos esquemas usadas por todos os módulos (id no endereço, respostas, erros)
     respostas.ts        respostas de sucesso com regras (201 com Location) e o prefixo /api/v1
