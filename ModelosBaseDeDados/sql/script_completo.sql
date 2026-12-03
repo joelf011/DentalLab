@@ -570,6 +570,26 @@ JOIN estado_ordem e     ON e.id = o.estado_ordem_id
 CROSS JOIN (SELECT (now() AT TIME ZONE 'Europe/Lisbon')::date AS hoje) h
 WHERE o.eliminado_em IS NULL;
 
+-- Resumo das ordens para o painel (Dashboard) do site: devolve sempre uma linha.
+CREATE OR REPLACE VIEW vw_resumo_ordens AS
+SELECT
+    count(*) FILTER (WHERE o.estado = 'Em avaliação') AS por_receber,
+    count(*) FILTER (WHERE o.estado IN ('Por iniciar', 'Em processamento', 'Em prova')) AS em_producao,
+    count(*) FILTER (WHERE o.estado = 'Em espera') AS em_espera,
+    count(*) FILTER (
+        WHERE o.estado IN ('Concluído', 'Entregue')
+          AND date_trunc('month', o.data_conclusao AT TIME ZONE 'Europe/Lisbon')
+            = date_trunc('month', now() AT TIME ZONE 'Europe/Lisbon')
+    ) AS concluidas_mes,
+    count(*) FILTER (
+        WHERE o.estado NOT IN ('Concluído', 'Entregue', 'Rejeitado')
+          AND o.dias_para_prazo BETWEEN 0 AND 3
+    ) AS perto_prazo,
+    count(*) FILTER (
+        WHERE o.estado NOT IN ('Concluído', 'Entregue', 'Rejeitado')
+          AND o.dias_para_prazo < 0
+    ) AS atrasadas
+FROM vw_ordem_trabalho o;
 
 -- Um trabalho como o laboratório o vê (GET /trabalhos): o trabalho, os dados da sua ordem,
 -- quem tem a etapa atual e todas as etapas, pela ordem, em JSON.
