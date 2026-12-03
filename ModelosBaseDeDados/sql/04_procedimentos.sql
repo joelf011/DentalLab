@@ -51,11 +51,38 @@ LANGUAGE 'plpgsql'
 AS $BODY$
 DECLARE
     v_estado_id bigint;
+    v_estado_atual character varying;
+v_valido       boolean;
 BEGIN
     SELECT id INTO v_estado_id FROM estado_ordem WHERE designacao = p_estado;
     IF v_estado_id IS NULL THEN
         RAISE EXCEPTION 'O estado "%" não existe', p_estado;
     END IF;
+
+    SELECT e.designacao INTO v_estado_atual
+FROM ordem_trabalho o
+JOIN estado_ordem e ON e.id = o.estado_ordem_id
+WHERE o.id = p_ordem_id AND o.eliminado_em IS NULL;
+
+IF v_estado_atual IS NULL THEN
+    RAISE EXCEPTION 'A ordem de trabalho % não existe', p_ordem_id
+        USING ERRCODE = 'no_data_found';
+END IF;
+
+v_valido := CASE v_estado_atual
+    WHEN 'Em avaliação'     THEN p_estado = 'Rejeitado'
+    WHEN 'Por iniciar'      THEN p_estado IN ('Em processamento', 'Em espera')
+    WHEN 'Em processamento' THEN p_estado IN ('Em espera', 'Em prova', 'Concluído')
+    WHEN 'Em espera'        THEN p_estado IN ('Por iniciar', 'Em processamento')
+    WHEN 'Em prova'         THEN p_estado = 'Em processamento'
+    WHEN 'Concluído'        THEN p_estado = 'Entregue'
+    ELSE FALSE
+END;
+
+IF NOT v_valido THEN
+    RAISE EXCEPTION 'Não é possível mudar a ordem de "%" para "%"', v_estado_atual, p_estado
+        USING ERRCODE = 'object_not_in_prerequisite_state';
+END IF;
 
     IF p_estado IN ('Em espera', 'Rejeitado') AND (p_motivo IS NULL OR trim(p_motivo) = '') THEN
         RAISE EXCEPTION 'Tem de indicar o motivo para o estado "%"', p_estado;
