@@ -135,6 +135,33 @@ export const listarOrdens = {
   },
 };
 
+// GET /api/v1/ordens/resumo
+const numero = (descricao: string) => ({ type: 'integer', description: descricao });
+
+export const resumoOrdens = {
+  tags: etiqueta,
+  operationId: 'resumoOrdens',
+  summary: 'Números do painel do laboratório',
+  description:
+    'Quantas ordens há em cada situação, para os cartões do painel (Dashboard). Calculado na vista vw_resumo_ordens. ' +
+    'Só o laboratório (Administrador e Colaborador).',
+  response: {
+    200: resposta('Os números do painel.', {
+      type: 'object',
+      properties: {
+        por_receber: numero('Ordens "Em avaliação" (por aceitar).'),
+        em_producao: numero('Ordens "Por iniciar", "Em processamento" ou "Em prova".'),
+        em_espera: numero('Ordens "Em espera".'),
+        concluidas_mes: numero('Ordens concluídas ou entregues neste mês.'),
+        perto_prazo: numero('Ordens por acabar com o prazo nos próximos 3 dias.'),
+        atrasadas: numero('Ordens por acabar com o prazo já passado.'),
+      },
+      required: ['por_receber', 'em_producao', 'em_espera', 'concluidas_mes', 'perto_prazo', 'atrasadas'],
+    }),
+    ...respostasErro(401, 403),
+  },
+};
+
 // GET /api/v1/ordens/:id
 export const obterOrdem = {
   tags: etiqueta,
