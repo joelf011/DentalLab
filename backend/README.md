@@ -134,11 +134,21 @@ O site, o backoffice (React) e a app (Flutter) usam a mesma API, com os mesmos p
 
 ### 1. Endereço da API
 
-A API tem de estar a correr (`npm run dev`) no PC.
+**Por omissão, a app e o site usam a API online (Render), com os dados reais do Supabase**, mesmo ao correrem no PC (debug):
+
+- app: `urlApi` em `lib/configuracao.dart` é `https://dentallab-3ldt.onrender.com/api/v1`. O `flutter test` usa sempre os dados de demonstração;
+- site: o endereço é `/api/v1`, no próprio site. No PC (`npm run dev`), o Vite passa estes pedidos ao Render (`vite.config.ts`); online, é o Vercel (`vercel.json`). Assim o cookie da sessão funciona nos dois casos.
+
+O que se cria a testar fica na BD partilhada, e todos o veem. Para testar com a API do próprio PC (por exemplo, SQL novo ainda sem merge):
+
+- site: no `.env` do site, `DESTINO_API=http://localhost:3000`;
+- app: o `urlApi` da tabela abaixo.
+
+A API tem de estar a correr (`npm run dev`) no PC:
 
 | De onde | Endereço |
 | --- | --- |
-| React, no navegador do mesmo PC | `http://localhost:3000/api/v1` |
+| React (site), no PC | `DESTINO_API=http://localhost:3000` no `.env` do site (o site continua a pedir a `/api/v1`) |
 | Flutter, no emulador Android | `http://10.0.2.2:3000/api/v1` (endereço especial que aponta para o PC) |
 | Flutter, no simulador iOS | `http://localhost:3000/api/v1` |
 | Flutter, num telemóvel real | `http://<IP do PC>:3000/api/v1`. O IP aparece no terminal ao correr `npm run dev` (o que não é `127.0.0.1`). O telemóvel tem de estar na **mesma rede Wi-Fi** |
