@@ -12,11 +12,12 @@ import {
   listarOrdens,
   mudarEstadoOrdem,
   obterOrdem,
+  resumoOrdens,
 } from './ordens.esquemas.ts';
 
 // Rotas das ordens de trabalho: as "encomendas" que a clínica envia ao laboratório.
 // Uma ordem é um paciente com um ou mais trabalhos (ex.: uma coroa e uma ponte).
-// Ler: vista vw_ordem_trabalho (cada ordem já traz os seus trabalhos, sem as etapas de produção).
+// Ler: vista vw_ordem_trabalho (cada ordem já traz os seus trabalhos, sem as etapas de produção) e vw_resumo_ordens (painel).
 // Escrever: fn_ordem_trabalho_crud, fn_trabalho_crud, pr_aceitar_ordem e pr_mudar_estado_ordem.
 // A clínica só vê as suas ordens, e nunca as etapas de produção (são internas do laboratório).
 // As regras dos dados estão em ordens.esquemas.ts.
@@ -68,6 +69,12 @@ export async function rotasOrdens(app: FastifyInstance) {
       [eClinica ? request.user.cliente_id : null, estado ?? null],
     );
     return resultado.rows;
+  });
+
+  // GET /api/v1/ordens/resumo: os números do painel do laboratório (a vista devolve sempre uma linha)
+  app.get('/ordens/resumo', { schema: resumoOrdens, preHandler: laboratorio }, async () => {
+    const resultado = await bd.query('SELECT * FROM vw_resumo_ordens');
+    return resultado.rows[0];
   });
 
   // GET /api/v1/ordens/1: uma ordem, com os seus trabalhos

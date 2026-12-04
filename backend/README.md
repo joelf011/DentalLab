@@ -342,6 +342,7 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `PATCH /api/v1/etapas/:id` | Altera uma etapa; `"ativa": true` reativa-a (Administrador) |
 | `DELETE /api/v1/etapas/:id` | Desativa uma etapa (Administrador) |
 | `GET /api/v1/ordens` | Ordens (encomendas), com os trabalhos, a `referencia`, o `estado_cliente` (o estado resumido da clínica) e a `situacao_prazo`; `?estado=...` filtra (Cliente: só as suas; laboratório: todas) |
+| `GET /api/v1/ordens/resumo` | Os números do painel: por receber, em produção, em espera, concluídas no mês, perto do prazo e atrasadas (laboratório) |
 | `GET /api/v1/ordens/:id` | Uma ordem, com os trabalhos (Cliente: só as suas) |
 | `POST /api/v1/ordens` | Cria a encomenda com os trabalhos, de uma vez: `{ "nome_medico_responsavel", ..., "trabalhos": [{ "tipo_trabalho_id", "natureza", "cor", "dentes" }] }` (Cliente; o Administrador indica o `cliente_id`) |
 | `PATCH /api/v1/ordens/:id` | Altera os dados da ordem: médico, paciente, consulta, observações, prazo (Administrador) |
