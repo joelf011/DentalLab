@@ -55,14 +55,19 @@ export const configuracao = {
     validadeRecuperacao: 60 * 60,
   },
   email: {
-    // Servidor de email (SMTP). Sem SMTP_HOST, os emails não são enviados: aparecem no terminal da API.
+    // Chave da API do Brevo (serviço de email gratuito). Com ela, os emails vão pelo Brevo, por HTTPS:
+    // é o que se usa online, porque o Render gratuito bloqueia o SMTP. Ver comum/email.ts.
+    brevoChave: process.env.BREVO_CHAVE_API ?? '',
+    // Servidor de email (SMTP), usado se não houver chave do Brevo.
+    // Sem nenhum dos dois, os emails não são enviados: aparecem no terminal da API.
     smtp: {
       host: process.env.SMTP_HOST ?? '',
       port: Number(process.env.SMTP_PORT ?? 587),
       utilizador: process.env.SMTP_UTILIZADOR ?? '',
       palavraPasse: process.env.SMTP_PALAVRA_PASSE ?? '',
     },
-    // Quem aparece como remetente dos emails da API
+    // Quem aparece como remetente dos emails da API ("Nome <email>").
+    // Com o Brevo, o email tem de ser um remetente confirmado na conta do Brevo (Senders).
     remetente: process.env.EMAIL_REMETENTE ?? 'DentalLab <nao-responder@dentallab.local>',
     // Para onde vão as mensagens do formulário de contacto do site
     laboratorio: process.env.EMAIL_LABORATORIO ?? 'geral@dentallab.local',
