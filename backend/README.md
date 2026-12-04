@@ -17,7 +17,7 @@ A API só faz duas coisas:
    - `DB_PASSWORD`: a palavra-passe do PostgreSQL;
    - `JWT_SEGREDO`: um texto longo e aleatório (o `.env.example` tem o comando para o gerar);
    - `CORS_ORIGENS`: os endereços dos sites React (já vem preenchido para o Vite);
-   - `SMTP_*` (opcional): o servidor de email, para a recuperação da palavra-passe e o formulário de contacto. Sem ele, os emails não são enviados: aparecem no terminal da API.
+   - `BREVO_CHAVE_API` ou `SMTP_*` (opcional): como enviar os emails da recuperação da palavra-passe e do formulário de contacto. Sem eles, os emails não são enviados: aparecem no terminal da API.
 3. No terminal, dentro da pasta `backend`:
 
 ```bash
@@ -71,7 +71,7 @@ A API está no Render e o site no Vercel (planos gratuitos), ligados à BD do Su
 
 - Branch `main`, Root Directory `backend`, Build Command `npm install`, Start Command `npm start`, Instance Type **Free**.
 - Health Check Path: `/api/v1/saude`.
-- Environment: `DB_URL` e `DB_SSL=true` (como acima), `JWT_SEGREDO` (um novo, gerado como diz o `.env.example`), `SUPABASE_URL` e `SUPABASE_CHAVE_SECRETA`, e `CORS_ORIGENS` e `URL_SITE` com o endereço do site no Vercel. O `PORT` não é preciso: o Render indica-o à API.
+- Environment: `DB_URL` e `DB_SSL=true` (como acima), `JWT_SEGREDO` (um novo, gerado como diz o `.env.example`), `SUPABASE_URL` e `SUPABASE_CHAVE_SECRETA`, `BREVO_CHAVE_API`, `EMAIL_REMETENTE` e `EMAIL_LABORATORIO` (os emails), e `CORS_ORIGENS` e `URL_SITE` com o endereço do site no Vercel. O `PORT` não é preciso: o Render indica-o à API.
 
 **O site** (Vercel → **Add New → Project**, o mesmo repositório):
 
@@ -86,7 +86,7 @@ A API está no Render e o site no Vercel (planos gratuitos), ligados à BD do Su
 Limites do plano gratuito:
 
 - A API adormece depois de 15 minutos sem pedidos. O primeiro pedido a seguir demora cerca de um minuto; os outros são normais.
-- O Render gratuito não deixa enviar emails por SMTP: os emails não saem e aparecem em **Logs**, no Render.
+- O Render gratuito não deixa enviar emails por SMTP. Por isso, online, os emails vão pelo **Brevo** (gratuito, 300 por dia): `BREVO_CHAVE_API` e `EMAIL_REMETENTE` (um remetente confirmado no Brevo) no Render. Sem a chave, os emails não saem e aparecem em **Logs**, no Render.
 - O Supabase gratuito põe o projeto em pausa depois de uma semana sem uso. Volta a ligar-se no painel do Supabase.
 
 ## Organização
