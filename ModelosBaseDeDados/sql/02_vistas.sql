@@ -427,3 +427,49 @@ LEFT JOIN estado_ordem ea ON ea.id = (a.valores_anteriores ->> 'estado_ordem_id'
 LEFT JOIN estado_ordem ep ON ep.id = (a.valores_posteriores ->> 'estado_ordem_id')::bigint
 -- responsável de uma etapa (para "atribuiu ... a ...")
 LEFT JOIN utilizador ur   ON ur.id = (a.valores_posteriores ->> 'responsavel_id')::bigint;
+
+
+
+-- Carga de trabalho e disponibilidade de cada colaborador ativo do laboratório
+-- (exclui clientes e contas inativas). Mostra etapas em curso, trabalhos distintos
+-- com etapas por concluir, etapas concluídas no mês atual (hora de Portugal) e o
+-- estado ("Ausente", "Ocupado" ou "Disponível").
+CREATE OR REPLACE VIEW vw_carga_colaborador AS
+SELECT
+    u.id AS colaborador_id,
+    u.nome,
+    c.designacao AS cargo,
+    COALESCE(et_agg.etapas_em_curso, 0) AS etapas_em_curso,
+    COALESCE(et_agg.trabalhos_por_acabar, 0) AS trabalhos_por_acabar,
+    COALESCE(et_agg.etapas_concluidas_mes, 0) AS etapas_concluidas_mes,
+    CASE
+        WHEN COALESCE(u.ausente, false) THEN 'Ausente'
+        WHEN COALESCE(et_agg.etapas_em_curso, 0) > 0 THEN 'Ocupado'
+        ELSE 'Disponível'
+    END AS estado
+FROM utilizador u
+LEFT JOIN cargo c
+    ON c.id = u.cargo_id
+LEFT JOIN LATERAL (
+    SELECT
+        COUNT(*) FILTER (
+            WHERE et.data_inicio IS NOT NULL
+              AND et.data_conclusao IS NULL
+        )::integer AS etapas_em_curso,
+        COUNT(DISTINCT et.trabalho_id) FILTER (
+            WHERE et.data_conclusao IS NULL
+              AND t.eliminado_em IS NULL
+        )::integer AS trabalhos_por_acabar,
+        COUNT(*) FILTER (
+            WHERE et.data_conclusao IS NOT NULL
+              AND (et.data_conclusao AT TIME ZONE 'Europe/Lisbon') >= date_trunc('month', now() AT TIME ZONE 'Europe/Lisbon')
+              AND (et.data_conclusao AT TIME ZONE 'Europe/Lisbon') < (date_trunc('month', now() AT TIME ZONE 'Europe/Lisbon') + interval '1 month')
+        )::integer AS etapas_concluidas_mes
+    FROM etapa_trabalho et
+    LEFT JOIN trabalho t
+        ON t.id = et.trabalho_id
+    WHERE et.responsavel_id = u.id
+) et_agg ON true
+WHERE COALESCE(u.ativo, true) = true
+  AND u.cliente_id IS NULL
+ORDER BY u.nome;
