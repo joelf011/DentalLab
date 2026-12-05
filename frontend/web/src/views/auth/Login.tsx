@@ -19,6 +19,10 @@ export default function Login({ onLogin, onBack, onSwitchApp }: LoginProps) {
   const [loading, setLoading] = useState(false)
   const [showForgot, setShowForgot] = useState(false)
   const [forgotSent, setForgotSent] = useState(false)
+  // Recuperar a palavra-passe: o email, a enviar, e o erro (ex.: sem ligação)
+  const [forgotEmail, setForgotEmail] = useState('')
+  const [forgotLoading, setForgotLoading] = useState(false)
+  const [forgotError, setForgotError] = useState('')
 
   // POST /sessao: a API guarda a sessão num cookie e devolve quem entrou.
   // 401 = email ou palavra-passe errados; 403 = conta desativada ou por aprovar.
@@ -40,9 +44,29 @@ export default function Login({ onLogin, onBack, onSwitchApp }: LoginProps) {
     }
   }
 
-  const handleForgot = (e: React.FormEvent) => {
+  // POST /recuperacoes: se o email tiver conta, a API envia-lhe um link (válido 1 hora)
+  // para escolher uma palavra-passe nova (página Recuperar palavra-passe).
+  // A resposta é sempre a mesma, haja ou não conta com esse email.
+  const handleForgot = async (e: React.FormEvent) => {
     e.preventDefault()
-    setForgotSent(true)
+    setForgotError('')
+    setForgotLoading(true)
+    try {
+      await pedido('POST', '/recuperacoes', { email: forgotEmail.trim() })
+      setForgotSent(true)
+    } catch (erro) {
+      setForgotError((erro as Error).message)
+    } finally {
+      setForgotLoading(false)
+    }
+  }
+
+  // Volta ao início de sessão, com o formulário de recuperação limpo
+  const closeForgot = () => {
+    setShowForgot(false)
+    setForgotSent(false)
+    setForgotEmail('')
+    setForgotError('')
   }
 
   if (showForgot) {
@@ -59,17 +83,15 @@ export default function Login({ onLogin, onBack, onSwitchApp }: LoginProps) {
                   <span className="text-[var(--badge-success-text)]">✓</span>
                 </div>
                 <h2 className="text-[14px] font-serif text-[var(--ink)]">
-                  E-mail enviado
+                  Pedido enviado
                 </h2>
                 <p className="text-[12px] text-[var(--muted)]">
-                  Verifique a sua caixa de entrada para instruções de
-                  recuperação de acesso.
+                  Se o e-mail tiver conta, vai receber um link para escolher uma
+                  palavra-passe nova. O link é válido durante 1 hora. Se não o
+                  encontrar, veja também a pasta de spam.
                 </p>
                 <button
-                  onClick={() => {
-                    setShowForgot(false)
-                    setForgotSent(false)
-                  }}
+                  onClick={closeForgot}
                   className="text-[12px] text-[var(--gold-ink)] hover:opacity-80"
                 >
                   ← Voltar ao início de sessão
@@ -81,7 +103,8 @@ export default function Login({ onLogin, onBack, onSwitchApp }: LoginProps) {
                   Recuperar acesso
                 </h2>
                 <p className="text-[12px] text-[var(--muted)] mb-6">
-                  Introduza o seu e-mail para receber instruções de recuperação.
+                  Introduza o e-mail da sua conta para receber um link de
+                  recuperação.
                 </p>
                 <form onSubmit={handleForgot} className="space-y-4">
                   <div className="space-y-1">
@@ -91,19 +114,32 @@ export default function Login({ onLogin, onBack, onSwitchApp }: LoginProps) {
                     <input
                       type="email"
                       required
+                      maxLength={254}
+                      value={forgotEmail}
+                      onChange={(e) => setForgotEmail(e.target.value)}
                       placeholder="nome@laboratorio.pt"
+                      autoComplete="email"
                       className="w-full px-3 py-2.5 bg-[var(--surface)] border border-[var(--input-line)] rounded-[5px] text-[13px] text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--gold)] focus:outline-none focus:ring-2 focus:ring-[var(--gold)]"
                     />
                   </div>
+                  {forgotError && (
+                    <p
+                      role="alert"
+                      className="px-3 py-2.5 bg-[var(--badge-standby-bg)] border border-[var(--badge-standby-text)] rounded-[5px] text-[12px] text-[var(--badge-standby-text)]"
+                    >
+                      {forgotError}
+                    </p>
+                  )}
                   <button
                     type="submit"
-                    className="w-full py-2.5 bg-[var(--gold)] text-[#181B20] text-[13px] font-semibold rounded-[5px] hover:opacity-90"
+                    disabled={forgotLoading}
+                    className="w-full py-2.5 bg-[var(--gold)] text-[#181B20] text-[13px] font-semibold rounded-[5px] hover:opacity-90 disabled:opacity-50"
                   >
-                    Enviar instruções
+                    {forgotLoading ? 'A enviar...' : 'Enviar link'}
                   </button>
                 </form>
                 <button
-                  onClick={() => setShowForgot(false)}
+                  onClick={closeForgot}
                   className="mt-4 text-[11px] text-[var(--muted)] hover:text-[var(--gold-ink)]"
                 >
                   ← Voltar ao início de sessão
