@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import type { User, UserRole } from './data'
 import { Avatar, RoleBadge } from './components/ui'
 import Login from './views/auth/Login'
+import RecuperarPalavraPasse from './views/auth/RecuperarPalavraPasse'
 import Dashboard from './views/backoffice/Dashboard'
 import Trabalhos from './views/backoffice/Trabalhos'
 import TrabalhoDetalhe from './views/backoffice/TrabalhoDetalhe'
@@ -527,7 +528,8 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (!user) return
+    // O link de recuperação da palavra-passe abre-se mesmo com uma sessão iniciada
+    if (!user || route.startsWith('#/recuperar')) return
 
     const routeConfig = {
       admin: {
@@ -605,6 +607,17 @@ export default function App() {
 
   if (checkingSession) {
     return <div className="min-h-screen bg-[var(--paper)]" />
+  }
+
+  // Link do email "Recuperar a palavra-passe": #/recuperar?codigo=...
+  if (route.startsWith('#/recuperar')) {
+    const codigo = new URLSearchParams(route.split('?')[1] ?? '').get('codigo')
+    return (
+      <RecuperarPalavraPasse
+        codigo={codigo}
+        onEntrar={() => navigate('#/entrar')}
+      />
+    )
   }
 
   if (!user && (route === '#/' || route === '#' || route === '')) {
