@@ -24,10 +24,12 @@ Future<dynamic> pedidoGet(String caminho) {
 }
 
 Future<dynamic> pedidoPost(String caminho, [Object? dados]) {
+  // Sem dados (ex.: POST /notificacoes/lidas), não se diz que vai JSON:
+  // a API recusa um pedido "JSON" sem corpo.
   return _enviar(
     () => http.post(
       Uri.parse('$urlApi$caminho'),
-      headers: _cabecalhos(),
+      headers: _cabecalhos(json: dados != null),
       body: dados == null ? null : jsonEncode(dados),
     ),
   );

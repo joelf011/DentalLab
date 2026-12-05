@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:app_mobile/app_go_router.dart';
 import 'package:app_mobile/cliente/alertas/widget_cartao_notificacao.dart';
+import 'package:app_mobile/cliente/dados/encomenda.dart';
 import 'package:app_mobile/cliente/dados/notificacao.dart';
 import 'package:app_mobile/cliente/dados/servidor_cliente.dart';
 import 'package:app_mobile/comum/tema/cores_app.dart';
@@ -39,22 +40,41 @@ class _PaginaAlertasState extends State<PaginaAlertas> {
   }
 
   Future<void> _marcarTodasLidas() async {
-    await _servidor.marcarTodasLidas();
+    try {
+      await _servidor.marcarTodasLidas();
+    } on Exception catch (erro) {
+      _mostrarErro(erro);
+      return;
+    }
     if (!mounted) return;
     _recarregar();
   }
 
   Future<void> _abrirNotificacao(Notificacao notificacao) async {
-    await _servidor.marcarNotificacaoLida(notificacao.id);
     final ordemId = notificacao.ordemTrabalhoId;
-    final encomenda = ordemId == null
-        ? null
-        : await _servidor.obterEncomenda(ordemId);
+    final Encomenda? encomenda;
+    try {
+      await _servidor.marcarNotificacaoLida(notificacao.id);
+      encomenda = ordemId == null
+          ? null
+          : await _servidor.obterEncomenda(ordemId);
+    } on Exception catch (erro) {
+      _mostrarErro(erro);
+      return;
+    }
     if (!mounted) return;
     _recarregar();
     if (encomenda != null) {
       context.push(Rotas.detalheEncomenda, extra: encomenda);
     }
+  }
+
+  // Mostra em baixo a mensagem do erro (ex.: sem ligação ao servidor).
+  void _mostrarErro(Exception erro) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(erro.toString().replaceFirst('Exception: ', ''))),
+    );
   }
 
   @override

@@ -4,6 +4,7 @@ import 'package:app_mobile/cliente/dados/clinica.dart';
 import 'package:app_mobile/cliente/dados/encomenda.dart';
 import 'package:app_mobile/cliente/dados/encomenda_nova.dart';
 import 'package:app_mobile/cliente/dados/notificacao.dart';
+import 'package:app_mobile/cliente/dados/pedido_alteracao.dart';
 
 // Datas a contar de hoje, para os prazos parecerem sempre reais.
 DateTime _daquiA(int dias) => DateTime.now().add(Duration(days: dias));
@@ -193,3 +194,6 @@ final notificacoesDemo = [
     dataLeitura: _daquiA(-2),
   ),
 ];
+
+// Pedidos de alteração dos dados das clínicas (começa sem nenhum).
+final pedidosAlteracaoDemo = <PedidoAlteracao>[];
