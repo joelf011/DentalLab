@@ -38,7 +38,8 @@ export interface ClienteApi {
   trabalhos_ativos: number
 }
 
-// Uma conta de acesso (GET /utilizadores)
+// Uma conta de acesso (GET /utilizadores), com a carga de trabalho.
+// A carga só vem nas pessoas ativas do laboratório: nas clínicas e nas contas desativadas é null.
 export interface UtilizadorApi {
   id: number
   nome: string
@@ -52,6 +53,41 @@ export interface UtilizadorApi {
   aprovado_por: number | null
   data_aprovacao: string | null
   criado_em: string
+  ausente: boolean // férias, baixa: não recebe etapas novas
+  etapas_em_curso: number | null // etapas que assumiu e ainda não concluiu
+  trabalhos_por_acabar: number | null // trabalhos com etapas suas por concluir
+  etapas_concluidas_mes: number | null
+  disponibilidade: 'Disponível' | 'Ocupado' | 'Ausente' | null
+}
+
+// Um cargo (GET /cargos): Administrador, Colaborador ou Cliente
+export interface CargoApi {
+  id: number
+  designacao: string
+}
+
+// Uma linha do Registo de Atividades (GET /auditoria). Escreve-a o trigger da BD em cada alteração.
+export interface AtividadeApi {
+  id: number
+  data_hora: string
+  utilizador_id: number | null // null: feito sem sessão (ex.: registo de uma clínica)
+  autor: string | null
+  cargo_autor: string | null
+  acao: 'INSERT' | 'UPDATE' | 'DELETE'
+  entidade_afetada: string // a tabela alterada
+  id_entidade_afetada: number | null
+  descricao: string // já em português
+  valores_anteriores: Record<string, unknown> | null
+  valores_posteriores: Record<string, unknown> | null
+  tipo_acao: 'Criação' | 'Atualização' | 'Eliminação' | 'Estado' | 'Reabertura'
+}
+
+// Uma página do Registo de Atividades (GET /auditoria?pagina=1&tamanho=50)
+export interface PaginaAtividadesApi {
+  pagina: number
+  tamanho_pagina: number
+  total: number // linhas com estes filtros, em todas as páginas
+  itens: AtividadeApi[]
 }
 
 // Um tipo de trabalho (GET /tipos-trabalho)
@@ -319,17 +355,21 @@ export function paraCliente(cliente: ClienteApi): Cliente {
   }
 }
 
-// Uma pessoa do laboratório. A carga (trabalhos ativos, concluídos no mês e o estado)
-// ainda não vem da API: fica a zero e "disponível".
+// Uma pessoa do laboratório, com a carga de trabalho (vista vw_carga_colaborador)
 export function paraColaborador(utilizador: UtilizadorApi): Colaborador {
   return {
     id: String(utilizador.id),
     name: utilizador.nome,
     email: utilizador.email,
     role: paraPerfil(utilizador.cargo),
-    status: 'disponivel',
-    activeWorks: 0,
-    completedThisMonth: 0,
+    status:
+      utilizador.disponibilidade === 'Ausente'
+        ? 'ausente'
+        : utilizador.disponibilidade === 'Ocupado'
+          ? 'ocupado'
+          : 'disponivel',
+    activeWorks: utilizador.trabalhos_por_acabar ?? 0,
+    completedThisMonth: utilizador.etapas_concluidas_mes ?? 0,
     joinedAt: utilizador.criado_em,
     // Os ecrãs só usam o deletedAt para saber se a conta foi desativada
     // (a API não guarda a data da desativação)
