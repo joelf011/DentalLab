@@ -150,6 +150,32 @@ export interface OrdemApi {
   trabalhos: TrabalhoDaOrdemApi[]
 }
 
+// Um comentário da conversa de uma ordem (GET /ordens/:id/comentarios)
+// ou uma nota interna de um trabalho (GET /trabalhos/:id/notas)
+export interface ComentarioApi {
+  id: number
+  ordem_trabalho_id: number | null
+  trabalho_id: number | null
+  utilizador_id: number
+  autor: string
+  cargo_autor: string // Administrador | Colaborador | Cliente
+  conteudo: string
+  data_criacao: string
+  data_edicao: string | null
+  da_clinica: boolean // true: escrito pela clínica; false: pelo laboratório
+}
+
+// Uma notificação de quem está ligado (GET /notificacoes). Criam-se sozinhas na BD.
+export interface NotificacaoApi {
+  id: number
+  ordem_trabalho_id: number | null
+  trabalho_id: number | null
+  mensagem: string
+  data_criacao: string
+  data_leitura: string | null
+  lida: boolean
+}
+
 // ─── Conversões ───────────────────────────────────────────────────────────────
 
 // O cargo da base de dados para o perfil do site
