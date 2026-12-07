@@ -293,7 +293,7 @@ Todas as respostas de erro têm este formato (o mesmo das aulas de AI3):
 | --- | --- | --- |
 | 400 | Dados inválidos (ex.: "Os dados enviados não são válidos.", com `detalhes`) | Mostrar a mensagem e, se vier `detalhes`, o problema ao pé de cada campo |
 | 401 | Sem sessão, sessão expirada ou conta desativada | Voltar ao ecrã de login (na app, apagar o token guardado) |
-| 403 | O cargo não tem permissão; ou, no login, a conta está desativada ou ainda por aprovar | Mostrar a mensagem |
+| 403 | O cargo não tem permissão (ou a BD não deixa, ex.: concluir uma etapa que outra pessoa assumiu); ou, no login, a conta está desativada ou ainda por aprovar | Mostrar a mensagem |
 | 404 | O registo não existe | Mostrar a mensagem, ou voltar à lista |
 | 409 | Conflito: já existe um registo com esse valor (ex.: "Já existe um cliente com este NIF"), ou o registo não está no estado certo (ex.: "Esta conta já está aprovada") | Mostrar a mensagem (e, se for preciso, recarregar os dados) |
 | 413 | O pedido é demasiado grande | Mostrar a mensagem |
@@ -305,7 +305,7 @@ O 401 traz o cabeçalho `WWW-Authenticate`:
 - `Bearer` quando não veio token (nem o cookie da sessão);
 - `Bearer error="invalid_token"` quando o token é falso, expirou, ou a conta foi desativada.
 
-As mensagens das funções da BD (`RAISE EXCEPTION`) chegam tal como foram escritas no pgAdmin, com o código 400; ou 404 e 409, quando a função indica que o registo não existe, que já existe ou que não está no estado certo (regra no início do `03_funcoes.sql`).
+As mensagens das funções da BD (`RAISE EXCEPTION`) chegam tal como foram escritas no pgAdmin, com o código 400; ou 404 e 409, quando a função indica que o registo não existe, que já existe ou que não está no estado certo (regra no início do `03_funcoes.sql`). Com `ERRCODE = '42501'` (sem permissão) a API responde 403; com `'22023'` (parâmetro inválido), 400.
 
 Ao **entrar** (`POST /sessao` ou `POST /tokens`), o 401 significa "email ou palavra-passe incorretos". Aí mostra-se a mensagem, sem apagar nada.
 
@@ -335,7 +335,7 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `GET /api/v1/alteracoes-cliente/:id` | Um pedido de alteração (Administrador; Cliente: só os seus) |
 | `POST /api/v1/alteracoes-cliente/:id/aprovar` | Aprova: os dados novos passam para a clínica (Administrador) |
 | `POST /api/v1/alteracoes-cliente/:id/rejeitar` | Rejeita: `{ "motivo_rejeicao": "..." }` (Administrador) |
-| `GET /api/v1/utilizadores` | Lista as contas; `?por_aprovar=true` só as que estão à espera de aprovação (Administrador) |
+| `GET /api/v1/utilizadores` | Lista as contas, com a carga de cada pessoa do laboratório (`etapas_em_curso`, `trabalhos_por_acabar`, `etapas_concluidas_mes`, `disponibilidade`; `null` nas clínicas); `?por_aprovar=true` só as que estão à espera de aprovação (Administrador) |
 | `GET /api/v1/utilizadores/:id` | Mostra uma conta (Administrador) |
 | `POST /api/v1/utilizadores` | Cria uma conta já aprovada: `{ "nome", "email", "cargo_id", "cliente_id", "password" }`; a palavra-passe é temporária (Administrador) |
 | `PATCH /api/v1/utilizadores/:id` | Altera uma conta (só os campos que vierem); com `"password"`, define uma nova palavra-passe temporária; `"ausente"` marca uma pessoa do laboratório como ausente (Administrador) |
@@ -352,6 +352,7 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `PATCH /api/v1/etapas/:id` | Altera uma etapa; `"ativa": true` reativa-a (Administrador) |
 | `DELETE /api/v1/etapas/:id` | Desativa uma etapa (Administrador) |
 | `GET /api/v1/ordens` | Ordens (encomendas), com os trabalhos, a `referencia`, o `estado_cliente` (o estado resumido da clínica) e a `situacao_prazo`; `?estado=...` filtra (Cliente: só as suas; laboratório: todas) |
+| `GET /api/v1/estados-ordem` | Lista os 8 estados de uma ordem, que são fixos, pela ordem do processo (login) |
 | `GET /api/v1/ordens/resumo` | Os números do painel: por receber, em produção, em espera, concluídas no mês, perto do prazo e atrasadas (laboratório) |
 | `GET /api/v1/ordens/:id` | Uma ordem, com os trabalhos (Cliente: só as suas) |
 | `POST /api/v1/ordens` | Cria a encomenda com os trabalhos, de uma vez: `{ "nome_medico_responsavel", ..., "trabalhos": [{ "tipo_trabalho_id", "natureza", "cor", "dentes" }] }` (Cliente; o Administrador indica o `cliente_id`) |
@@ -362,7 +363,7 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `GET /api/v1/trabalhos` | Trabalhos com as etapas de produção, os dados da ordem e quem tem a etapa atual; `?abertos=true` só os de ordens por acabar (laboratório) |
 | `GET /api/v1/trabalhos/:id` | Um trabalho, com as etapas (laboratório) |
 | `POST /api/v1/etapas-trabalho/:id/assumir` | Assume e começa a etapa (laboratório; uma etapa atribuída a outra pessoa só ela a assume) |
-| `POST /api/v1/etapas-trabalho/:id/concluir` | Conclui a etapa: `{ "atribuicao": "livre" \| "eu" \| "outro", "colaborador_id", "destino": "avancar" \| "prova" }` (quem a assumiu, ou o Administrador) |
+| `POST /api/v1/etapas-trabalho/:id/concluir` | Conclui a etapa: `{ "atribuicao": "livre" \| "eu" \| "outro", "colaborador_id", "destino": "avancar" \| "prova" }` (quem a assumiu, ou o Administrador). Tudo no `pr_concluir_etapa` |
 | `GET /api/v1/ordens/:id/comentarios` | Mensagens da ordem, entre a clínica e o laboratório (Cliente: só as suas ordens) |
 | `POST /api/v1/ordens/:id/comentarios` | Escreve uma mensagem na ordem: `{ "conteudo" }`. Responde 201 com a mensagem |
 | `GET /api/v1/trabalhos/:id/notas` | Notas internas do trabalho; a clínica não as vê (laboratório) |
@@ -376,7 +377,7 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `GET /api/v1/trabalhos/:id/ficheiros` | Ficheiros do trabalho (laboratório) |
 | `GET /api/v1/ficheiros/:id` | Descarrega o ficheiro, com o nome original |
 | `GET /api/v1/auditoria` | Registo de Atividades, por páginas: `?pagina`, `tamanho`, `de`, `ate`, `utilizador_id`, `entidade`, `tipo_acao`, `pesquisa` (Administrador) |
-| `GET /api/v1/colaboradores` | Pessoas ativas do laboratório, com o `ausente`, para atribuir etapas (laboratório) |
+| `GET /api/v1/colaboradores` | Pessoas ativas do laboratório, com o `ausente` e a carga (`etapas_em_curso`, `trabalhos_por_acabar`, `etapas_concluidas_mes`, `disponibilidade`), para atribuir etapas (laboratório) |
 | `POST /api/v1/contactos` | Público. Formulário de contacto do site: `{ "clinica", "nome", "email", "telefone", "assunto", "mensagem" }`. Vai por email para o laboratório; 503 se o email falhar |
 
 ## Comandos

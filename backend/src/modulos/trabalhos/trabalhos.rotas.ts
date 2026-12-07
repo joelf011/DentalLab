@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { exigirCargo } from '../../comum/acesso.ts';
-import { bd, escreverComo, transacaoComo } from '../../comum/bd.ts';
+import { bd, escreverComo } from '../../comum/bd.ts';
 import { enviarErro } from '../../comum/erros.ts';
 import {
   alterarTrabalho,
@@ -15,7 +15,7 @@ import {
 // Rotas dos trabalhos e da sua produção (cada trabalho pertence a uma ordem: ex.: a coroa de um paciente).
 // Os trabalhos criam-se com a encomenda (POST /ordens), e cada um recebe as etapas do seu tipo.
 // Ler: vista vw_trabalho_producao (cada trabalho já traz os dados da ordem e as etapas) e vw_etapa_trabalho.
-// Escrever: fn_trabalho_crud, fn_etapa_trabalho_crud, pr_iniciar_etapa, pr_concluir_etapa e pr_mudar_estado_ordem.
+// Escrever: fn_trabalho_crud, pr_iniciar_etapa (assumir) e pr_concluir_etapa (concluir, atribuir a seguinte e prova).
 // Tudo isto é do laboratório: a clínica nunca vê as etapas de produção.
 // As regras dos dados estão em trabalhos.esquemas.ts.
 
@@ -33,12 +33,9 @@ interface DadosConclusao {
   destino: 'avancar' | 'prova';
 }
 
-// Uma etapa de um trabalho, com o id da ordem (para mudar o estado da ordem ao mandar para prova)
+// Uma etapa de um trabalho e o seu responsável (para assumir)
 async function obterEtapa(id: number) {
-  const resultado = await bd.query(
-    'SELECT id, trabalho_id, ordem, responsavel_id, ordem_trabalho_id FROM vw_etapa_trabalho WHERE id = $1',
-    [id],
-  );
+  const resultado = await bd.query('SELECT id, responsavel_id FROM vw_etapa_trabalho WHERE id = $1', [id]);
   return resultado.rows[0];
 }
 
@@ -108,46 +105,21 @@ export async function rotasTrabalhos(app: FastifyInstance) {
   });
 
   // POST /api/v1/etapas-trabalho/1/concluir com { "atribuicao": "livre", "destino": "avancar" }
-  app.post('/etapas-trabalho/:id/concluir', { schema: concluirEtapa, preHandler: laboratorio }, async (request, reply) => {
+  // Tudo é feito pelo pr_concluir_etapa, numa só transação:
+  // - só quem assumiu a etapa, ou um Administrador, a pode concluir (senão, 403);
+  // - conclui a etapa e, se a atribuição não for "livre", dá a etapa seguinte a quem foi escolhido;
+  // - com "destino": "prova", a ordem passa a "Em prova".
+  // Se a etapa não existir, o procedimento responde 404; se já estiver concluída ou ainda não tiver começado, 409.
+  app.post('/etapas-trabalho/:id/concluir', { schema: concluirEtapa, preHandler: laboratorio }, async (request) => {
     const { id } = request.params as { id: number };
     const dados = request.body as DadosConclusao;
-    const etapa = await obterEtapa(id);
-    if (!etapa) {
-      return enviarErro(reply, 404, 'A etapa não existe.');
-    }
-    if (request.user.cargo !== 'Administrador' && etapa.responsavel_id !== request.user.id) {
-      return enviarErro(reply, 403, 'Só quem assumiu a etapa a pode concluir.');
-    }
-    if (dados.atribuicao === 'outro' && dados.colaborador_id === undefined) {
-      return enviarErro(reply, 400, 'Indique o colaborador_id de quem fica com a etapa seguinte.');
-    }
-
-    // Tudo numa transação: concluir, atribuir a seguinte e (se for o caso) mandar a ordem para prova.
-    await transacaoComo(request.user.id, async (escrever) => {
-      await escrever('CALL pr_concluir_etapa($1, $2)', [id, request.user.id]);
-
-      // A etapa seguinte do mesmo trabalho fica atribuída (sem começar), se não for "livre"
-      if (dados.atribuicao !== 'livre') {
-        const seguinte = await escrever(
-          `SELECT id FROM vw_etapa_trabalho
-           WHERE trabalho_id = $1 AND ordem > $2 AND data_conclusao IS NULL
-           ORDER BY ordem LIMIT 1`,
-          [etapa.trabalho_id, etapa.ordem],
-        );
-        if (seguinte.rows.length > 0) {
-          const responsavel = dados.atribuicao === 'eu' ? request.user.id : dados.colaborador_id;
-          // A fn_etapa_trabalho_crud confirma que o responsável é do laboratório e está ativo
-          await escrever("SELECT fn_etapa_trabalho_crud('UPDATE', $1, p_responsavel_id => $2) AS id", [
-            seguinte.rows[0].id,
-            responsavel,
-          ]);
-        }
-      }
-
-      if (dados.destino === 'prova') {
-        await escrever("CALL pr_mudar_estado_ordem($1, $2, 'Em prova')", [etapa.ordem_trabalho_id, request.user.id]);
-      }
-    });
+    await escreverComo(request.user.id, 'CALL pr_concluir_etapa($1, $2, $3, $4, $5)', [
+      id,
+      request.user.id,
+      dados.atribuicao,
+      dados.colaborador_id ?? null,
+      dados.destino,
+    ]);
     return { id };
   });
 }
