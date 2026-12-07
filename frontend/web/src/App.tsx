@@ -456,7 +456,7 @@ function TopBar({
             className="w-48 xl:w-52 pl-8 pr-3 py-2 bg-[#FFFFFF] border border-[#E5E7EB] rounded-sm text-[12px] text-[#1F2937] placeholder-[#9CA3AF] focus:border-[#C9A227]/50 focus:outline-none transition-colors"
           />
         </div>
-        <DesktopNotifications key={`${user.role}:${user.id}`} user={user} />
+        <DesktopNotifications key={`${user.role}:${user.id}`} />
         <ThemeToggle />
       </div>
     </header>
