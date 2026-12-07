@@ -39,3 +39,5 @@ WHERE c.designacao = 'Administrador';
 UPDATE utilizador
 SET aprovado_por = id, data_aprovacao = now()
 WHERE lower(email) = 'admin@dentallab.local';
+
+INSERT INTO laboratorio (nome) VALUES ('Laboratório Catarina Domingos');
