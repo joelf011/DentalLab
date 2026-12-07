@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:app_mobile/colaborador/dados/colaborador.dart';
 import 'package:app_mobile/colaborador/dados/dados_demo_colaborador.dart';
 import 'package:app_mobile/colaborador/dados/trabalho.dart';
@@ -72,8 +74,23 @@ class ServidorColaborador {
     await pedidoPost('/trabalhos/$trabalhoId/notas', {'conteudo': conteudo});
   }
 
-  // Ficheiro do tipo "Fotografia" associado ao trabalho.
-  Future<void> adicionarFotografia(int trabalhoId, String caminho) async {
-    await _esperar();
+  // POST /api/trabalhos/:id/ficheiros?tipo=Fotografia: fotografia interna do
+  // trabalho (a clínica não a vê). Vai em bytes, para funcionar também na web.
+  // nome: o nome do ficheiro, com a extensão (.jpg, .jpeg, .png, .heic ou .webp).
+  Future<void> adicionarFotografia(
+    int trabalhoId,
+    String nome,
+    Uint8List bytes,
+  ) async {
+    if (usarDadosDemo) {
+      await _esperar();
+      return;
+    }
+    await enviarFicheiro(
+      '/trabalhos/$trabalhoId/ficheiros',
+      'Fotografia',
+      nome,
+      bytes,
+    );
   }
 }
