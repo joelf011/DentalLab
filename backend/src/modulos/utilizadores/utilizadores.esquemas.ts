@@ -12,7 +12,23 @@ import {
 
 const etiqueta = ['Utilizadores'];
 
-// Uma conta, tal como vem da vista vw_utilizador (não tem o password_hash).
+// A carga de trabalho de uma pessoa do laboratório (vista vw_carga_colaborador).
+// Nas contas das clínicas e nas desativadas fica null.
+const camposCarga = {
+  etapas_em_curso: { type: ['integer', 'null'], description: 'Etapas que assumiu e ainda não concluiu.' },
+  trabalhos_por_acabar: {
+    type: ['integer', 'null'],
+    description: 'Trabalhos diferentes em que tem etapas por concluir (em curso ou atribuídas).',
+  },
+  etapas_concluidas_mes: { type: ['integer', 'null'], description: 'Etapas que concluiu neste mês.' },
+  disponibilidade: {
+    type: ['string', 'null'],
+    enum: ['Disponível', 'Ocupado', 'Ausente', null],
+    description: 'Ausente (marcado como ausente), Ocupado (tem etapas em curso) ou Disponível.',
+  },
+};
+
+// Uma conta, tal como vem da vista vw_utilizador (não tem o password_hash), com a carga de trabalho.
 // Tem nome ($id), por isso regista-se no módulo (app.addSchema) e as rotas usam { $ref: 'Utilizador#' }.
 export const esquemaUtilizador = {
   $id: 'Utilizador',
@@ -31,10 +47,12 @@ export const esquemaUtilizador = {
     data_aprovacao: { type: ['string', 'null'], format: 'date-time' },
     criado_em: { type: 'string', format: 'date-time' },
     ausente: { type: 'boolean', description: 'Pessoa do laboratório ausente (férias, baixa): não recebe etapas novas.' },
+    ...camposCarga,
   },
   required: [
     'id', 'nome', 'email', 'cargo', 'cargo_id', 'cliente', 'cliente_id',
     'password_temporaria', 'ativo', 'aprovado_por', 'data_aprovacao', 'criado_em', 'ausente',
+    'etapas_em_curso', 'trabalhos_por_acabar', 'etapas_concluidas_mes', 'disponibilidade',
   ],
 };
 
@@ -157,7 +175,8 @@ export const listarColaboradores = {
   summary: 'Listar quem trabalha no laboratório',
   description:
     'O laboratório (Administrador e Colaborador): as contas ativas do laboratório, por nome. ' +
-    'Serve para escolher a quem fica a etapa seguinte ao concluir uma etapa (quem está ausente não deve ser escolhido).',
+    'Serve para escolher a quem fica a etapa seguinte ao concluir uma etapa (quem está ausente não deve ser escolhido). ' +
+    'Cada pessoa traz a sua carga de trabalho: etapas em curso, trabalhos por acabar, etapas concluídas no mês e disponibilidade.',
   response: {
     200: resposta('As pessoas do laboratório.', {
       type: 'array',
@@ -168,8 +187,22 @@ export const listarColaboradores = {
           nome: { type: 'string' },
           cargo: { type: 'string' },
           ausente: { type: 'boolean' },
+          etapas_em_curso: { type: 'integer', description: 'Etapas que assumiu e ainda não concluiu.' },
+          trabalhos_por_acabar: {
+            type: 'integer',
+            description: 'Trabalhos diferentes em que tem etapas por concluir (em curso ou atribuídas).',
+          },
+          etapas_concluidas_mes: { type: 'integer', description: 'Etapas que concluiu neste mês.' },
+          disponibilidade: {
+            type: 'string',
+            enum: ['Disponível', 'Ocupado', 'Ausente'],
+            description: 'Ausente (marcado como ausente), Ocupado (tem etapas em curso) ou Disponível.',
+          },
         },
-        required: ['id', 'nome', 'cargo', 'ausente'],
+        required: [
+          'id', 'nome', 'cargo', 'ausente',
+          'etapas_em_curso', 'trabalhos_por_acabar', 'etapas_concluidas_mes', 'disponibilidade',
+        ],
       },
     }),
     ...respostasErro(401, 403),
