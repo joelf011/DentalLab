@@ -1,4 +1,4 @@
--- Atualização 06 — configuração do laboratório.
+-- Atualização 07 — configuração do laboratório.
 -- Correr na BD existente. Usa a função de auditoria já instalada.
 
 BEGIN;

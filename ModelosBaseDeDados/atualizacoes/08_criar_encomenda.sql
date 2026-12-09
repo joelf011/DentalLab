@@ -1,4 +1,4 @@
--- Atualização 07 - criação de encomendas. Requer a atualização 05.
+-- Atualização 08 - criação de encomendas. Requer a atualização 06.
 BEGIN;
 
 -- O cliente e o autor são determinados pela API a partir da sessão.

@@ -1,4 +1,4 @@
--- Atualização 08 após a 05. Substitui a natureza e a sequência dos nove tipos do catálogo.
+-- Atualização 09, depois da 06. Substitui a natureza e a sequência dos nove tipos do catálogo.
 -- Conserva os IDs de exemplo e as etapas já copiadas para os trabalhos.
 BEGIN;
 

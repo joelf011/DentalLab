@@ -1,4 +1,4 @@
--- Atualização 05 — natureza no tipo de trabalho.
+-- Atualização 06 — natureza no tipo de trabalho.
 -- Correr na BD existente. Os tipos existentes ficam FISICO.
 -- As definições da vista e das funções correspondem ao SQL de instalação.
 
