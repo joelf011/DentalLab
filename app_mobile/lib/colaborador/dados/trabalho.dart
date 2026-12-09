@@ -35,14 +35,13 @@ class EtapaTrabalho {
     return EtapaTrabalho(
       id: (json['id'] as num).toInt(),
       nome: (json['nome'] ?? '') as String,
-      ordem: ((json['ordem'] ?? json['sequencia'] ?? 0) as num).toInt(),
-      responsavelId: (json['responsavel_id'] ?? json['responsavelId']) == null
+      ordem: ((json['ordem'] ?? 0) as num).toInt(),
+      responsavelId: json['responsavel_id'] == null
           ? null
-          : ((json['responsavel_id'] ?? json['responsavelId']) as num).toInt(),
-      responsavel: (json['responsavel'] ?? json['responsavel_nome']) as String?,
-      dataInicio: _parseData(json['data_inicio'] ?? json['dataInicio']),
-      dataConclusao:
-          _parseData(json['data_conclusao'] ?? json['dataConclusao']),
+          : (json['responsavel_id'] as num).toInt(),
+      responsavel: json['responsavel'] as String?,
+      dataInicio: _parseData(json['data_inicio']),
+      dataConclusao: _parseData(json['data_conclusao']),
     );
   }
 }
@@ -125,19 +124,15 @@ class Trabalho {
 
     return Trabalho(
       id: (json['id'] as num).toInt(),
-      ordemTrabalhoId:
-          ((json['ordem_trabalho_id'] ?? json['ordemTrabalhoId'] ?? 0) as num)
-              .toInt(),
-      tipoTrabalho:
-          (json['tipo_trabalho'] ?? json['tipoTrabalho'] ?? '') as String,
+      ordemTrabalhoId: ((json['ordem_trabalho_id'] ?? 0) as num).toInt(),
+      tipoTrabalho: (json['tipo_trabalho'] ?? '') as String,
       natureza: (json['natureza'] ?? '') as String,
-      cliente: (json['cliente'] ?? json['cliente_nome'] ?? '') as String,
-      estadoOrdem:
-          (json['estado_ordem'] ?? json['estadoOrdem'] ?? '') as String,
+      cliente: (json['cliente'] ?? '') as String,
+      estadoOrdem: (json['estado_ordem'] ?? '') as String,
       etapas: etapas,
       cor: json['cor'] as String?,
       dentes: dentes,
-      prazoEntrega: _parseData(json['prazo_entrega'] ?? json['prazoEntrega']),
+      prazoEntrega: _parseData(json['prazo_entrega']),
     );
   }
 }

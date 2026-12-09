@@ -12,6 +12,7 @@ import 'package:app_mobile/comum/formatar_datas.dart';
 import 'package:app_mobile/comum/tema/cores_app.dart';
 import 'package:app_mobile/comum/widgets/widget_etiqueta_estado.dart';
 import 'package:app_mobile/comum/widgets/widget_etiqueta_prazo.dart';
+import 'package:app_mobile/configuracao.dart';
 
 // Ecrã de execução de um trabalho (colaborador): etapa ativa, etapas do
 // processo e ações (Assumir Etapa, nota, fotografia, standby, Concluir Etapa).
@@ -28,48 +29,121 @@ class PaginaDetalheTrabalho extends StatefulWidget {
 
 class _PaginaDetalheTrabalhoState extends State<PaginaDetalheTrabalho> {
   final _servidor = const ServidorColaborador();
+  late Trabalho _trabalho;
   bool _aAssumir = false;
+  bool _houveAlteracao = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _trabalho = widget.trabalho;
+  }
 
   void _voltar() {
-    context.pop();
+    context.pop(_houveAlteracao);
+  }
+
+  Future<void> _recarregarTrabalho() async {
+    if (usarDadosDemo) {
+      final atual = _trabalho.etapaAtual;
+      final sessao = Sessao.atual;
+      if (atual != null && sessao != null) {
+        final etapasAtualizadas = _trabalho.etapas.map((e) {
+          if (e.id == atual.id) {
+            return EtapaTrabalho(
+              id: e.id,
+              nome: e.nome,
+              ordem: e.ordem,
+              responsavelId: sessao.id,
+              responsavel: sessao.nome,
+              dataInicio: e.dataInicio ?? DateTime.now(),
+              dataConclusao: e.dataConclusao,
+            );
+          }
+          return e;
+        }).toList();
+        setState(() {
+          _trabalho = Trabalho(
+            id: _trabalho.id,
+            ordemTrabalhoId: _trabalho.ordemTrabalhoId,
+            tipoTrabalho: _trabalho.tipoTrabalho,
+            natureza: _trabalho.natureza,
+            cliente: _trabalho.cliente,
+            estadoOrdem: 'Em processamento',
+            etapas: etapasAtualizadas,
+            cor: _trabalho.cor,
+            dentes: _trabalho.dentes,
+            prazoEntrega: _trabalho.prazoEntrega,
+          );
+        });
+      }
+      return;
+    }
+
+    final trabalhos = await _servidor.obterTrabalhos();
+    if (!mounted) return;
+    final encontrado = trabalhos.where((t) => t.id == _trabalho.id).firstOrNull;
+    if (encontrado != null) {
+      setState(() {
+        _trabalho = encontrado;
+      });
+    }
   }
 
   // Assume a etapa atual (fica com o colaborador e começa agora).
   Future<void> _assumirEtapa() async {
-    final etapa = widget.trabalho.etapaAtual;
+    final etapa = _trabalho.etapaAtual;
     if (etapa == null) return;
     setState(() {
       _aAssumir = true;
     });
-    await _servidor.assumirEtapa(etapa.id);
-    if (!mounted) return;
-    setState(() {
-      _aAssumir = false;
-    });
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Etapa atual iniciada')));
+    final mensageiro = ScaffoldMessenger.of(context);
+    try {
+      await _servidor.assumirEtapa(etapa.id);
+      _houveAlteracao = true;
+      await _recarregarTrabalho();
+      if (!mounted) return;
+      setState(() {
+        _aAssumir = false;
+      });
+      mensageiro.showSnackBar(const SnackBar(content: Text('Etapa atual iniciada')));
+    } catch (erro) {
+      if (!mounted) return;
+      setState(() {
+        _aAssumir = false;
+      });
+      final textoErro = erro.toString().replaceFirst('Exception: ', '');
+      mensageiro.showSnackBar(SnackBar(content: Text(textoErro)));
+    }
   }
 
   void _adicionarNota() {
-    mostrarJanelaNota(context, widget.trabalho);
+    mostrarJanelaNota(context, _trabalho);
   }
 
   void _adicionarFotografia() {
-    mostrarJanelaFotografia(context, widget.trabalho);
+    mostrarJanelaFotografia(context, _trabalho);
   }
 
-  void _colocarEmStandby() {
-    mostrarJanelaStandby(context, widget.trabalho);
+  Future<void> _colocarEmStandby() async {
+    final alterado = await mostrarJanelaStandby(context, _trabalho);
+    if (alterado == true && mounted) {
+      _houveAlteracao = true;
+      await _recarregarTrabalho();
+    }
   }
 
-  void _concluirEtapa() {
-    mostrarJanelaConcluirEtapa(context, widget.trabalho);
+  Future<void> _concluirEtapa() async {
+    final alterado = await mostrarJanelaConcluirEtapa(context, _trabalho);
+    if (alterado == true && mounted) {
+      _houveAlteracao = true;
+      await _recarregarTrabalho();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final trabalho = widget.trabalho;
+    final trabalho = _trabalho;
     final etapa = trabalho.etapaAtual;
     final prazo = trabalho.prazoEntrega;
     final estaEmExecucao = trabalho.estaEmExecucaoPor(Sessao.atual!.id);
