@@ -17,6 +17,7 @@ A base de dados do projeto chama-se **`abd_lab_cd`** (PostgreSQL 12 ou mais rece
 | `sql/juntar.py` | Gera o `script_completo.sql` |
 | `sql/testes/` | Testes das funções, procedimentos e triggers. Desfazem tudo no fim (`ROLLBACK`); o resultado aparece no separador **Messages** do pgAdmin |
 | `atualizacoes/` | Uma BD já criada fica igual à do `script_completo.sql` atual, sem perder os dados. Cada ficheiro corre-se uma vez, pela ordem dos números |
+| `entrega/utilizador_api.sql` | O utilizador da BD só para a API (`api_dentallab`): lê as vistas e executa as funções e os procedimentos, sem acesso às tabelas. Só para a entrega (ver abaixo) |
 | `modelofisico.sql`, `modeloconceptual*.plantuml` | Modelos originais (documentação; não se correm) |
 
 ## Criar a base de dados
@@ -30,6 +31,23 @@ A base de dados do projeto chama-se **`abd_lab_cd`** (PostgreSQL 12 ou mais rece
    | `admin@dentallab.local` | `Admin#2026` | Administrador |
    | `ana@dentallab.local` | `Admin#2026` | Colaborador |
    | `clinica.teste@dentallab.local` | `Clinica#2026` | Cliente |
+
+## Utilizador da API (entrega)
+
+Na entrega, no servidor da ESTGV, a API não usa o `postgres`: usa o `api_dentallab`, que só pode ler as vistas `vw_*` e executar as funções `fn_*` e os procedimentos `pr_*`.
+Não consegue ler nem mudar as tabelas diretamente, nem criar, alterar ou apagar nada.
+
+1. Criar a BD como acima (`script_completo.sql`, e os dados).
+2. No **Query Tool** da BD, com o utilizador dono (ex.: `postgres`), correr `entrega/utilizador_api.sql`.
+   As funções e os procedimentos passam a correr com as permissões do dono (`SECURITY DEFINER`), com o `search_path` fixo.
+3. Dar a palavra-passe ao utilizador (no Query Tool; a palavra-passe não vai para o Git):
+   ```sql
+   ALTER ROLE api_dentallab PASSWORD 'a palavra-passe escolhida';
+   ```
+4. No `.env` da API: `DB_USER=api_dentallab` e `DB_PASSWORD=` essa palavra-passe.
+
+Depois de cada ficheiro de `atualizacoes/`, corre-se outra vez o `entrega/utilizador_api.sql`: o `CREATE OR REPLACE` de uma função tira-lhe o `SECURITY DEFINER`.
+Na BD do Supabase não se corre (lá a API continua com o utilizador do Supabase).
 
 ## Mudar a base de dados
 
