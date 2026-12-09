@@ -41,6 +41,7 @@ export function registarDocumentacao(app: FastifyInstance) {
         { name: 'Comunicação', description: 'Mensagens e notas, notificações e ficheiros.' },
         { name: 'Registo de Atividades', description: 'Quem alterou o quê e quando (auditoria).' },
         { name: 'Contactos', description: 'Formulário de contacto do site.' },
+        { name: 'Laboratório', description: 'Os dados do laboratório (configurações e folha impressa).' },
       ],
       components: {
         securitySchemes: {

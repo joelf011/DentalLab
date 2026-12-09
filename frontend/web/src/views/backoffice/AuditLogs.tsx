@@ -44,6 +44,7 @@ const AREAS: Record<string, string> = {
   tipo_trabalho: 'Tipo de trabalho',
   estado_ordem: 'Estado da ordem',
   cargo: 'Cargo',
+  laboratorio: 'Laboratório',
 }
 
 export default function AuditLogs() {

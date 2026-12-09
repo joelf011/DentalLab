@@ -23,6 +23,7 @@ interface DadosTipoTrabalho {
   nome?: string;
   descricao?: string;
   ativo?: boolean;
+  natureza?: string;
 }
 
 export async function rotasTiposTrabalho(app: FastifyInstance) {
@@ -53,8 +54,8 @@ export async function rotasTiposTrabalho(app: FastifyInstance) {
     const dados = request.body as DadosTipoTrabalho;
     const resultado = await escreverComo(
       request.user.id,
-      "SELECT fn_tipo_trabalho_crud('CREATE', NULL, p_nome => $1, p_descricao => $2) AS id",
-      [dados.nome, dados.descricao],
+      "SELECT fn_tipo_trabalho_crud('CREATE', NULL, p_nome => $1, p_descricao => $2, p_natureza => $3) AS id",
+      [dados.nome, dados.descricao, dados.natureza],
     );
     return enviarCriado(reply, 'tipos-trabalho', resultado.rows[0].id);
   });
@@ -65,8 +66,8 @@ export async function rotasTiposTrabalho(app: FastifyInstance) {
     const dados = request.body as DadosTipoTrabalho;
     const resultado = await escreverComo(
       request.user.id,
-      "SELECT fn_tipo_trabalho_crud('UPDATE', $1, p_nome => $2, p_descricao => $3, p_ativo => $4) AS id",
-      [id, dados.nome, dados.descricao, dados.ativo],
+      "SELECT fn_tipo_trabalho_crud('UPDATE', $1, p_nome => $2, p_descricao => $3, p_ativo => $4, p_natureza => $5) AS id",
+      [id, dados.nome, dados.descricao, dados.ativo, dados.natureza],
     );
     return resultado.rows[0];
   });
