@@ -34,21 +34,36 @@ class ServidorCliente {
     return Clinica.deJson(dados);
   }
 
-  // GET /api/ordens (com os trabalhos e comentários de cada ordem)
+  // GET /ordens: as encomendas da clínica, com os trabalhos de cada uma
+  // (as mais recentes primeiro). Os comentários não vêm na lista: ver obterEncomenda.
   Future<List<Encomenda>> obterEncomendas() async {
-    await _esperar();
-    return encomendasDemo
-        .where((encomenda) => encomenda.clienteId == _clienteId)
-        .toList();
+    if (usarDadosDemo) {
+      await _esperar();
+      return encomendasDemo
+          .where((encomenda) => encomenda.clienteId == _clienteId)
+          .toList();
+    }
+    final lista = await pedidoGet('/ordens') as List;
+    return lista.map((linha) => Encomenda.deJson(linha)).toList();
   }
 
-  // GET /api/ordens/:id: uma encomenda da clínica (null se não existir).
+  // GET /ordens/:id e GET /ordens/:id/comentarios: uma encomenda da clínica,
+  // já com os comentários (null se não existir).
   Future<Encomenda?> obterEncomenda(int ordemTrabalhoId) async {
-    final encomendas = await obterEncomendas();
-    for (final encomenda in encomendas) {
-      if (encomenda.id == ordemTrabalhoId) return encomenda;
+    if (usarDadosDemo) {
+      final encomendas = await obterEncomendas();
+      for (final encomenda in encomendas) {
+        if (encomenda.id == ordemTrabalhoId) return encomenda;
+      }
+      return null;
     }
-    return null;
+    final dados = await pedidoGet('/ordens/$ordemTrabalhoId');
+    final lista =
+        await pedidoGet('/ordens/$ordemTrabalhoId/comentarios') as List;
+    return Encomenda.deJson(
+      dados,
+      comentarios: lista.map((linha) => Comentario.deJson(linha)).toList(),
+    );
   }
 
   // GET /api/notificacoes: notificações de quem tem sessão,

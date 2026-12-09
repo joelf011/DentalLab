@@ -59,9 +59,16 @@ class ServidorColaborador {
     await _esperar();
   }
 
-  // Colocar a ordem "Em espera": o motivo_espera é obrigatório.
+  // POST /ordens/:id/estado: a ordem fica "Em espera" (o motivo é obrigatório).
   Future<void> colocarEmEspera(int ordemTrabalhoId, String motivo) async {
-    await _esperar();
+    if (usarDadosDemo) {
+      await _esperar();
+      return;
+    }
+    await pedidoPost('/ordens/$ordemTrabalhoId/estado', {
+      'estado': 'Em espera',
+      'motivo': motivo,
+    });
   }
 
   // POST /api/trabalhos/:id/notas: comentário interno associado ao trabalho

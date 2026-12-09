@@ -1,49 +1,46 @@
-import { WORK_ORDERS, COLABORADORES, type WorkOrder } from '../../data'
+import { useEffect, useState } from 'react'
+import type { WorkOrder } from '../../data'
+import { DeadlineBadge, Avatar, WarningBanner } from '../../components/ui'
+import { pedido } from '../../api'
+import EstadoOrdemBadge from '../../components/EstadoOrdemBadge'
 import {
-  StatusBadge,
-  DeadlineBadge,
-  Avatar,
-  WarningBanner,
-} from '../../components/ui'
-import { useMockWorkState } from '../../mockWorkStore'
+  paraWorkOrder,
+  type ColaboradorCargaApi,
+  type OrdemApi,
+  type ResumoOrdensApi,
+  type TrabalhoApi,
+} from '../../conversoes'
 
 interface DashboardProps {
   onSelectWork: (id: string) => void
   onNav: (section: string) => void
 }
 
-const EVENTS = [
-  {
-    text: 'Novo trabalho recebido — Clínica Sorrisão',
-    time: '14:22',
-    icon: '+',
-    color: 'text-emerald-700',
-  },
-  {
-    text: `Ana Martins assumiu etapa "Articulação" — LCD-${new Date().getFullYear()}-0847`,
-    time: '13:55',
-    icon: '◑',
-    color: 'text-amber-700',
-  },
-  {
-    text: `LCD-${new Date().getFullYear()}-0849 aguarda aprovação do cliente`,
-    time: '12:10',
-    icon: '◷',
-    color: 'text-sky-700',
-  },
-  {
-    text: `LCD-${new Date().getFullYear()}-0844 marcado como concluído`,
-    time: '11:30',
-    icon: '✓',
-    color: 'text-emerald-700',
-  },
-  {
-    text: `Jorge Vieira colocou LCD-${new Date().getFullYear()}-0848 em standby`,
-    time: '09:15',
-    icon: '⊠',
-    color: 'text-orange-700',
-  },
-]
+// Uma linha do Registo de Atividades (GET /auditoria), só com o que o painel mostra
+interface AtividadeRecenteApi {
+  id: number
+  data_hora: string
+  autor: string | null
+  descricao: string
+  tipo_acao: string
+}
+
+// Ícone e cor de cada tipo de ação na "Actividade Recente"
+const ACAO: Record<string, { icon: string; color: string }> = {
+  Criação: { icon: '+', color: 'text-emerald-700' },
+  Estado: { icon: '◑', color: 'text-amber-700' },
+  Reabertura: { icon: '↺', color: 'text-sky-700' },
+  Eliminação: { icon: '⊠', color: 'text-orange-700' },
+}
+
+// Tudo o que o painel mostra, pedido à API ao abrir
+interface DadosPainel {
+  resumo: ResumoOrdensApi
+  trabalhos: WorkOrder[]
+  equipa: ColaboradorCargaApi[]
+  emEspera: OrdemApi[]
+  atividade: AtividadeRecenteApi[]
+}
 
 function KpiCard({
   label,
@@ -89,8 +86,20 @@ function KpiCard({
   )
 }
 
-function PriorityDeadline({ prazo }: { prazo: string }) {
-  const isPast = new Date(prazo).getTime() < Date.now()
+function PriorityDeadline({
+  prazo,
+  dias,
+}: {
+  prazo: string
+  dias?: number | null
+}) {
+  if (!prazo)
+    return (
+      <span className="w-14 text-center text-[11px] font-mono text-[#6B7280]">
+        —
+      </span>
+    )
+  const isPast = (dias ?? 0) < 0
   return (
     <span
       className={`w-14 text-center text-[11px] font-mono ${
@@ -112,9 +121,8 @@ function PriorityRow({
   order: WorkOrder
   onSelect: () => void
 }) {
-  const days = Math.ceil(
-    (new Date(order.prazo).getTime() - Date.now()) / 86400000,
-  )
+  // dias até ao prazo, calculados pela BD (vw_trabalho_producao)
+  const days = order.diasParaPrazo ?? Number.POSITIVE_INFINITY
   const isLate = days < 0
   const isUrgent = !isLate && days <= 2
   const rowBg = isLate
@@ -123,43 +131,88 @@ function PriorityRow({
       ? 'bg-orange-400/4 hover:bg-orange-400/8'
       : 'hover:bg-slate-50'
   return (
-    <div
-      onClick={onSelect}
-      className={`grid grid-cols-[110px_minmax(180px,1fr)_96px_112px_64px_132px] items-center gap-3 px-5 py-3 min-w-[760px] cursor-pointer transition-colors border-b border-[#E5E7EB] last:border-b-0 ${rowBg}`}
-    >
-      <span className="text-[11px] font-mono text-[#64748B]">{order.ref}</span>
-      <div className="flex-1 min-w-0">
-        <p className="text-[12px] text-[#1F2937] truncate">{order.descricao}</p>
-        <p className="text-[11px] text-[#64748B] truncate">
-          {order.clienteName} · {order.identificadorPaciente}
-        </p>
-      </div>
-      <span className="text-[11px] text-[#475569] truncate">
-        {order.etapaAtual}
-      </span>
-      <div className="flex items-center gap-1.5 min-w-0">
-        {order.responsavelName && order.responsavelName !== '—' ? (
-          <>
-            <Avatar name={order.responsavelName} size="xs" />
-            <span className="text-[11px] text-[#64748B] truncate">
-              {order.responsavelName.split(' ')[0]}
+    <>
+      {/* Ecrãs pequenos (telemóvel e tablet): um cartão em vez da linha da tabela */}
+      <div
+        onClick={onSelect}
+        className={`lg:hidden flex gap-3 px-4 py-3 cursor-pointer transition-colors border-b border-[#E5E7EB] last:border-b-0 ${rowBg}`}
+      >
+        <div className="flex-1 min-w-0 space-y-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-[10px] font-mono text-[#64748B]">
+              {order.ref}
             </span>
-          </>
-        ) : (
-          <span className="text-[11px] text-[#6B7280]">—</span>
-        )}
+            <EstadoOrdemBadge estado={order.estadoOrdem ?? ''} />
+          </div>
+          <p className="text-[12px] text-[#1F2937] truncate">
+            {order.tipoName}
+            {order.descricao ? ` — ${order.descricao}` : ''}
+          </p>
+          <p className="text-[11px] text-[#64748B] truncate">
+            {order.clienteName}
+            {order.identificadorPaciente
+              ? ` · ${order.identificadorPaciente}`
+              : ''}
+          </p>
+          <p className="text-[11px] text-[#475569] truncate">
+            {order.etapaAtual || '—'}
+            {order.responsavelName ? ` · ${order.responsavelName}` : ''}
+          </p>
+        </div>
+        <div className="flex-shrink-0 pt-0.5">
+          <PriorityDeadline prazo={order.prazo} dias={order.diasParaPrazo} />
+        </div>
       </div>
-      <div className="flex justify-center">
-        <PriorityDeadline prazo={order.prazo} />
+
+      <div
+        onClick={onSelect}
+        className={`hidden lg:grid grid-cols-[110px_minmax(180px,1fr)_96px_112px_64px_132px] items-center gap-3 px-5 py-3 min-w-[760px] cursor-pointer transition-colors border-b border-[#E5E7EB] last:border-b-0 ${rowBg}`}
+      >
+        <span className="text-[11px] font-mono text-[#64748B]">
+          {order.ref}
+        </span>
+        <div className="flex-1 min-w-0">
+          <p className="text-[12px] text-[#1F2937] truncate">
+            {order.tipoName}
+            {order.descricao ? ` — ${order.descricao}` : ''}
+          </p>
+          <p className="text-[11px] text-[#64748B] truncate">
+            {order.clienteName} · {order.identificadorPaciente}
+          </p>
+        </div>
+        <span className="text-[11px] text-[#475569] truncate">
+          {order.etapaAtual}
+        </span>
+        <div className="flex items-center gap-1.5 min-w-0">
+          {order.responsavelName && order.responsavelName !== '—' ? (
+            <>
+              <Avatar name={order.responsavelName} size="xs" />
+              <span className="text-[11px] text-[#64748B] truncate">
+                {order.responsavelName.split(' ')[0]}
+              </span>
+            </>
+          ) : (
+            <span className="text-[11px] text-[#6B7280]">—</span>
+          )}
+        </div>
+        <div className="flex justify-center">
+          <PriorityDeadline prazo={order.prazo} dias={order.diasParaPrazo} />
+        </div>
+        <div className="flex justify-start">
+          <EstadoOrdemBadge estado={order.estadoOrdem ?? ''} />
+        </div>
       </div>
-      <div className="flex justify-start">
-        <StatusBadge status={order.status} stage={order.etapaAtual} />
-      </div>
-    </div>
+    </>
   )
 }
 
-function StaffLoad({ onOpenTeam }: { onOpenTeam: () => void }) {
+function StaffLoad({
+  equipa,
+  onOpenTeam,
+}: {
+  equipa: ColaboradorCargaApi[]
+  onOpenTeam: () => void
+}) {
   return (
     <section className="overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)] shadow-sm">
       <div className="flex items-center justify-between border-b border-[var(--line)] px-5 py-4">
@@ -179,27 +232,34 @@ function StaffLoad({ onOpenTeam }: { onOpenTeam: () => void }) {
         </button>
       </div>
       <div className="grid grid-cols-2 divide-x divide-[var(--soft)] lg:grid-cols-3 xl:grid-cols-5">
-        {COLABORADORES.filter((c) => c.role !== 'admin' && !c.deletedAt).map(
-          (c) => (
+        {equipa.length === 0 && (
+          <p className="p-4 text-[11px] text-[var(--muted)]">
+            Sem colaboradores ativos
+          </p>
+        )}
+        {equipa.map((c) => {
+          const ativos = c.trabalhos_por_acabar ?? 0
+          return (
             <div key={c.id} className="flex flex-col gap-2 p-4">
               <div className="flex items-center gap-2">
-                <Avatar name={c.name} size="xs" />
+                <Avatar name={c.nome} size="xs" />
                 <div className="min-w-0">
                   <p className="truncate text-[11px] text-[var(--ink)]">
-                    {c.name}
+                    {c.nome}
                   </p>
                   <div className="flex items-center gap-1">
                     <span
                       className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${
-                        c.status === 'disponivel'
-                          ? 'bg-emerald-500'
-                          : c.status === 'ocupado'
+                        c.disponibilidade === 'Ausente'
+                          ? 'bg-zinc-500'
+                          : c.disponibilidade === 'Ocupado'
                             ? 'bg-amber-500'
-                            : 'bg-zinc-500'
+                            : 'bg-emerald-500'
                       }`}
                     />
                     <span className="truncate text-[9px] text-[var(--muted)]">
-                      Colaborador
+                      {c.cargo}
+                      {c.disponibilidade ? ` · ${c.disponibilidade}` : ''}
                     </span>
                   </div>
                 </div>
@@ -208,54 +268,78 @@ function StaffLoad({ onOpenTeam }: { onOpenTeam: () => void }) {
                 <span className="text-[10px] text-[var(--muted)]">Ativos</span>
                 <span
                   className={`text-[18px] font-serif ${
-                    c.activeWorks > 2 ? 'text-amber-700' : 'text-[var(--ink)]'
+                    ativos > 2 ? 'text-amber-700' : 'text-[var(--ink)]'
                   }`}
                 >
-                  {c.activeWorks}
+                  {ativos}
                 </span>
               </div>
               <div className="h-1 overflow-hidden rounded-full bg-[var(--line)]">
                 <div
                   className={`h-full rounded-full ${
-                    c.activeWorks >= 3 ? 'bg-amber-500' : 'bg-[var(--gold)]'
+                    ativos >= 3 ? 'bg-amber-500' : 'bg-[var(--gold)]'
                   }`}
-                  style={{ width: `${Math.min(100, c.activeWorks * 33)}%` }}
+                  style={{ width: `${Math.min(100, ativos * 33)}%` }}
                 />
               </div>
             </div>
-          ),
-        )}
+          )
+        })}
       </div>
     </section>
   )
 }
 
 export default function Dashboard({ onSelectWork, onNav }: DashboardProps) {
-  useMockWorkState()
-  const active = WORK_ORDERS.filter((w) => w.status !== 'concluido')
-  const porReceber = WORK_ORDERS.filter(
-    (w) => w.status === 'por_receber',
-  ).length
-  const emProducao = WORK_ORDERS.filter(
-    (w) => w.status === 'em_producao',
-  ).length
-  const emStandby = WORK_ORDERS.filter((w) => w.status === 'em_standby').length
-  const concluidos = WORK_ORDERS.filter((w) => w.status === 'concluido').length
+  const [dados, setDados] = useState<DadosPainel | null>(null)
+  const [erro, setErro] = useState('')
 
-  const urgentes = active
-    .filter((w) => w.status !== 'concluido')
-    .sort((a, b) => new Date(a.prazo).getTime() - new Date(b.prazo).getTime())
+  useEffect(() => {
+    Promise.all([
+      pedido<ResumoOrdensApi>('GET', '/ordens/resumo'),
+      pedido<TrabalhoApi[]>('GET', '/trabalhos?abertos=true'),
+      pedido<ColaboradorCargaApi[]>('GET', '/colaboradores'),
+      pedido<OrdemApi[]>(
+        'GET',
+        `/ordens?estado=${encodeURIComponent('Em espera')}`,
+      ),
+      pedido<{ itens: AtividadeRecenteApi[] }>(
+        'GET',
+        '/auditoria?pagina=1&tamanho=5',
+      ),
+    ])
+      .then(([resumo, trabalhos, equipa, emEspera, atividade]) =>
+        setDados({
+          resumo,
+          trabalhos: trabalhos.map(paraWorkOrder),
+          equipa: equipa.filter((pessoa) => pessoa.cargo !== 'Administrador'),
+          emEspera,
+          atividade: atividade.itens,
+        }),
+      )
+      .catch((causa: Error) => setErro(causa.message))
+  }, [])
 
-  const proximosPrazo = urgentes.filter((w) => {
-    const d = Math.ceil((new Date(w.prazo).getTime() - Date.now()) / 86400000)
-    return d <= 5
-  }).length
+  if (erro)
+    return (
+      <div className="flex-1 flex items-center justify-center p-7">
+        <p role="alert" className="text-[13px] text-red-700">
+          {erro}
+        </p>
+      </div>
+    )
 
-  const standbyOrders = WORK_ORDERS.filter((w) => w.status === 'em_standby')
-  const lateOrders = WORK_ORDERS.filter((w) => {
-    const d = Math.ceil((new Date(w.prazo).getTime() - Date.now()) / 86400000)
-    return d < 0 && w.status !== 'concluido'
-  })
+  if (!dados)
+    return (
+      <div className="flex-1 flex items-center justify-center p-7">
+        <p className="text-[13px] text-[#64748B]">A carregar o painel…</p>
+      </div>
+    )
+
+  const { resumo } = dados
+  // Prioritários: os trabalhos por acabar já aceites, do prazo mais próximo para o mais distante
+  // (a API já os devolve por prazo; os que estão "Em avaliação" ainda não têm prazo)
+  const urgentes = dados.trabalhos.filter((w) => w.prazo)
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -264,30 +348,30 @@ export default function Dashboard({ onSelectWork, onNav }: DashboardProps) {
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
           <KpiCard
             label="Por Receber"
-            value={porReceber}
+            value={resumo.por_receber}
             sub="aguardam aceitação"
           />
           <KpiCard
             label="Em Produção"
-            value={emProducao}
+            value={resumo.em_producao}
             sub="trabalhos activos"
             tone="amber"
           />
           <KpiCard
             label="Em Standby"
-            value={emStandby}
+            value={resumo.em_espera}
             sub="aguardam retoma"
             tone="orange"
           />
           <KpiCard
             label="Próx. do Prazo"
-            value={proximosPrazo}
-            sub="nos próximos 5 dias"
-            tone={proximosPrazo > 2 ? 'red' : 'neutral'}
+            value={resumo.perto_prazo}
+            sub="nos próximos 3 dias"
+            tone={resumo.perto_prazo > 2 ? 'red' : 'neutral'}
           />
           <KpiCard
             label="Concluídos (mês)"
-            value={concluidos}
+            value={resumo.concluidas_mes}
             sub={new Date().toLocaleDateString('pt-PT', {
               month: 'long',
               year: 'numeric',
@@ -297,22 +381,25 @@ export default function Dashboard({ onSelectWork, onNav }: DashboardProps) {
           />
         </div>
 
-        {lateOrders.length > 0 && (
+        {resumo.atrasadas > 0 && (
           <WarningBanner
-            message={`${lateOrders.length} trabalho${
-              lateOrders.length > 1 ? 's' : ''
+            message={`${resumo.atrasadas} orde${
+              resumo.atrasadas > 1 ? 'ns' : 'm'
             } com prazo excedido — requer atenção imediata.`}
           />
         )}
 
-        <StaffLoad onOpenTeam={() => onNav('colaboradores')} />
+        <StaffLoad
+          equipa={dados.equipa}
+          onOpenTeam={() => onNav('colaboradores')}
+        />
 
         {/* Main grid */}
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
           {/* Priority work orders */}
           <div className="xl:col-span-2 bg-white rounded-md shadow-sm overflow-hidden flex flex-col">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-[#E5E7EB]">
-              <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between gap-3 flex-wrap px-5 py-4 border-b border-[#E5E7EB]">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-[13px] font-semibold text-[#1F2937]">
                   Trabalhos Prioritários
                 </h2>
@@ -328,42 +415,45 @@ export default function Dashboard({ onSelectWork, onNav }: DashboardProps) {
               </button>
             </div>
 
-            {/* Sub-header */}
-            <div className="grid grid-cols-[110px_minmax(180px,1fr)_96px_112px_64px_132px] items-center gap-3 px-5 py-2 min-w-[760px] bg-[#FFFFFF] border-b border-[#E5E7EB]">
-              <span className="text-[9px] font-mono text-[#9CA3AF] uppercase tracking-widest">
-                Referência
-              </span>
-              <span className="text-[9px] font-mono text-[#9CA3AF] uppercase tracking-widest">
-                Trabalho · Cliente
-              </span>
-              <span className="text-[9px] font-mono text-[#9CA3AF] uppercase tracking-widest">
-                Etapa
-              </span>
-              <span className="text-[9px] font-mono text-[#9CA3AF] uppercase tracking-widest">
-                Responsável
-              </span>
-              <span className="text-[9px] font-mono text-[#9CA3AF] uppercase tracking-widest text-center">
-                Prazo
-              </span>
-              <span className="text-[9px] font-mono text-[#9CA3AF] uppercase tracking-widest">
-                Estado
-              </span>
-            </div>
+            {/* a tabela desliza dentro do cartão quando não cabe; nada sai do ecrã */}
+            <div className="overflow-x-auto">
+              {/* Sub-header (só em ecrãs grandes; nos pequenos cada linha é um cartão) */}
+              <div className="hidden lg:grid grid-cols-[110px_minmax(180px,1fr)_96px_112px_64px_132px] items-center gap-3 px-5 py-2 min-w-[760px] bg-[#FFFFFF] border-b border-[#E5E7EB]">
+                <span className="text-[9px] font-mono text-[#9CA3AF] uppercase tracking-widest">
+                  Referência
+                </span>
+                <span className="text-[9px] font-mono text-[#9CA3AF] uppercase tracking-widest">
+                  Trabalho · Cliente
+                </span>
+                <span className="text-[9px] font-mono text-[#9CA3AF] uppercase tracking-widest">
+                  Etapa
+                </span>
+                <span className="text-[9px] font-mono text-[#9CA3AF] uppercase tracking-widest">
+                  Responsável
+                </span>
+                <span className="text-[9px] font-mono text-[#9CA3AF] uppercase tracking-widest text-center">
+                  Prazo
+                </span>
+                <span className="text-[9px] font-mono text-[#9CA3AF] uppercase tracking-widest">
+                  Estado
+                </span>
+              </div>
 
-            <div>
-              {urgentes.length === 0 ? (
-                <div className="flex items-center justify-center py-12 text-[#9CA3AF] text-[12px]">
-                  Sem trabalhos ativos
-                </div>
-              ) : (
-                urgentes.map((o) => (
-                  <PriorityRow
-                    key={o.id}
-                    order={o}
-                    onSelect={() => onSelectWork(o.id)}
-                  />
-                ))
-              )}
+              <div>
+                {urgentes.length === 0 ? (
+                  <div className="flex items-center justify-center py-12 text-[#9CA3AF] text-[12px]">
+                    Sem trabalhos ativos
+                  </div>
+                ) : (
+                  urgentes.map((o) => (
+                    <PriorityRow
+                      key={o.id}
+                      order={o}
+                      onSelect={() => onSelectWork(o.id)}
+                    />
+                  ))
+                )}
+              </div>
             </div>
           </div>
 
@@ -377,21 +467,43 @@ export default function Dashboard({ onSelectWork, onNav }: DashboardProps) {
                 </h2>
               </div>
               <div className="divide-y divide-[#E5E7EB]">
-                {EVENTS.map((e, i) => (
-                  <div key={i} className="flex items-start gap-3 px-4 py-3">
-                    <span className={`text-xs mt-0.5 flex-shrink-0 ${e.color}`}>
-                      {e.icon}
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-[11px] text-[#1F2937] leading-snug">
-                        {e.text}
-                      </p>
-                      <p className="text-[10px] text-[#6B7280] font-mono mt-0.5">
-                        {e.time}
-                      </p>
+                {dados.atividade.length === 0 && (
+                  <p className="px-4 py-3 text-[12px] text-[#9CA3AF]">
+                    Sem atividade registada
+                  </p>
+                )}
+                {dados.atividade.map((e) => {
+                  const acao = ACAO[e.tipo_acao] ?? {
+                    icon: '✓',
+                    color: 'text-emerald-700',
+                  }
+                  return (
+                    <div
+                      key={e.id}
+                      className="flex items-start gap-3 px-4 py-3"
+                    >
+                      <span
+                        className={`text-xs mt-0.5 flex-shrink-0 ${acao.color}`}
+                      >
+                        {acao.icon}
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[11px] text-[#1F2937] leading-snug">
+                          {e.autor ? `${e.autor}: ` : ''}
+                          {e.descricao}
+                        </p>
+                        <p className="text-[10px] text-[#6B7280] font-mono mt-0.5">
+                          {new Date(e.data_hora).toLocaleString('pt-PT', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             </div>
 
@@ -403,41 +515,44 @@ export default function Dashboard({ onSelectWork, onNav }: DashboardProps) {
                   Em Standby
                 </h2>
                 <span className="text-[10px] font-mono text-orange-700">
-                  {standbyOrders.length}
+                  {dados.emEspera.length}
                 </span>
               </div>
-              {standbyOrders.length === 0 ? (
+              {dados.emEspera.length === 0 ? (
                 <p className="px-5 py-4 text-[12px] text-[#9CA3AF]">
                   Nenhum trabalho em standby
                 </p>
               ) : (
-                standbyOrders.map((o) => {
-                  const reason = o.steps.find(
-                    (s) => s.status === 'standby',
-                  )?.standbyReason
-                  return (
-                    <div
-                      key={o.id}
-                      onClick={() => onSelectWork(o.id)}
-                      className="px-5 py-3.5 border-b border-[#E5E7EB] last:border-b-0 cursor-pointer hover:bg-slate-50 transition-colors"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-mono text-[#64748B]">
-                          {o.ref}
-                        </span>
-                        <DeadlineBadge prazo={o.prazo} status={o.status} />
-                      </div>
-                      <p className="text-[12px] text-[#1F2937] mt-1 truncate">
-                        {o.descricao}
-                      </p>
-                      {reason && (
-                        <p className="text-[11px] text-[#64748B] mt-0.5 truncate italic">
-                          "{reason}"
-                        </p>
+                dados.emEspera.map((o) => (
+                  <div
+                    key={o.id}
+                    onClick={() =>
+                      o.trabalhos[0] && onSelectWork(String(o.trabalhos[0].id))
+                    }
+                    className="px-5 py-3.5 border-b border-[#E5E7EB] last:border-b-0 cursor-pointer hover:bg-slate-50 transition-colors"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-mono text-[#64748B]">
+                        {o.referencia}
+                      </span>
+                      {o.prazo_entrega && (
+                        <DeadlineBadge
+                          prazo={o.prazo_entrega}
+                          status="em_standby"
+                        />
                       )}
                     </div>
-                  )
-                })
+                    <p className="text-[12px] text-[#1F2937] mt-1 truncate">
+                      {o.cliente} ·{' '}
+                      {o.trabalhos.map((t) => t.tipo_trabalho).join(', ')}
+                    </p>
+                    {o.motivo_espera && (
+                      <p className="text-[11px] text-[#64748B] mt-0.5 truncate italic">
+                        "{o.motivo_espera}"
+                      </p>
+                    )}
+                  </div>
+                ))
               )}
             </div>
           </div>
