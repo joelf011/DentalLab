@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { exigirCargo, exigirLogin } from '../../comum/acesso.ts';
+import { exigirCargo, lerSessao } from '../../comum/acesso.ts';
 import { bd, escreverComo } from '../../comum/bd.ts';
 import { enviarErro } from '../../comum/erros.ts';
 import { enviarCriado } from '../../comum/respostas.ts';
@@ -31,9 +31,19 @@ export async function rotasTiposTrabalho(app: FastifyInstance) {
 
   const soAdmin = exigirCargo('Administrador');
 
-  // GET /api/v1/tipos-trabalho: o Administrador vê todos; os outros, só os ativos
-  app.get('/tipos-trabalho', { schema: listarTiposTrabalho, preHandler: exigirLogin }, async (request) => {
-    const todos = request.user.cargo === 'Administrador';
+  // GET /api/v1/tipos-trabalho: aberta a todos (a página inicial do site mostra os serviços).
+  // O Administrador vê todos (para os gerir); os outros, e quem não tem login, só os ativos.
+  // Com ?so_ativos=true: só os ativos, iguais para todos (sem olhar para a sessão). Como a resposta é
+  // pública, o navegador e o service worker do site podem guardá-la (Cache-Control: public).
+  app.get('/tipos-trabalho', { schema: listarTiposTrabalho }, async (request, reply) => {
+    const { so_ativos } = request.query as { so_ativos?: boolean };
+    if (so_ativos) {
+      reply.header('Cache-Control', 'public, max-age=300'); // 5 minutos
+      const ativos = await bd.query('SELECT * FROM vw_tipo_trabalho WHERE ativo ORDER BY nome');
+      return ativos.rows;
+    }
+    const utilizador = await lerSessao(request);
+    const todos = utilizador?.cargo === 'Administrador';
     const resultado = await bd.query('SELECT * FROM vw_tipo_trabalho WHERE $1 OR ativo ORDER BY nome', [todos]);
     return resultado.rows;
   });

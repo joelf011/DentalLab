@@ -135,6 +135,33 @@ export const listarOrdens = {
   },
 };
 
+// GET /api/v1/ordens/resumo
+const numero = (descricao: string) => ({ type: 'integer', description: descricao });
+
+export const resumoOrdens = {
+  tags: etiqueta,
+  operationId: 'resumoOrdens',
+  summary: 'Números do painel do laboratório',
+  description:
+    'Quantas ordens há em cada situação, para os cartões do painel (Dashboard). Calculado na vista vw_resumo_ordens. ' +
+    'Só o laboratório (Administrador e Colaborador).',
+  response: {
+    200: resposta('Os números do painel.', {
+      type: 'object',
+      properties: {
+        por_receber: numero('Ordens "Em avaliação" (por aceitar).'),
+        em_producao: numero('Ordens "Por iniciar", "Em processamento" ou "Em prova".'),
+        em_espera: numero('Ordens "Em espera".'),
+        concluidas_mes: numero('Ordens concluídas ou entregues neste mês.'),
+        perto_prazo: numero('Ordens por acabar com o prazo nos próximos 3 dias.'),
+        atrasadas: numero('Ordens por acabar com o prazo já passado.'),
+      },
+      required: ['por_receber', 'em_producao', 'em_espera', 'concluidas_mes', 'perto_prazo', 'atrasadas'],
+    }),
+    ...respostasErro(401, 403),
+  },
+};
+
 // GET /api/v1/ordens/:id
 export const obterOrdem = {
   tags: etiqueta,
@@ -237,13 +264,20 @@ export const mudarEstadoOrdem = {
   summary: 'Mudar o estado de uma ordem',
   description:
     'O laboratório (Administrador ou Colaborador). "Em espera" e "Rejeitado" precisam de motivo. ' +
-    '"Por iniciar" é pela aceitação; "Em processamento" e "Concluído" também mudam sozinhos quando as etapas ' +
-    'começam e acabam.',
+    'Só se aceitam as mudanças do pr_mudar_estado_ordem; as outras dão 409: ' +
+    'Em avaliação → Rejeitado; Por iniciar → Em processamento ou Em espera; ' +
+    'Em processamento → Em espera, Em prova ou Concluído; Em espera → Por iniciar ou Em processamento; ' +
+    'Em prova → Em processamento; Concluído → Entregue. ' +
+    'Aceitar é no POST /ordens/:id/aceitar; "Em processamento" e "Concluído" também mudam sozinhos quando as ' +
+    'etapas começam e acabam.',
   params: paramId,
   body: {
     type: 'object',
     properties: {
-      estado: { type: 'string', enum: ['Rejeitado', 'Em processamento', 'Em espera', 'Em prova', 'Concluído', 'Entregue'] },
+      estado: {
+        type: 'string',
+        enum: ['Rejeitado', 'Por iniciar', 'Em processamento', 'Em espera', 'Em prova', 'Concluído', 'Entregue'],
+      },
       motivo: { type: 'string', minLength: 1 },
     },
     required: ['estado'],

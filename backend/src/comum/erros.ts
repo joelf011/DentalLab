@@ -102,6 +102,16 @@ export function traduzirErro(erro: Erro): { codigo: number; mensagem: string } |
     case 'P0002':
       return { codigo: 404, mensagem: erro.message };
 
+    // RAISE EXCEPTION ... USING ERRCODE = '42501' (insufficient_privilege): quem pediu não pode fazer isto
+    // (ex.: concluir uma etapa que outra pessoa assumiu, no pr_concluir_etapa)
+    case '42501':
+      return { codigo: 403, mensagem: erro.message };
+
+    // RAISE EXCEPTION ... USING ERRCODE = '22023' (invalid_parameter_value): um parâmetro com um valor inválido
+    // (ex.: a atribuição ou o destino ao concluir uma etapa)
+    case '22023':
+      return dadosInvalidos(erro.message);
+
     // Valor repetido. É 409 (conflito) e não 400: os dados estão bem escritos,
     // mas chocam com um registo que já existe (regra de AI3).
     // Vem de uma função (RAISE ... USING ERRCODE = 'unique_violation', com a mensagem dela)

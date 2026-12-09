@@ -5,16 +5,32 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ThemeToggle, useTheme } from '../../theme'
 import BrandLogo from '../../components/BrandLogo'
 import { AppIcon } from '../../components/icons'
-import { WORK_TYPES } from '../../data'
+import { pedido } from '../../api'
+import type { TipoTrabalhoApi } from '../../conversoes'
 import '../PublicLanding.css'
 
 export default function PublicLanding({ onPortal }: { onPortal: () => void }) {
   const { theme } = useTheme()
   const currentMobileScreenshot =
     theme === 'dark' ? mobileDarkImg : mobileLightImg
-  const [submitted, setSubmitted] = useState(false)
+  // Formulário de contacto: a enviar, e a mensagem que aparece depois (sucesso ou erro)
+  const [aEnviar, setAEnviar] = useState(false)
+  const [resultado, setResultado] = useState<{
+    correu: boolean
+    texto: string
+  } | null>(null)
   const [imageFailed, setImageFailed] = useState(false)
   const [privacy, setPrivacy] = useState(false)
+  // Os serviços da secção "O que fazemos": os tipos de trabalho ativos do catálogo
+  // (GET /tipos-trabalho?so_ativos=true, aberta a todos e igual para todos: o service worker guarda-a,
+  // por isso os serviços aparecem mesmo sem rede, depois da primeira visita).
+  // null = ainda a carregar; se a API falhar (ou não houver nenhum), aparece um aviso.
+  const [servicos, setServicos] = useState<TipoTrabalhoApi[] | null>(null)
+  useEffect(() => {
+    pedido<TipoTrabalhoApi[]>('GET', '/tipos-trabalho?so_ativos=true')
+      .then(setServicos)
+      .catch(() => setServicos([]))
+  }, [])
   useEffect(() => {
     const lightImage = new Image()
     const darkImage = new Image()
@@ -25,9 +41,36 @@ export default function PublicLanding({ onPortal }: { onPortal: () => void }) {
     document
       .getElementById(id)
       ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  // POST /contactos: a API envia a mensagem por email ao laboratório
+  // (ao responder, a resposta vai para o email de quem escreveu). Não fica guardada na BD.
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    setSubmitted(true)
+    const formulario = event.currentTarget
+    const campos = new FormData(formulario)
+    const valor = (nome: string) => String(campos.get(nome) ?? '').trim()
+    setAEnviar(true)
+    setResultado(null)
+    try {
+      await pedido('POST', '/contactos', {
+        clinica: valor('clinic'),
+        nome: valor('name'),
+        email: valor('email'),
+        // o telefone é opcional: vazio, não se envia
+        telefone: valor('phone') || undefined,
+        assunto: valor('subject'),
+        mensagem: valor('message'),
+      })
+      formulario.reset()
+      setResultado({
+        correu: true,
+        texto:
+          'Mensagem enviada. Vamos responder para o seu e-mail com a maior brevidade possível.',
+      })
+    } catch (erro) {
+      setResultado({ correu: false, texto: (erro as Error).message })
+    } finally {
+      setAEnviar(false)
+    }
   }
   return (
     <div className="lab-site" id="inicio">
@@ -180,14 +223,19 @@ export default function PublicLanding({ onPortal }: { onPortal: () => void }) {
             </p>
           </div>
           <div className="lab-services-grid">
-            {WORK_TYPES.map((type, index) => (
-              <article key={type.id} className="lab-service">
+            {servicos?.map((tipo, index) => (
+              <article key={tipo.id} className="lab-service">
                 <span>{String(index + 1).padStart(2, '0')}</span>
-                <h3>{type.name}</h3>
+                <h3>{tipo.nome}</h3>
                 <AppIcon name="layers" />
               </article>
             ))}
           </div>
+          {servicos?.length === 0 && (
+            <p className="lab-services-note">
+              O catálogo não está disponível de momento.
+            </p>
+          )}
           <p className="lab-services-note">
             Tem dúvidas sobre um trabalho?{' '}
             <button onClick={() => go('contacto')}>Fale connosco →</button>
@@ -215,6 +263,7 @@ export default function PublicLanding({ onPortal }: { onPortal: () => void }) {
                   <input
                     name="clinic"
                     required
+                    maxLength={150}
                     autoComplete="organization"
                     placeholder="Nome da clínica"
                   />
@@ -224,6 +273,7 @@ export default function PublicLanding({ onPortal }: { onPortal: () => void }) {
                   <input
                     name="name"
                     required
+                    maxLength={150}
                     autoComplete="name"
                     placeholder="O seu nome"
                   />
@@ -233,6 +283,7 @@ export default function PublicLanding({ onPortal }: { onPortal: () => void }) {
                   <input
                     name="email"
                     required
+                    maxLength={254}
                     type="email"
                     autoComplete="email"
                     placeholder="nome@clinica.pt"
@@ -242,6 +293,7 @@ export default function PublicLanding({ onPortal }: { onPortal: () => void }) {
                   Telefone <span>(opcional)</span>
                   <input
                     name="phone"
+                    maxLength={20}
                     type="tel"
                     autoComplete="tel"
                     placeholder="Número de contacto"
@@ -263,6 +315,7 @@ export default function PublicLanding({ onPortal }: { onPortal: () => void }) {
                   <textarea
                     name="message"
                     required
+                    maxLength={5000}
                     rows={4}
                     placeholder="Conte-nos o que precisa…"
                   />
@@ -271,13 +324,20 @@ export default function PublicLanding({ onPortal }: { onPortal: () => void }) {
               <p className="lab-form-help">
                 Não inclua dados pessoais de pacientes nesta mensagem.
               </p>
-              <button className="lab-button" type="submit">
-                Enviar mensagem <span aria-hidden="true">↗</span>
+              <button className="lab-button" type="submit" disabled={aEnviar}>
+                {aEnviar ? 'A enviar…' : 'Enviar mensagem'}{' '}
+                <span aria-hidden="true">↗</span>
               </button>
-              {submitted && (
-                <p role="status" className="lab-form-feedback">
-                  Mensagem validada nesta demonstração. O envio ao laboratório
-                  ficará disponível na versão final.
+              {resultado && (
+                <p
+                  role={resultado.correu ? 'status' : 'alert'}
+                  className={
+                    resultado.correu
+                      ? 'lab-form-feedback'
+                      : 'lab-form-feedback lab-form-feedback-erro'
+                  }
+                >
+                  {resultado.texto}
                 </p>
               )}
             </form>
@@ -313,11 +373,12 @@ export default function PublicLanding({ onPortal }: { onPortal: () => void }) {
         </div>
         {privacy && (
           <div className="lab-wrap lab-privacy">
-            <h3>Privacidade neste protótipo</h3>
+            <h3>Privacidade</h3>
             <p>
-              O formulário demonstra a experiência de contacto e não envia os
-              dados ao laboratório. Os dados de demonstração e as preferências
-              da aplicação podem ficar guardados neste navegador. A política de
+              As mensagens do formulário de contacto são enviadas por e-mail ao
+              laboratório, que só as usa para lhe responder; não ficam guardadas
+              no site. As preferências da aplicação (como o tema claro ou
+              escuro) podem ficar guardadas neste navegador. A política de
               privacidade do serviço será disponibilizada antes do lançamento.
             </p>
             <button onClick={() => setPrivacy(false)}>Fechar</button>

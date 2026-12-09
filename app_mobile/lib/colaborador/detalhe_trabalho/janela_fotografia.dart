@@ -35,6 +35,7 @@ class _JanelaFotografiaState extends State<JanelaFotografia> {
   XFile? _fotografia;
   Uint8List? _bytes; // a imagem em memória, para a mostrar (também na web)
   bool _aGuardar = false;
+  String? _erro; // a mensagem da API, se não for possível guardar
 
   void _fechar() {
     Navigator.pop(context);
@@ -52,6 +53,7 @@ class _JanelaFotografiaState extends State<JanelaFotografia> {
       setState(() {
         _fotografia = fotografia;
         _bytes = bytes;
+        _erro = null;
       });
     } on Exception {
       if (!mounted) return;
@@ -71,11 +73,27 @@ class _JanelaFotografiaState extends State<JanelaFotografia> {
 
   Future<void> _guardar() async {
     final fotografia = _fotografia;
-    if (fotografia == null) return;
+    final bytes = _bytes;
+    if (fotografia == null || bytes == null) return;
     setState(() {
       _aGuardar = true;
+      _erro = null;
     });
-    await _servidor.adicionarFotografia(widget.trabalho.id, fotografia.path);
+    try {
+      await _servidor.adicionarFotografia(
+        widget.trabalho.id,
+        fotografia.name,
+        bytes,
+      );
+    } on Exception catch (erro) {
+      // Ex.: sem ligação, ou um tipo de imagem que a API não aceita
+      if (!mounted) return;
+      setState(() {
+        _aGuardar = false;
+        _erro = erro.toString().replaceFirst('Exception: ', '');
+      });
+      return;
+    }
     if (!mounted) return;
     final mensageiro = ScaffoldMessenger.of(context);
     Navigator.pop(context);
@@ -143,6 +161,10 @@ class _JanelaFotografiaState extends State<JanelaFotografia> {
                   ],
                 ),
               ),
+              if (_erro != null) ...[
+                const SizedBox(height: 16),
+                Text(_erro!, style: const TextStyle(color: CoresApp.erro)),
+              ],
               const SizedBox(height: 24),
               Row(
                 children: [

@@ -17,7 +17,8 @@ import {
 } from './utilizadores.esquemas.ts';
 
 // Rotas das contas de acesso (utilizadores). Todas são do Administrador, menos a lista de colaboradores.
-// Ler: vista vw_utilizador (não mostra o password_hash).
+// Ler: vista vw_utilizador (não mostra o password_hash), com a carga de cada pessoa do laboratório
+// (vista vw_carga_colaborador).
 // Criar, alterar e desativar: fn_utilizador_crud. Aprovar: fn_aprovar_utilizador.
 // As contas criadas pelo Administrador ficam logo aprovadas, com uma palavra-passe temporária
 // que a pessoa tem de mudar no primeiro login (PUT /api/v1/conta/palavra-passe).
@@ -43,6 +44,13 @@ interface DadosUtilizador {
   ausente?: boolean; // só pessoas do laboratório
 }
 
+// As contas com a carga de trabalho. Só as pessoas ativas do laboratório estão na vw_carga_colaborador:
+// nas outras contas (clínicas, desativadas), os campos da carga ficam null.
+const contasComCarga = `
+  SELECT u.*, c.etapas_em_curso, c.trabalhos_por_acabar, c.etapas_concluidas_mes, c.estado AS disponibilidade
+  FROM vw_utilizador u
+  LEFT JOIN vw_carga_colaborador c ON c.colaborador_id = u.id`;
+
 export async function rotasUtilizadores(app: FastifyInstance) {
   // Esquema com nome, usado pelas respostas das leituras
   app.addSchema(esquemaUtilizador);
@@ -55,18 +63,18 @@ export async function rotasUtilizadores(app: FastifyInstance) {
     const { por_aprovar } = request.query as { por_aprovar?: boolean };
     if (por_aprovar === true) {
       const resultado = await bd.query(
-        'SELECT * FROM vw_utilizador WHERE data_aprovacao IS NULL AND ativo ORDER BY criado_em',
+        `${contasComCarga} WHERE u.data_aprovacao IS NULL AND u.ativo ORDER BY u.criado_em`,
       );
       return resultado.rows;
     }
-    const resultado = await bd.query('SELECT * FROM vw_utilizador ORDER BY nome');
+    const resultado = await bd.query(`${contasComCarga} ORDER BY u.nome`);
     return resultado.rows;
   });
 
   // GET /api/v1/utilizadores/1: mostra uma conta
   app.get('/utilizadores/:id', { schema: obterUtilizador, preHandler: soAdmin }, async (request, reply) => {
     const { id } = request.params as { id: number };
-    const resultado = await bd.query('SELECT * FROM vw_utilizador WHERE id = $1', [id]);
+    const resultado = await bd.query(`${contasComCarga} WHERE u.id = $1`, [id]);
     if (resultado.rows.length === 0) {
       return enviarErro(reply, 404, 'O utilizador não existe.');
     }
@@ -156,14 +164,19 @@ export async function rotasUtilizadores(app: FastifyInstance) {
     return reply.code(204).send();
   });
 
-  // GET /api/v1/colaboradores: as pessoas ativas do laboratório (para atribuir etapas)
+  // GET /api/v1/colaboradores: as pessoas ativas do laboratório (para atribuir etapas), com a carga de cada uma
   // Não é só do Administrador: os colaboradores também escolhem a quem fica a etapa seguinte.
   app.get(
     '/colaboradores',
     { schema: listarColaboradores, preHandler: exigirCargo('Administrador', 'Colaborador') },
     async () => {
       const resultado = await bd.query(
-        'SELECT id, nome, cargo, ausente FROM vw_utilizador WHERE ativo AND cliente_id IS NULL ORDER BY nome',
+        `SELECT u.id, u.nome, u.cargo, u.ausente,
+                c.etapas_em_curso, c.trabalhos_por_acabar, c.etapas_concluidas_mes, c.estado AS disponibilidade
+         FROM vw_utilizador u
+         JOIN vw_carga_colaborador c ON c.colaborador_id = u.id
+         WHERE u.ativo AND u.cliente_id IS NULL
+         ORDER BY u.nome`,
       );
       return resultado.rows;
     },

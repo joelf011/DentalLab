@@ -1,16 +1,20 @@
 // Lê o ficheiro .env e coloca os valores em process.env.
 // (é uma função do próprio Node.js, não precisa de nenhum pacote)
+// Online, no Render, não há .env: os valores são postos no painel do Render (Environment)
+// e já chegam em process.env. Por isso, se não houver .env, a API continua.
 try {
   process.loadEnvFile();
 } catch {
-  console.error('Falta o ficheiro .env. Copia o .env.example para .env e preenche-o.');
-  process.exit(1);
+  console.log('Sem ficheiro .env: as definições vêm das variáveis de ambiente.');
 }
 
 // Sem segredo, ou com um segredo curto, seria fácil criar tokens de login falsos.
 // Por isso a API não arranca sem um segredo de pelo menos 32 caracteres.
 if (!process.env.JWT_SEGREDO || process.env.JWT_SEGREDO.length < 32) {
-  console.error('O JWT_SEGREDO do ficheiro .env tem de ter pelo menos 32 caracteres. Vê no .env.example como gerar um.');
+  console.error(
+    'Falta o JWT_SEGREDO, com pelo menos 32 caracteres. No PC: copia o .env.example para .env e preenche-o ' +
+      '(lá diz como gerar o segredo). No Render: põe-no em Environment.',
+  );
   process.exit(1);
 }
 
@@ -24,6 +28,11 @@ export const configuracao = {
     .map((origem) => origem.trim())
     .filter((origem) => origem !== ''),
   bd: {
+    // A BD indica-se de uma de duas formas:
+    // - DB_URL: o endereço completo, como o Supabase o mostra (postgresql://utilizador:palavra-passe@servidor:porta/bd);
+    // - ou DB_HOST, DB_PORT, DB_NAME, DB_USER e DB_PASSWORD, cada um na sua linha (como no pgAdmin).
+    // Com DB_URL, os outros cinco são ignorados.
+    connectionString: process.env.DB_URL || undefined,
     host: process.env.DB_HOST,
     port: Number(process.env.DB_PORT ?? 5432),
     database: process.env.DB_NAME,
@@ -46,20 +55,35 @@ export const configuracao = {
     validadeRecuperacao: 60 * 60,
   },
   email: {
-    // Servidor de email (SMTP). Sem SMTP_HOST, os emails não são enviados: aparecem no terminal da API.
+    // Chave da API do Brevo (serviço de email gratuito). Com ela, os emails vão pelo Brevo, por HTTPS:
+    // é o que se usa online, porque o Render gratuito bloqueia o SMTP. Ver comum/email.ts.
+    brevoChave: process.env.BREVO_CHAVE_API ?? '',
+    // Servidor de email (SMTP), usado se não houver chave do Brevo.
+    // Sem nenhum dos dois, os emails não são enviados: aparecem no terminal da API.
     smtp: {
       host: process.env.SMTP_HOST ?? '',
       port: Number(process.env.SMTP_PORT ?? 587),
       utilizador: process.env.SMTP_UTILIZADOR ?? '',
       palavraPasse: process.env.SMTP_PALAVRA_PASSE ?? '',
     },
-    // Quem aparece como remetente dos emails da API
+    // Quem aparece como remetente dos emails da API ("Nome <email>").
+    // Com o Brevo, o email tem de ser um remetente confirmado na conta do Brevo (Senders).
     remetente: process.env.EMAIL_REMETENTE ?? 'DentalLab <nao-responder@dentallab.local>',
     // Para onde vão as mensagens do formulário de contacto do site
     laboratorio: process.env.EMAIL_LABORATORIO ?? 'geral@dentallab.local',
   },
   ficheiros: {
-    // Pasta onde ficam os ficheiros enviados (fotografias, STL...). Por omissão, backend/ficheiros (fora do Git).
+    // Os ficheiros enviados (fotografias, STL...) ficam no Supabase Storage, se houver os dois valores abaixo
+    // (é o que se usa online). Sem eles, ficam numa pasta do PC. Ver comum/armazenamento.ts.
+    supabase: {
+      // Endereço do projeto: https://<id do projeto>.supabase.co
+      url: process.env.SUPABASE_URL ?? '',
+      // Chave secreta do projeto (sb_secret_...): dá acesso a tudo, por isso só fica no .env ou no Render
+      chave: process.env.SUPABASE_CHAVE_SECRETA ?? '',
+      // O "bucket" (pasta) do Storage onde ficam, criado à mão no Supabase, privado
+      bucket: 'ficheiros',
+    },
+    // Pasta do PC, quando não se usa o Supabase. Por omissão, backend/ficheiros (fora do Git).
     pasta: process.env.PASTA_FICHEIROS || 'ficheiros',
     // Tamanho máximo de cada ficheiro: 50 MB (os ficheiros STL dos scanners podem ser grandes)
     tamanhoMaximo: 50 * 1024 * 1024,

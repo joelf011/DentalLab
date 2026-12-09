@@ -183,3 +183,36 @@ export const concluirEtapa = {
     ...respostasErro(400, 401, 403, 404, 409),
   },
 };
+
+// POST /api/v1/trabalhos/:id/reabrir
+export const reabrirTrabalho = {
+  tags: etiqueta,
+  operationId: 'reabrirTrabalho',
+  summary: 'Reabrir um trabalho concluído',
+  description:
+    'O laboratório (Administrador ou Colaborador). Só trabalhos de ordens "Concluído" ou "Entregue" (senão, 409). ' +
+    'Tudo numa só transação (pr_reabrir_trabalho): a ordem volta a "Em processamento" com o prazo novo; cada etapa ' +
+    'indicada repete-se (fica uma etapa nova no fim do trabalho, por iniciar); o motivo fica como nota interna do ' +
+    'trabalho. Quando as etapas novas acabarem, a ordem volta sozinha a "Concluído".',
+  params: paramId,
+  body: {
+    type: 'object',
+    properties: {
+      motivo: { type: 'string', minLength: 1, maxLength: 1000, examples: ['A clínica devolveu: a cor não corresponde.'] },
+      prazo_entrega: { type: 'string', format: 'date', description: 'O prazo novo, de hoje em diante.' },
+      etapas: {
+        type: 'array',
+        minItems: 1,
+        uniqueItems: true,
+        items: { type: 'integer', minimum: 1 },
+        description: 'Os ids das etapas deste trabalho a repetir (ver "etapas" em GET /trabalhos/:id), pela ordem em que se repetem.',
+      },
+    },
+    required: ['motivo', 'prazo_entrega', 'etapas'],
+    additionalProperties: false,
+  },
+  response: {
+    200: respostaId,
+    ...respostasErro(400, 401, 403, 404, 409),
+  },
+};

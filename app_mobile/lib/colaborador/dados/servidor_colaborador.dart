@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:app_mobile/colaborador/dados/colaborador.dart';
 import 'package:app_mobile/colaborador/dados/dados_demo_colaborador.dart';
 import 'package:app_mobile/colaborador/dados/trabalho.dart';
+import 'package:app_mobile/comum/api.dart';
 import 'package:app_mobile/configuracao.dart';
 
 // Pedidos de dados da vista do colaborador. O url da API vem no construtor
@@ -22,10 +25,20 @@ class ServidorColaborador {
     return trabalhosDemo;
   }
 
-  // Colaboradores ativos, para atribuir a etapa seguinte.
+  // GET /api/colaboradores: colaboradores ativos, para atribuir a etapa
+  // seguinte. Quem está ausente (férias, baixa...) não aparece.
   Future<List<Colaborador>> obterColaboradores() async {
-    await _esperar();
-    return colaboradoresDemo.where((colaborador) => colaborador.ativo).toList();
+    if (usarDadosDemo) {
+      await _esperar();
+      return colaboradoresDemo
+          .where((colaborador) => colaborador.ativo && !colaborador.ausente)
+          .toList();
+    }
+    final lista = await pedidoGet('/colaboradores') as List;
+    return lista
+        .map((linha) => Colaborador.deJson(linha))
+        .where((colaborador) => !colaborador.ausente)
+        .toList();
   }
 
   // Assumir a etapa atual: preenche responsavel_id e data_inicio.
@@ -46,18 +59,45 @@ class ServidorColaborador {
     await _esperar();
   }
 
-  // Colocar a ordem "Em espera": o motivo_espera é obrigatório.
+  // POST /ordens/:id/estado: a ordem fica "Em espera" (o motivo é obrigatório).
   Future<void> colocarEmEspera(int ordemTrabalhoId, String motivo) async {
-    await _esperar();
+    if (usarDadosDemo) {
+      await _esperar();
+      return;
+    }
+    await pedidoPost('/ordens/$ordemTrabalhoId/estado', {
+      'estado': 'Em espera',
+      'motivo': motivo,
+    });
   }
 
-  // Comentário interno associado ao trabalho (a clínica não o vê).
+  // POST /api/trabalhos/:id/notas: comentário interno associado ao trabalho
+  // (a clínica não o vê).
   Future<void> adicionarNota(int trabalhoId, String conteudo) async {
-    await _esperar();
+    if (usarDadosDemo) {
+      await _esperar();
+      return;
+    }
+    await pedidoPost('/trabalhos/$trabalhoId/notas', {'conteudo': conteudo});
   }
 
-  // Ficheiro do tipo "Fotografia" associado ao trabalho.
-  Future<void> adicionarFotografia(int trabalhoId, String caminho) async {
-    await _esperar();
+  // POST /api/trabalhos/:id/ficheiros?tipo=Fotografia: fotografia interna do
+  // trabalho (a clínica não a vê). Vai em bytes, para funcionar também na web.
+  // nome: o nome do ficheiro, com a extensão (.jpg, .jpeg, .png, .heic ou .webp).
+  Future<void> adicionarFotografia(
+    int trabalhoId,
+    String nome,
+    Uint8List bytes,
+  ) async {
+    if (usarDadosDemo) {
+      await _esperar();
+      return;
+    }
+    await enviarFicheiro(
+      '/trabalhos/$trabalhoId/ficheiros',
+      'Fotografia',
+      nome,
+      bytes,
+    );
   }
 }

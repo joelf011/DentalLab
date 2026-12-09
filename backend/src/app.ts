@@ -9,6 +9,7 @@ import { rotasComentarios } from './modulos/comentarios/comentarios.rotas.ts';
 import { rotasConta } from './modulos/conta/conta.rotas.ts';
 import { rotasContactos } from './modulos/contactos/contactos.rotas.ts';
 import { rotasEtapas } from './modulos/etapas/etapas.rotas.ts';
+import { rotasEstadosOrdem } from './modulos/estados-ordem/estados-ordem.rotas.ts';
 import { rotasFicheiros } from './modulos/ficheiros/ficheiros.rotas.ts';
 import { rotasNotificacoes } from './modulos/notificacoes/notificacoes.rotas.ts';
 import { rotasOrdens } from './modulos/ordens/ordens.rotas.ts';
@@ -29,6 +30,9 @@ import { construirValidador } from './plugins/validacao.ts';
 export function construirApp(mostrarPedidos = true) {
   const app = Fastify({
     logger: mostrarPedidos ? { transport: { target: 'pino-pretty' } } : false,
+    // Online (Render), os pedidos passam primeiro por um servidor do Render, que diz à API se o pedido
+    // original veio por HTTPS. Sem isto, a API achava que era HTTP e o cookie da sessão não ficava "Secure".
+    trustProxy: true,
     // Validação dos pedidos com os esquemas das rotas (plugins/validacao.ts)
     schemaController: { compilersFactory: { buildValidator: construirValidador } },
   });
@@ -59,6 +63,7 @@ export function construirApp(mostrarPedidos = true) {
   app.register(rotasTiposTrabalho, versao1);
   app.register(rotasEtapas, versao1);
   app.register(rotasOrdens, versao1);
+  app.register(rotasEstadosOrdem, versao1);
   app.register(rotasTrabalhos, versao1);
   app.register(rotasComentarios, versao1);
   app.register(rotasNotificacoes, versao1);

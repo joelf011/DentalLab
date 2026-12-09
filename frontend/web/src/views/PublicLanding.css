@@ -508,6 +508,16 @@
   background: var(--gold-soft);
   margin-top: 18px;
 }
+/* Quando o envio falha */
+.lab-form-feedback-erro {
+  border-left-color: var(--badge-standby-text);
+  background: var(--badge-standby-bg);
+  color: var(--badge-standby-text);
+}
+.lab-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
 .lab-footer {
   background: #181b20;
   color: #f3f4f6;

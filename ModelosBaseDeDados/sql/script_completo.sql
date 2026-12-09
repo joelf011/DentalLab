@@ -819,6 +819,54 @@ LEFT JOIN estado_ordem ep ON ep.id = (a.valores_posteriores ->> 'estado_ordem_id
 -- responsável de uma etapa (para "atribuiu ... a ...")
 LEFT JOIN utilizador ur   ON ur.id = (a.valores_posteriores ->> 'responsavel_id')::bigint;
 
+
+
+-- Carga de trabalho e disponibilidade de cada colaborador ativo do laboratório
+-- (exclui clientes e contas inativas). Mostra etapas em curso, trabalhos distintos
+-- com etapas por concluir, etapas concluídas no mês atual (hora de Portugal) e o
+-- estado ("Ausente", "Ocupado" ou "Disponível").
+CREATE OR REPLACE VIEW vw_carga_colaborador AS
+SELECT
+    u.id AS colaborador_id,
+    u.nome,
+    c.designacao AS cargo,
+    COALESCE(et_agg.etapas_em_curso, 0) AS etapas_em_curso,
+    COALESCE(et_agg.trabalhos_por_acabar, 0) AS trabalhos_por_acabar,
+    COALESCE(et_agg.etapas_concluidas_mes, 0) AS etapas_concluidas_mes,
+    CASE
+        WHEN COALESCE(u.ausente, false) THEN 'Ausente'
+        WHEN COALESCE(et_agg.etapas_em_curso, 0) > 0 THEN 'Ocupado'
+        ELSE 'Disponível'
+    END AS estado
+FROM utilizador u
+LEFT JOIN cargo c
+    ON c.id = u.cargo_id
+LEFT JOIN LATERAL (
+    SELECT
+        COUNT(*) FILTER (
+            WHERE et.data_inicio IS NOT NULL
+              AND et.data_conclusao IS NULL
+        )::integer AS etapas_em_curso,
+        COUNT(DISTINCT et.trabalho_id) FILTER (
+            WHERE et.data_conclusao IS NULL
+              AND t.eliminado_em IS NULL
+        )::integer AS trabalhos_por_acabar,
+        COUNT(*) FILTER (
+            WHERE et.data_conclusao IS NOT NULL
+              AND (et.data_conclusao AT TIME ZONE 'Europe/Lisbon') >= date_trunc('month', now() AT TIME ZONE 'Europe/Lisbon')
+              AND (et.data_conclusao AT TIME ZONE 'Europe/Lisbon') < (date_trunc('month', now() AT TIME ZONE 'Europe/Lisbon') + interval '1 month')
+        )::integer AS etapas_concluidas_mes
+    FROM etapa_trabalho et
+    LEFT JOIN trabalho t
+        ON t.id = et.trabalho_id
+    WHERE et.responsavel_id = u.id
+) et_agg ON true
+WHERE COALESCE(u.ativo, true) = true
+  AND u.cliente_id IS NULL
+ORDER BY u.nome;
+
+
+-- Dados do laboratório (uma só linha)
 CREATE OR REPLACE VIEW vw_laboratorio AS
 SELECT id, nome, nif, morada, telefone, email, apresentacao
 FROM laboratorio;
@@ -2196,11 +2244,40 @@ CREATE OR REPLACE PROCEDURE public.pr_mudar_estado_ordem(
 LANGUAGE 'plpgsql'
 AS $BODY$
 DECLARE
-    v_estado_id bigint;
+    v_estado_id    bigint;
+    v_estado_atual character varying;
+    v_valido       boolean;
 BEGIN
     SELECT id INTO v_estado_id FROM estado_ordem WHERE designacao = p_estado;
     IF v_estado_id IS NULL THEN
         RAISE EXCEPTION 'O estado "%" não existe', p_estado;
+    END IF;
+
+    SELECT e.designacao INTO v_estado_atual
+    FROM ordem_trabalho o
+    JOIN estado_ordem e ON e.id = o.estado_ordem_id
+    WHERE o.id = p_ordem_id AND o.eliminado_em IS NULL;
+
+    IF v_estado_atual IS NULL THEN
+        RAISE EXCEPTION 'A ordem de trabalho % não existe', p_ordem_id
+            USING ERRCODE = 'no_data_found';
+    END IF;
+
+    -- só as mudanças que fazem sentido; "Por iniciar" vem do pr_aceitar_ordem
+    -- e as mudanças automáticas das etapas são feitas pelos triggers (UPDATE direto)
+    v_valido := CASE v_estado_atual
+        WHEN 'Em avaliação'     THEN p_estado = 'Rejeitado'
+        WHEN 'Por iniciar'      THEN p_estado IN ('Em processamento', 'Em espera')
+        WHEN 'Em processamento' THEN p_estado IN ('Em espera', 'Em prova', 'Concluído')
+        WHEN 'Em espera'        THEN p_estado IN ('Por iniciar', 'Em processamento')
+        WHEN 'Em prova'         THEN p_estado = 'Em processamento'
+        WHEN 'Concluído'        THEN p_estado = 'Entregue'
+        ELSE FALSE
+    END;
+
+    IF NOT v_valido THEN
+        RAISE EXCEPTION 'Não é possível mudar a ordem de "%" para "%"', v_estado_atual, p_estado
+            USING ERRCODE = 'object_not_in_prerequisite_state';
     END IF;
 
     IF p_estado IN ('Em espera', 'Rejeitado') AND (p_motivo IS NULL OR trim(p_motivo) = '') THEN
@@ -2258,6 +2335,105 @@ BEGIN
         p_estado_ordem_id => (SELECT id FROM estado_ordem WHERE designacao = 'Por iniciar'),
         p_aceite_por      => p_aceite_por,
         p_prazo_entrega   => p_prazo);
+END;
+$BODY$;
+
+
+-- Reabre um trabalho cuja ordem já está "Concluído" ou "Entregue" (ex.: a clínica
+-- devolveu-o para corrigir). Tudo numa só transação:
+--   * a ordem volta a "Em processamento", com o prazo novo, e perde as datas de
+--     conclusão e de entrega (voltam a ser preenchidas quando acabar outra vez);
+--   * cada etapa de p_etapas (ids de etapa_trabalho deste trabalho) repete-se:
+--     é criada uma etapa nova no fim do trabalho, por iniciar, com o mesmo nome;
+--   * o motivo fica como nota interna do trabalho.
+-- Quando as etapas novas forem concluídas, o trigger trg_etapa_trabalho_atualizar_ordem
+-- passa a ordem outra vez para "Concluído".
+CREATE OR REPLACE PROCEDURE public.pr_reabrir_trabalho(
+    p_trabalho_id   bigint,
+    p_utilizador_id bigint,
+    p_motivo        text,
+    p_prazo_entrega date,
+    p_etapas        bigint[])
+LANGUAGE 'plpgsql'
+AS $BODY$
+DECLARE
+    v_ordem_id bigint;
+    v_estado   character varying;
+    v_etapa    etapa_trabalho%ROWTYPE;
+    i          integer;
+    n          integer;
+BEGIN
+    SELECT o.id, e.designacao INTO v_ordem_id, v_estado
+    FROM trabalho t
+    JOIN ordem_trabalho o ON o.id = t.ordem_trabalho_id AND o.eliminado_em IS NULL
+    JOIN estado_ordem e   ON e.id = o.estado_ordem_id
+    WHERE t.id = p_trabalho_id AND t.eliminado_em IS NULL
+    FOR UPDATE OF o;
+
+    IF v_ordem_id IS NULL THEN
+        RAISE EXCEPTION 'O trabalho % não existe', p_trabalho_id
+            USING ERRCODE = 'no_data_found';
+    END IF;
+    IF v_estado NOT IN ('Concluído', 'Entregue') THEN
+        RAISE EXCEPTION 'Só se reabrem trabalhos de ordens concluídas ou entregues (esta está "%")', v_estado
+            USING ERRCODE = 'object_not_in_prerequisite_state';
+    END IF;
+
+    SELECT count(*) INTO n FROM utilizador
+    WHERE id = p_utilizador_id AND ativo AND cliente_id IS NULL;
+    IF n = 0 THEN
+        RAISE EXCEPTION 'O trabalho só pode ser reaberto por um utilizador ativo do laboratório';
+    END IF;
+
+    IF p_motivo IS NULL OR trim(p_motivo) = '' THEN
+        RAISE EXCEPTION 'Tem de indicar o motivo da reabertura';
+    END IF;
+    IF p_prazo_entrega IS NULL OR p_prazo_entrega < current_date THEN
+        RAISE EXCEPTION 'Tem de indicar um prazo de entrega a partir de hoje';
+    END IF;
+    IF p_etapas IS NULL OR array_length(p_etapas, 1) IS NULL THEN
+        RAISE EXCEPTION 'Tem de indicar pelo menos uma etapa a repetir';
+    END IF;
+
+    CALL pr_definir_utilizador(p_utilizador_id);
+
+    -- a ordem volta a produção com o prazo novo
+    PERFORM fn_ordem_trabalho_crud(
+        p_operacao        => 'UPDATE',
+        p_id              => v_ordem_id,
+        p_estado_ordem_id => (SELECT id FROM estado_ordem WHERE designacao = 'Em processamento'),
+        p_prazo_entrega   => p_prazo_entrega);
+
+    -- a fn_ordem_trabalho_crud não apaga datas (NULL quer dizer "fica como está")
+    UPDATE ordem_trabalho
+    SET data_conclusao = NULL,
+        data_entrega   = NULL
+    WHERE id = v_ordem_id;
+
+    -- as etapas a repetir, pela ordem em que vêm na lista
+    FOR i IN 1..array_length(p_etapas, 1) LOOP
+        SELECT * INTO v_etapa FROM etapa_trabalho
+        WHERE id = p_etapas[i] AND trabalho_id = p_trabalho_id;
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'A etapa % não pertence ao trabalho %', p_etapas[i], p_trabalho_id;
+        END IF;
+
+        -- sem p_ordem, a fn_etapa_trabalho_crud põe a etapa a seguir à última
+        PERFORM fn_etapa_trabalho_crud(
+            p_operacao    => 'CREATE',
+            p_id          => NULL,
+            p_trabalho_id => p_trabalho_id,
+            p_etapa_id    => v_etapa.etapa_id,
+            p_nome        => v_etapa.nome);
+    END LOOP;
+
+    -- o motivo fica como nota interna do trabalho (só o laboratório a vê)
+    PERFORM fn_comentario_crud(
+        p_operacao      => 'CREATE',
+        p_id            => NULL,
+        p_trabalho_id   => p_trabalho_id,
+        p_utilizador_id => p_utilizador_id,
+        p_conteudo      => 'Trabalho reaberto: ' || trim(p_motivo));
 END;
 $BODY$;
 
@@ -2345,39 +2521,123 @@ $BODY$;
 
 
 -- O responsável dá a etapa por concluída. Só se concluem etapas já iniciadas.
--- Se for a última etapa da ordem, o trigger trg_etapa_trabalho_atualizar_ordem
--- passa a ordem para "Concluído".
+-- Suporta atribuição da próxima etapa ('livre', 'eu', 'outro') e destino ('avancar', 'prova').
+DROP PROCEDURE IF EXISTS public.pr_concluir_etapa(bigint, bigint);
+
 CREATE OR REPLACE PROCEDURE public.pr_concluir_etapa(
-    p_etapa_trabalho_id bigint,
-    p_utilizador_id     bigint)
-LANGUAGE 'plpgsql'
-AS $BODY$
+    IN p_etapa_trabalho_id bigint,
+    IN p_utilizador_id bigint,
+    IN p_atribuicao character varying DEFAULT 'livre',
+    IN p_colaborador_id bigint DEFAULT NULL,
+    IN p_destino character varying DEFAULT 'avancar'
+)
+LANGUAGE plpgsql
+AS $procedure$
 DECLARE
     v_etapa etapa_trabalho%ROWTYPE;
+    v_ordem_trabalho_id bigint;
+    v_cargo_designacao character varying;
+    v_seguinte_id bigint;
+    v_novo_responsavel_id bigint;
 BEGIN
-    SELECT * INTO v_etapa FROM etapa_trabalho WHERE id = p_etapa_trabalho_id;
+    -- 1. Verificar se a etapa existe e obter o seu estado atual
+    SELECT *
+      INTO v_etapa
+      FROM etapa_trabalho
+     WHERE id = p_etapa_trabalho_id;
+
     IF NOT FOUND THEN
         RAISE EXCEPTION 'A etapa de trabalho % não existe', p_etapa_trabalho_id
             USING ERRCODE = 'no_data_found';
     END IF;
+
+    -- 2. Verificar se já foi iniciada e ainda não foi concluída
     IF v_etapa.data_inicio IS NULL THEN
         RAISE EXCEPTION 'A etapa "%" ainda não foi iniciada', v_etapa.nome
             USING ERRCODE = 'object_not_in_prerequisite_state';
     END IF;
+
     IF v_etapa.data_conclusao IS NOT NULL THEN
         RAISE EXCEPTION 'A etapa "%" já está concluída', v_etapa.nome
             USING ERRCODE = 'object_not_in_prerequisite_state';
     END IF;
 
+    -- 3. Obter a ordem do trabalho e o cargo de quem está a concluir
+    SELECT t.ordem_trabalho_id
+      INTO v_ordem_trabalho_id
+      FROM trabalho t
+     WHERE t.id = v_etapa.trabalho_id;
+
+    SELECT c.designacao
+      INTO v_cargo_designacao
+      FROM utilizador u
+      LEFT JOIN cargo c ON c.id = u.cargo_id
+     WHERE u.id = p_utilizador_id;
+
+    -- 4. Só quem assumiu a etapa (ou um Administrador) a pode concluir
+    IF COALESCE(v_cargo_designacao, '') <> 'Administrador'
+       AND v_etapa.responsavel_id IS DISTINCT FROM p_utilizador_id THEN
+        RAISE EXCEPTION 'Só quem assumiu a etapa a pode concluir'
+            USING ERRCODE = '42501';
+    END IF;
+
+    -- 5. Validar parâmetros de atribuição e destino
+    IF p_atribuicao IS NULL OR p_atribuicao NOT IN ('livre', 'eu', 'outro') THEN
+        RAISE EXCEPTION 'Atribuição inválida: %', COALESCE(p_atribuicao, 'NULL')
+            USING ERRCODE = '22023';
+    END IF;
+
+    IF p_atribuicao = 'outro' AND p_colaborador_id IS NULL THEN
+        RAISE EXCEPTION 'Indique o colaborador_id de quem fica com a etapa seguinte'
+            USING ERRCODE = '22023';
+    END IF;
+
+    IF p_destino IS NULL OR p_destino NOT IN ('avancar', 'prova') THEN
+        RAISE EXCEPTION 'Destino inválido: %', COALESCE(p_destino, 'NULL')
+            USING ERRCODE = '22023';
+    END IF;
+
+    -- 6. Definir utilizador da sessão para auditoria/triggers e concluir etapa atual
     CALL pr_definir_utilizador(p_utilizador_id);
 
     PERFORM fn_etapa_trabalho_crud(
         p_operacao       => 'UPDATE',
         p_id             => p_etapa_trabalho_id,
-        p_data_conclusao => now());
-END;
-$BODY$;
+        p_data_conclusao => now()
+    );
 
+    -- 7. Se não ficar 'livre', atribuir a próxima etapa por concluir do mesmo trabalho
+    IF p_atribuicao <> 'livre' THEN
+        SELECT id
+          INTO v_seguinte_id
+          FROM etapa_trabalho
+         WHERE trabalho_id = v_etapa.trabalho_id
+           AND ordem > v_etapa.ordem
+           AND data_conclusao IS NULL
+         ORDER BY ordem ASC
+         LIMIT 1;
+
+        IF v_seguinte_id IS NOT NULL THEN
+            v_novo_responsavel_id := CASE
+                WHEN p_atribuicao = 'eu' THEN p_utilizador_id
+                ELSE p_colaborador_id
+            END;
+
+            -- fn_etapa_trabalho_crud confirma que o responsável é do laboratório e está ativo
+            PERFORM fn_etapa_trabalho_crud(
+                p_operacao       => 'UPDATE',
+                p_id             => v_seguinte_id,
+                p_responsavel_id => v_novo_responsavel_id
+            );
+        END IF;
+    END IF;
+
+    -- 8. Se o destino for 'prova', mudar o estado da ordem para 'Em prova'
+    IF p_destino = 'prova' THEN
+        CALL pr_mudar_estado_ordem(v_ordem_trabalho_id, p_utilizador_id, 'Em prova');
+    END IF;
+END;
+$procedure$;
 
 -- ---------------------------------------------------------------------
 -- Notificações

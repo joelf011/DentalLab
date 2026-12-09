@@ -12,7 +12,8 @@ import 'package:app_mobile/cliente/dados/notificacao.dart';
 void main() {
   late List<Notificacao> notificacoesIniciais;
 
-  // Os testes marcam notificações como lidas: no fim repõem-se as originais.
+  // Os testes marcam notificações como lidas e fazem pedidos de alteração:
+  // no fim repõem-se os dados originais.
   setUp(() {
     Sessao.atual = null;
     rotas.go(Rotas.login);
@@ -23,6 +24,7 @@ void main() {
     notificacoesDemo
       ..clear()
       ..addAll(notificacoesIniciais);
+    pedidosAlteracaoDemo.clear();
   });
 
   Future<void> entrar(WidgetTester tester, String utilizador) async {
@@ -107,6 +109,42 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(find.text('Palavra-passe alterada'), findsOneWidget);
+  });
+
+  testWidgets('conta: pedir alteração dos dados', (tester) async {
+    await entrar(tester, 'clinica');
+    await tester.tap(find.text('Conta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pedir alteração dos dados'));
+    await tester.pumpAndSettle();
+
+    // Os campos começam com os dados atuais: sem mudar nada, não envia.
+    expect(find.text('Clínica Dental Horizonte'), findsWidgets);
+    await tester.tap(find.text('Enviar pedido'));
+    await tester.pumpAndSettle();
+    expect(find.text('Altere pelo menos um dos dados.'), findsOneWidget);
+
+    final campos = find.byType(TextFormField);
+    await tester.enterText(campos.at(2), 'email-errado');
+    await tester.tap(find.text('Enviar pedido'));
+    await tester.pumpAndSettle();
+    expect(find.text('Introduza um e-mail válido.'), findsOneWidget);
+
+    await tester.enterText(campos.at(2), 'geral@horizonte.pt');
+    await tester.enterText(campos.at(3), '+351 232 999 999');
+    await tester.tap(find.text('Enviar pedido'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Pedido enviado. O laboratório vai analisá-lo.'),
+      findsOneWidget,
+    );
+    // Na Conta aparece o pedido à espera, e não se pode fazer outro.
+    expect(find.textContaining('Aguarda a aprovação'), findsOneWidget);
+    final linha = tester.widget<ListTile>(
+      find.widgetWithText(ListTile, 'Pedir alteração dos dados'),
+    );
+    expect(linha.enabled, isFalse);
   });
 
   testWidgets('perfil do colaborador: dados e terminar sessão', (tester) async {

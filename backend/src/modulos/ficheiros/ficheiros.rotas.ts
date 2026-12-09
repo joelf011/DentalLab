@@ -1,10 +1,9 @@
 import fastifyMultipart from '@fastify/multipart';
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
-import { createReadStream, createWriteStream, existsSync, mkdirSync, unlinkSync } from 'node:fs';
-import { basename, extname, join } from 'node:path';
-import { pipeline } from 'node:stream/promises';
+import { extname } from 'node:path';
 import { type UtilizadorLogin, exigirCargo, exigirLogin, podeVerOrdem } from '../../comum/acesso.ts';
+import { apagarFicheiro, guardarFicheiro, lerFicheiro } from '../../comum/armazenamento.ts';
 import { bd, escreverComo } from '../../comum/bd.ts';
 import { enviarErro } from '../../comum/erros.ts';
 import { enviarCriado } from '../../comum/respostas.ts';
@@ -21,8 +20,8 @@ import {
 // Rotas dos ficheiros (STL, fotografias, documentos). Um ficheiro pertence a uma ordem ou a um trabalho:
 // - ordem: a clínica vê-o (ex.: os STL e as fotografias que envia com a encomenda);
 // - trabalho: interno do laboratório (ex.: fotografias da produção).
-// O ficheiro fica guardado numa pasta do servidor (configuracao.ficheiros.pasta), com um nome aleatório;
-// a BD guarda o nome original e onde está (localizacao). Ler: vista vw_ficheiro. Escrever: fn_ficheiro_crud.
+// O ficheiro fica guardado no Supabase Storage ou numa pasta do PC (comum/armazenamento.ts), com um nome aleatório;
+// a BD guarda o nome original e o nome com que ficou guardado (localizacao). Ler: vista vw_ficheiro. Escrever: fn_ficheiro_crud.
 
 // Extensões aceites, e o tipo de conteúdo com que cada uma é descarregada
 const tiposConteudo: Record<string, string> = {
@@ -38,11 +37,9 @@ const tiposConteudo: Record<string, string> = {
   '.pdf': 'application/pdf',
 };
 
-const pasta = configuracao.ficheiros.pasta;
-
-// Recebe o ficheiro do pedido, guarda-o na pasta e regista-o na BD (na ordem OU no trabalho).
-// Se algo falhar depois de o ficheiro estar gravado, apaga-o, para não ficarem ficheiros perdidos na pasta.
-async function guardarFicheiro(
+// Recebe o ficheiro do pedido, guarda-o e regista-o na BD (na ordem OU no trabalho).
+// Se o registo na BD falhar, apaga o ficheiro, para não ficarem ficheiros perdidos.
+async function receberFicheiro(
   request: FastifyRequest,
   reply: FastifyReply,
   associacao: { ordemId?: number; trabalhoId?: number },
@@ -60,24 +57,21 @@ async function guardarFicheiro(
     ]);
   }
 
-  // Nome aleatório no disco: dois ficheiros com o mesmo nome não se substituem,
-  // e o nome enviado (que pode ter "../") nunca é usado como caminho.
-  const nomeGuardado = `${randomUUID()}${extensao}`;
-  const caminho = join(pasta, nomeGuardado);
+  // Recebe o ficheiro todo (até 50 MB). Se passar dos 50 MB, o plugin para e dá o erro FST_REQ_FILE_TOO_LARGE.
+  let conteudo: Buffer;
   try {
-    await pipeline(parte.file, createWriteStream(caminho));
+    conteudo = await parte.toBuffer();
   } catch (erro) {
-    // a ligação caiu a meio do envio (por exemplo): apaga o que já estava gravado
-    if (existsSync(caminho)) {
-      unlinkSync(caminho);
+    if ((erro as FastifyError).code === 'FST_REQ_FILE_TOO_LARGE') {
+      return enviarErro(reply, 413, 'O ficheiro é demasiado grande (máximo 50 MB).');
     }
     throw erro;
   }
-  // Passou dos 50 MB: o plugin corta o ficheiro e marca-o como "truncated" (não chega a dar erro aqui)
-  if (parte.file.truncated) {
-    unlinkSync(caminho);
-    return enviarErro(reply, 413, 'O ficheiro é demasiado grande (máximo 50 MB).');
-  }
+
+  // Nome aleatório: dois ficheiros com o mesmo nome não se substituem,
+  // e o nome enviado (que pode ter "../") nunca é usado para guardar.
+  const nomeGuardado = `${randomUUID()}${extensao}`;
+  await guardarFicheiro(nomeGuardado, conteudo, tiposConteudo[extensao]);
 
   try {
     const tipoFicheiro = await bd.query('SELECT id FROM vw_tipo_ficheiro WHERE designacao = $1', [tipo]);
@@ -104,7 +98,7 @@ async function guardarFicheiro(
     );
     return enviarCriado(reply, 'ficheiros', resultado.rows[0].id);
   } catch (erro) {
-    unlinkSync(caminho);
+    await apagarFicheiro(nomeGuardado);
     throw erro;
   }
 }
@@ -118,9 +112,6 @@ async function podeDescarregar(utilizador: UtilizadorLogin, ficheiro: { ordem_tr
 }
 
 export async function rotasFicheiros(app: FastifyInstance) {
-  // A pasta dos ficheiros é criada se ainda não existir
-  mkdirSync(pasta, { recursive: true });
-
   // Lê os pedidos multipart/form-data (os ficheiros), só neste módulo: um ficheiro de cada vez, até 50 MB
   app.register(fastifyMultipart, { limits: { files: 1, fileSize: configuracao.ficheiros.tamanhoMaximo } });
 
@@ -135,14 +126,14 @@ export async function rotasFicheiros(app: FastifyInstance) {
     if (!(await podeVerOrdem(request.user, id))) {
       return enviarErro(reply, 404, 'A ordem de trabalho não existe.');
     }
-    return guardarFicheiro(request, reply, { ordemId: id });
+    return receberFicheiro(request, reply, { ordemId: id });
   });
 
   // POST /api/v1/trabalhos/1/ficheiros?tipo=Fotografia: envia um ficheiro interno do laboratório
   app.post('/trabalhos/:id/ficheiros', { schema: enviarFicheiroTrabalho, preHandler: laboratorio }, async (request, reply) => {
     const { id } = request.params as { id: number };
     // Se o trabalho não existir, a fn_ficheiro_crud responde 404 (e o ficheiro gravado é apagado)
-    return guardarFicheiro(request, reply, { trabalhoId: id });
+    return receberFicheiro(request, reply, { trabalhoId: id });
   });
 
   // GET /api/v1/ordens/1/ficheiros: os ficheiros da ordem
@@ -175,15 +166,14 @@ export async function rotasFicheiros(app: FastifyInstance) {
     if (!ficheiro || !(await podeDescarregar(request.user, ficheiro))) {
       return enviarErro(reply, 404, 'O ficheiro não existe.');
     }
-    // basename: mesmo que a BD tivesse um caminho, nunca se sai da pasta dos ficheiros
-    const caminho = join(pasta, basename(ficheiro.localizacao));
-    if (!existsSync(caminho)) {
+    const conteudo = await lerFicheiro(ficheiro.localizacao);
+    if (conteudo === null) {
       return enviarErro(reply, 404, 'O ficheiro já não está no servidor.');
     }
     const extensao = extname(ficheiro.localizacao).toLowerCase();
     reply.header('Content-Type', tiposConteudo[extensao] ?? 'application/octet-stream');
     // attachment: o navegador descarrega (com o nome original) em vez de o abrir
     reply.header('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(ficheiro.nome)}`);
-    return reply.send(createReadStream(caminho));
+    return reply.send(conteudo);
   });
 }

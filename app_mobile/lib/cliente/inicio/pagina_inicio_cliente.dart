@@ -37,8 +37,20 @@ class _PaginaInicioClienteState extends State<PaginaInicioCliente> {
     _futuro = _servidor.obterEncomendas();
   }
 
-  void _abrirEncomenda(Encomenda encomenda) {
-    context.push(Rotas.detalheEncomenda, extra: encomenda);
+  // Abre o detalhe com a encomenda completa (com os comentários, que não vêm na lista).
+  Future<void> _abrirEncomenda(Encomenda encomenda) async {
+    final mensageiro = ScaffoldMessenger.of(context);
+    try {
+      final completa = await _servidor.obterEncomenda(encomenda.id);
+      if (!mounted) return;
+      context.push(Rotas.detalheEncomenda, extra: completa ?? encomenda);
+    } on Exception catch (erro) {
+      mensageiro.showSnackBar(
+        SnackBar(
+          content: Text(erro.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    }
   }
 
   @override

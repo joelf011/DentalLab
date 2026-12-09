@@ -17,7 +17,7 @@ A API só faz duas coisas:
    - `DB_PASSWORD`: a palavra-passe do PostgreSQL;
    - `JWT_SEGREDO`: um texto longo e aleatório (o `.env.example` tem o comando para o gerar);
    - `CORS_ORIGENS`: os endereços dos sites React (já vem preenchido para o Vite);
-   - `SMTP_*` (opcional): o servidor de email, para a recuperação da palavra-passe e o formulário de contacto. Sem ele, os emails não são enviados: aparecem no terminal da API.
+   - `BREVO_CHAVE_API` ou `SMTP_*` (opcional): como enviar os emails da recuperação da palavra-passe e do formulário de contacto. Sem eles, os emails não são enviados: aparecem no terminal da API.
 3. No terminal, dentro da pasta `backend`:
 
 ```bash
@@ -47,14 +47,48 @@ Como mudar a BD, e o que é cada ficheiro: ver [ModelosBaseDeDados/README.md](..
 
 A BD partilhada do grupo está no Supabase (criada com o mesmo `script_completo.sql`). Para a API a usar:
 
-1. No Supabase, **Connect → Session pooler**: copiar o host, a porta, o utilizador e a base de dados para o `.env` (exemplo no `.env.example`).
-2. `DB_SSL=true` no `.env`: o Supabase só aceita ligações cifradas.
-3. Em **Project Settings → Data API**, desligar o **Data API**. O Supabase publica sozinho as tabelas do esquema `public` numa API dele; o DentalLab não a usa (tem a sua), e ligada expunha as tabelas a quem tivesse a chave do projeto.
+1. No Supabase, carregar no botão **Connect** (no topo do projeto) e escolher **Session pooler**. Copiar o endereço (URI), que começa por `postgresql://`.
+2. No `.env`, pôr esse endereço em `DB_URL`, trocando `[YOUR-PASSWORD]` pela palavra-passe da BD, e `DB_SSL=true` (o Supabase só aceita ligações cifradas). Exemplo no `.env.example`.
+   - A palavra-passe da BD é a que se escolheu ao criar o projeto. Se ninguém se lembrar: **Project Settings → Database → Reset database password**.
+   - Se a palavra-passe tiver `@`, `#`, `/`, `?` ou `%`, o endereço fica mal lido: o mais simples é escolher uma só com letras e números.
+3. A API deve ligar-se com o utilizador `api_dentallab` (só lê as vistas e executa as funções), e não com o `postgres`: ver [Utilizador da API](../ModelosBaseDeDados/README.md#utilizador-da-api-api_dentallab).
+4. Em **Project Settings → Data API**, desligar o **Data API**. O Supabase publica sozinho as tabelas do esquema `public` numa API dele; o DentalLab não a usa (tem a sua), e ligada expunha as tabelas a quem tivesse a chave do projeto.
 
 Cuidados, por ser partilhada:
 
 - Desenvolve-se e testa-se na BD do próprio PC. Na do Supabase só entram as mudanças que já estão na `main`, com os ficheiros de `ModelosBaseDeDados/atualizacoes/` (pela ordem e uma só vez).
 - O administrador criado pelo `06_dados_iniciais.sql` tem a palavra-passe que está neste README. Antes de pôr o site ou a app a usar esta BD, muda-se (`PUT /api/v1/conta/palavra-passe`).
+
+## Online: API no Render e site no Vercel
+
+A API está no Render e o site no Vercel (planos gratuitos), ligados à BD do Supabase. Cada merge na `main` volta a publicá-los sozinho.
+
+**No Supabase (uma vez):**
+
+1. Em **Storage**, criar um bucket chamado `ficheiros`, **privado** (sem "Public bucket"). É onde ficam as fotografias e os STL, porque o disco do Render apaga-se sempre que a API reinicia.
+2. Em **Project Settings → API Keys**, copiar uma **Secret key** (começa por `sb_secret_`). Dá acesso a tudo: só vai para o Render e para o `.env`, nunca para o Git nem para mensagens.
+
+**A API** (Render → **New → Web Service**, ligado ao repositório do GitHub):
+
+- Branch `main`, Root Directory `backend`, Build Command `npm install`, Start Command `npm start`, Instance Type **Free**.
+- Health Check Path: `/api/v1/saude`.
+- Environment: `DB_URL` e `DB_SSL=true` (como acima), `JWT_SEGREDO` (um novo, gerado como diz o `.env.example`), `SUPABASE_URL` e `SUPABASE_CHAVE_SECRETA`, `BREVO_CHAVE_API`, `EMAIL_REMETENTE` e `EMAIL_LABORATORIO` (os emails), e `CORS_ORIGENS` e `URL_SITE` com o endereço do site no Vercel. O `PORT` não é preciso: o Render indica-o à API.
+
+**O site** (Vercel → **Add New → Project**, o mesmo repositório):
+
+- Root Directory `frontend/web`. O Vercel reconhece o Vite sozinho (Build `npm run build`, Output `dist`).
+- Environment Variables: `VITE_URL_API=/api/v1`.
+- O [`frontend/web/vercel.json`](../frontend/web/vercel.json) passa os pedidos de `/api/...` à API no Render.
+  O cookie da sessão é `SameSite=Strict`: o navegador só o envia ao próprio site. Assim, o navegador só fala com o site, e o Vercel passa os pedidos de `/api` à API.
+  Se o endereço da API mudar, muda-se lá.
+
+**A app** fala diretamente com a API (não usa cookies): `urlApi` em `lib/comum/configuracao.dart` passa a ser `https://<endereço da API>.onrender.com/api/v1`.
+
+Limites do plano gratuito:
+
+- A API adormece depois de 15 minutos sem pedidos. O primeiro pedido a seguir demora cerca de um minuto; os outros são normais.
+- O Render gratuito não deixa enviar emails por SMTP. Por isso, online, os emails vão pelo **Brevo** (gratuito, 300 por dia): `BREVO_CHAVE_API` e `EMAIL_REMETENTE` (um remetente confirmado no Brevo) no Render. Sem a chave, os emails não saem e aparecem em **Logs**, no Render.
+- O Supabase gratuito põe o projeto em pausa depois de uma semana sem uso. Volta a ligar-se no painel do Supabase.
 
 ## Organização
 
@@ -66,6 +100,7 @@ src/
   comum/                peças usadas por todos os módulos
     bd.ts               ligação à base de dados: ler (bd.query) e escrever (escreverComo)
     acesso.ts           controlo de acesso às rotas (exigirLogin, exigirCargo)
+    armazenamento.ts    onde ficam os ficheiros enviados: Supabase Storage ou uma pasta do PC
     erros.ts            formato das respostas de erro e mensagens em português
     esquemas.ts         peças dos esquemas usadas por todos os módulos (id no endereço, respostas, erros)
     respostas.ts        respostas de sucesso com regras (201 com Location) e o prefixo /api/v1
@@ -100,11 +135,21 @@ O site, o backoffice (React) e a app (Flutter) usam a mesma API, com os mesmos p
 
 ### 1. Endereço da API
 
-A API tem de estar a correr (`npm run dev`) no PC.
+**Por omissão, a app e o site usam a API online (Render), com os dados reais do Supabase**, mesmo ao correrem no PC (debug):
+
+- app: `urlApi` em `lib/configuracao.dart` é `https://dentallab-3ldt.onrender.com/api/v1`. O `flutter test` usa sempre os dados de demonstração;
+- site: o endereço é `/api/v1`, no próprio site. No PC (`npm run dev`), o Vite passa estes pedidos ao Render (`vite.config.ts`); online, é o Vercel (`vercel.json`). Assim o cookie da sessão funciona nos dois casos.
+
+O que se cria a testar fica na BD partilhada, e todos o veem. Para testar com a API do próprio PC (por exemplo, SQL novo ainda sem merge):
+
+- site: no `.env` do site, `DESTINO_API=http://localhost:3000`;
+- app: o `urlApi` da tabela abaixo.
+
+A API tem de estar a correr (`npm run dev`) no PC:
 
 | De onde | Endereço |
 | --- | --- |
-| React, no navegador do mesmo PC | `http://localhost:3000/api/v1` |
+| React (site), no PC | `DESTINO_API=http://localhost:3000` no `.env` do site (o site continua a pedir a `/api/v1`) |
 | Flutter, no emulador Android | `http://10.0.2.2:3000/api/v1` (endereço especial que aponta para o PC) |
 | Flutter, no simulador iOS | `http://localhost:3000/api/v1` |
 | Flutter, num telemóvel real | `http://<IP do PC>:3000/api/v1`. O IP aparece no terminal ao correr `npm run dev` (o que não é `127.0.0.1`). O telemóvel tem de estar na **mesma rede Wi-Fi** |
@@ -249,7 +294,7 @@ Todas as respostas de erro têm este formato (o mesmo das aulas de AI3):
 | --- | --- | --- |
 | 400 | Dados inválidos (ex.: "Os dados enviados não são válidos.", com `detalhes`) | Mostrar a mensagem e, se vier `detalhes`, o problema ao pé de cada campo |
 | 401 | Sem sessão, sessão expirada ou conta desativada | Voltar ao ecrã de login (na app, apagar o token guardado) |
-| 403 | O cargo não tem permissão; ou, no login, a conta está desativada ou ainda por aprovar | Mostrar a mensagem |
+| 403 | O cargo não tem permissão (ou a BD não deixa, ex.: concluir uma etapa que outra pessoa assumiu); ou, no login, a conta está desativada ou ainda por aprovar | Mostrar a mensagem |
 | 404 | O registo não existe | Mostrar a mensagem, ou voltar à lista |
 | 409 | Conflito: já existe um registo com esse valor (ex.: "Já existe um cliente com este NIF"), ou o registo não está no estado certo (ex.: "Esta conta já está aprovada") | Mostrar a mensagem (e, se for preciso, recarregar os dados) |
 | 413 | O pedido é demasiado grande | Mostrar a mensagem |
@@ -261,7 +306,7 @@ O 401 traz o cabeçalho `WWW-Authenticate`:
 - `Bearer` quando não veio token (nem o cookie da sessão);
 - `Bearer error="invalid_token"` quando o token é falso, expirou, ou a conta foi desativada.
 
-As mensagens das funções da BD (`RAISE EXCEPTION`) chegam tal como foram escritas no pgAdmin, com o código 400; ou 404 e 409, quando a função indica que o registo não existe, que já existe ou que não está no estado certo (regra no início do `03_funcoes.sql`).
+As mensagens das funções da BD (`RAISE EXCEPTION`) chegam tal como foram escritas no pgAdmin, com o código 400; ou 404 e 409, quando a função indica que o registo não existe, que já existe ou que não está no estado certo (regra no início do `03_funcoes.sql`). Com `ERRCODE = '42501'` (sem permissão) a API responde 403; com `'22023'` (parâmetro inválido), 400.
 
 Ao **entrar** (`POST /sessao` ou `POST /tokens`), o 401 significa "email ou palavra-passe incorretos". Aí mostra-se a mensagem, sem apagar nada.
 
@@ -291,13 +336,13 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `GET /api/v1/alteracoes-cliente/:id` | Um pedido de alteração (Administrador; Cliente: só os seus) |
 | `POST /api/v1/alteracoes-cliente/:id/aprovar` | Aprova: os dados novos passam para a clínica (Administrador) |
 | `POST /api/v1/alteracoes-cliente/:id/rejeitar` | Rejeita: `{ "motivo_rejeicao": "..." }` (Administrador) |
-| `GET /api/v1/utilizadores` | Lista as contas; `?por_aprovar=true` só as que estão à espera de aprovação (Administrador) |
+| `GET /api/v1/utilizadores` | Lista as contas, com a carga de cada pessoa do laboratório (`etapas_em_curso`, `trabalhos_por_acabar`, `etapas_concluidas_mes`, `disponibilidade`; `null` nas clínicas); `?por_aprovar=true` só as que estão à espera de aprovação (Administrador) |
 | `GET /api/v1/utilizadores/:id` | Mostra uma conta (Administrador) |
 | `POST /api/v1/utilizadores` | Cria uma conta já aprovada: `{ "nome", "email", "cargo_id", "cliente_id", "password" }`; a palavra-passe é temporária (Administrador) |
 | `PATCH /api/v1/utilizadores/:id` | Altera uma conta (só os campos que vierem); com `"password"`, define uma nova palavra-passe temporária; `"ausente"` marca uma pessoa do laboratório como ausente (Administrador) |
 | `DELETE /api/v1/utilizadores/:id` | Desativa uma conta ou recusa um registo; não pode ser a própria (Administrador) |
 | `POST /api/v1/utilizadores/:id/aprovar` | Aprova uma conta à espera (Administrador) |
-| `GET /api/v1/tipos-trabalho` | Tipos de trabalho: o Administrador vê todos, os outros só os ativos (login) |
+| `GET /api/v1/tipos-trabalho` | Tipos de trabalho: o Administrador vê todos, os outros só os ativos (aberta a todos: sem login, só os ativos). `?so_ativos=true`: só os ativos para todos, com `Cache-Control: public` |
 | `POST /api/v1/tipos-trabalho` | Cria um tipo de trabalho: `{ "nome", "descricao" }` (Administrador) |
 | `PATCH /api/v1/tipos-trabalho/:id` | Altera um tipo; `"ativo": true` reativa-o (Administrador) |
 | `DELETE /api/v1/tipos-trabalho/:id` | Desativa um tipo de trabalho (Administrador) |
@@ -308,16 +353,19 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `PATCH /api/v1/etapas/:id` | Altera uma etapa; `"ativa": true` reativa-a (Administrador) |
 | `DELETE /api/v1/etapas/:id` | Desativa uma etapa (Administrador) |
 | `GET /api/v1/ordens` | Ordens (encomendas), com os trabalhos, a `referencia`, o `estado_cliente` (o estado resumido da clínica) e a `situacao_prazo`; `?estado=...` filtra (Cliente: só as suas; laboratório: todas) |
+| `GET /api/v1/estados-ordem` | Lista os 8 estados de uma ordem, que são fixos, pela ordem do processo (login) |
+| `GET /api/v1/ordens/resumo` | Os números do painel: por receber, em produção, em espera, concluídas no mês, perto do prazo e atrasadas (laboratório) |
 | `GET /api/v1/ordens/:id` | Uma ordem, com os trabalhos (Cliente: só as suas) |
 | `POST /api/v1/ordens` | Cria a encomenda com os trabalhos, de uma vez: `{ "nome_medico_responsavel", ..., "trabalhos": [{ "tipo_trabalho_id", "natureza", "cor", "dentes" }] }` (Cliente; o Administrador indica o `cliente_id`) |
 | `PATCH /api/v1/ordens/:id` | Altera os dados da ordem: médico, paciente, consulta, observações, prazo (Administrador) |
 | `POST /api/v1/ordens/:id/aceitar` | Aceita a ordem "Em avaliação": `{ "prazo_entrega" }` (laboratório) |
-| `POST /api/v1/ordens/:id/estado` | Muda o estado: `{ "estado", "motivo" }`; "Em espera" e "Rejeitado" precisam de motivo (laboratório) |
+| `POST /api/v1/ordens/:id/estado` | Muda o estado: `{ "estado", "motivo" }`; "Em espera" e "Rejeitado" precisam de motivo; só as mudanças do `pr_mudar_estado_ordem` (as outras dão 409) (laboratório) |
 | `PATCH /api/v1/trabalhos/:id` | Altera um trabalho: natureza, cor, dentes (Administrador) |
+| `POST /api/v1/trabalhos/:id/reabrir` | Reabre um trabalho de uma ordem concluída ou entregue: `{ "motivo", "prazo_entrega", "etapas": [ids] }`; a ordem volta a "Em processamento" e as etapas repetem-se. Tudo no `pr_reabrir_trabalho` (laboratório) |
 | `GET /api/v1/trabalhos` | Trabalhos com as etapas de produção, os dados da ordem e quem tem a etapa atual; `?abertos=true` só os de ordens por acabar (laboratório) |
 | `GET /api/v1/trabalhos/:id` | Um trabalho, com as etapas (laboratório) |
 | `POST /api/v1/etapas-trabalho/:id/assumir` | Assume e começa a etapa (laboratório; uma etapa atribuída a outra pessoa só ela a assume) |
-| `POST /api/v1/etapas-trabalho/:id/concluir` | Conclui a etapa: `{ "atribuicao": "livre" \| "eu" \| "outro", "colaborador_id", "destino": "avancar" \| "prova" }` (quem a assumiu, ou o Administrador) |
+| `POST /api/v1/etapas-trabalho/:id/concluir` | Conclui a etapa: `{ "atribuicao": "livre" \| "eu" \| "outro", "colaborador_id", "destino": "avancar" \| "prova" }` (quem a assumiu, ou o Administrador). Tudo no `pr_concluir_etapa` |
 | `GET /api/v1/ordens/:id/comentarios` | Mensagens da ordem, entre a clínica e o laboratório (Cliente: só as suas ordens) |
 | `POST /api/v1/ordens/:id/comentarios` | Escreve uma mensagem na ordem: `{ "conteudo" }`. Responde 201 com a mensagem |
 | `GET /api/v1/trabalhos/:id/notas` | Notas internas do trabalho; a clínica não as vê (laboratório) |
@@ -331,7 +379,7 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `GET /api/v1/trabalhos/:id/ficheiros` | Ficheiros do trabalho (laboratório) |
 | `GET /api/v1/ficheiros/:id` | Descarrega o ficheiro, com o nome original |
 | `GET /api/v1/auditoria` | Registo de Atividades, por páginas: `?pagina`, `tamanho`, `de`, `ate`, `utilizador_id`, `entidade`, `tipo_acao`, `pesquisa` (Administrador) |
-| `GET /api/v1/colaboradores` | Pessoas ativas do laboratório, com o `ausente`, para atribuir etapas (laboratório) |
+| `GET /api/v1/colaboradores` | Pessoas ativas do laboratório, com o `ausente` e a carga (`etapas_em_curso`, `trabalhos_por_acabar`, `etapas_concluidas_mes`, `disponibilidade`), para atribuir etapas (laboratório) |
 | `POST /api/v1/contactos` | Público. Formulário de contacto do site: `{ "clinica", "nome", "email", "telefone", "assunto", "mensagem" }`. Vai por email para o laboratório; 503 se o email falhar |
 
 ## Comandos

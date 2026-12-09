@@ -48,11 +48,32 @@ export const listarTiposTrabalho = {
   operationId: 'listarTiposTrabalho',
   summary: 'Listar os tipos de trabalho',
   description:
-    'Qualquer pessoa com login. O Administrador vê todos (para os gerir); os outros só os ativos ' +
-    '(ex.: para escolher na nova encomenda).',
+    'Aberta a todos, mesmo sem login (a página inicial do site mostra os serviços). ' +
+    'O Administrador vê todos (para os gerir); os outros, e quem não tem login, só os ativos ' +
+    '(ex.: para escolher na nova encomenda). ' +
+    'Com ?so_ativos=true dá só os ativos, iguais para todos, e a resposta pode ser guardada (Cache-Control: public).',
+  security: [], // pública: o login é opcional (só muda o que o Administrador vê)
+  querystring: {
+    type: 'object',
+    properties: {
+      so_ativos: { type: 'boolean', description: 'true: só os ativos, para todos (a página inicial do site usa-o).' },
+    },
+    additionalProperties: false,
+  },
   response: {
-    200: resposta('Os tipos de trabalho, por nome.', { type: 'array', items: { $ref: 'TipoTrabalho#' } }),
-    ...respostasErro(401),
+    200: {
+      description: 'Os tipos de trabalho, por nome.',
+      headers: {
+        'Cache-Control': {
+          type: 'string',
+          enum: ['public, max-age=300', 'private, no-cache'],
+          description: 'public com ?so_ativos=true; private sem ele (o Administrador vê também os inativos).',
+        },
+      },
+      type: 'array',
+      items: { $ref: 'TipoTrabalho#' },
+    },
+    ...respostasErro(400),
   },
 };
 
