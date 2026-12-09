@@ -636,9 +636,8 @@ function WorkRow({
   onChangeStatus: () => void
   onPrint: () => void
 }) {
-  const days = order.prazo
-    ? Math.ceil((new Date(order.prazo).getTime() - Date.now()) / 86400000)
-    : Number.POSITIVE_INFINITY
+  // dias até ao prazo, calculados pela BD (vw_trabalho_producao)
+  const days = order.diasParaPrazo ?? Number.POSITIVE_INFINITY
   const fechada = ordemFechada(order.estadoOrdem ?? '')
   const isLate = !fechada && days < 0
   const isUrgent = !fechada && !isLate && days <= 2

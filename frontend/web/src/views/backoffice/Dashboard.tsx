@@ -86,14 +86,20 @@ function KpiCard({
   )
 }
 
-function PriorityDeadline({ prazo }: { prazo: string }) {
+function PriorityDeadline({
+  prazo,
+  dias,
+}: {
+  prazo: string
+  dias?: number | null
+}) {
   if (!prazo)
     return (
       <span className="w-14 text-center text-[11px] font-mono text-[#6B7280]">
         —
       </span>
     )
-  const isPast = new Date(prazo).getTime() < Date.now()
+  const isPast = (dias ?? 0) < 0
   return (
     <span
       className={`w-14 text-center text-[11px] font-mono ${
@@ -115,9 +121,8 @@ function PriorityRow({
   order: WorkOrder
   onSelect: () => void
 }) {
-  const days = Math.ceil(
-    (new Date(order.prazo).getTime() - Date.now()) / 86400000,
-  )
+  // dias até ao prazo, calculados pela BD (vw_trabalho_producao)
+  const days = order.diasParaPrazo ?? Number.POSITIVE_INFINITY
   const isLate = days < 0
   const isUrgent = !isLate && days <= 2
   const rowBg = isLate
@@ -155,7 +160,7 @@ function PriorityRow({
           </p>
         </div>
         <div className="flex-shrink-0 pt-0.5">
-          <PriorityDeadline prazo={order.prazo} />
+          <PriorityDeadline prazo={order.prazo} dias={order.diasParaPrazo} />
         </div>
       </div>
 
@@ -191,7 +196,7 @@ function PriorityRow({
           )}
         </div>
         <div className="flex justify-center">
-          <PriorityDeadline prazo={order.prazo} />
+          <PriorityDeadline prazo={order.prazo} dias={order.diasParaPrazo} />
         </div>
         <div className="flex justify-start">
           <EstadoOrdemBadge estado={order.estadoOrdem ?? ''} />

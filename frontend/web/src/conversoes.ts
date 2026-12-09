@@ -244,6 +244,7 @@ export function paraWorkOrder(trabalho: TrabalhoApi): WorkOrder {
     steps: trabalho.etapas.map(paraEtapa),
     ordemId: String(trabalho.ordem_trabalho_id),
     estadoOrdem: trabalho.estado_ordem,
+    diasParaPrazo: trabalho.dias_para_prazo,
   }
 }
 
@@ -276,6 +277,7 @@ export function paraWorkOrders(ordem: OrdemApi): WorkOrder[] {
     steps: [],
     ordemId: String(ordem.id),
     estadoOrdem: ordem.estado,
+    diasParaPrazo: ordem.dias_para_prazo,
   }))
 }
 

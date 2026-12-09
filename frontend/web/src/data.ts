@@ -92,6 +92,8 @@ export interface WorkOrder {
   // (o status acima junta "Concluído", "Entregue" e "Rejeitado")
   ordemId?: string
   estadoOrdem?: string
+  // dias até ao prazo, calculados pela BD com o dia de Portugal (negativo: atrasado; null: sem prazo)
+  diasParaPrazo?: number | null
 }
 
 export interface TimelineEvent {

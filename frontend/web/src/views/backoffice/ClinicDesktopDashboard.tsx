@@ -187,9 +187,12 @@ export default function ClinicDesktopDashboard({
     <p className="text-[13px] text-[#64748B]">Ainda não tem encomendas.</p>
   ) : null
 
-  useEffect(() => {
+  // Ao mudar de separador (Início, Encomendas...), fecha o detalhe que estava aberto
+  const [vistaAnterior, setVistaAnterior] = useState(activeView)
+  if (vistaAnterior !== activeView) {
+    setVistaAnterior(activeView)
     setSelectedOrderId(null)
-  }, [activeView])
+  }
 
   if (selectedOrderId) {
     return (
