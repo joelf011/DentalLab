@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { User } from '../../data'
 import { NatureBadge } from '../../components/ui'
 import { pedido } from '../../api'
+import { coresDoEstado, estadoClinica, type EstadoClinica } from '../../estados'
 import {
   formatarDia,
   type ClienteApi,
@@ -27,37 +28,22 @@ interface AlertaApi {
   lida: boolean
 }
 
-// O progresso que a clínica vê, a partir do estado resumido da ordem (estado_cliente)
-function getMacroProgress(estadoCliente: OrdemApi['estado_cliente']) {
-  if (estadoCliente === 'Rejeitado') {
-    return {
-      label: 'Rejeitado',
-      percentage: 100,
-      color: 'bg-red-500',
-      textColor: 'text-red-800',
-    }
-  }
-  if (estadoCliente === 'Concluído') {
-    return {
-      label: 'Concluído',
-      percentage: 100,
-      color: 'bg-emerald-500',
-      textColor: 'text-emerald-800',
-    }
-  }
-  if (estadoCliente === 'Iniciar') {
-    return {
-      label: 'Iniciar',
-      percentage: 33,
-      color: 'bg-[#C9A227]',
-      textColor: 'text-slate-700',
-    }
-  }
+// O progresso que a clínica vê: o estado resumido (estados.ts), com a cor da app
+const PERCENTAGEM: Record<EstadoClinica, number> = {
+  Iniciar: 33,
+  Processamento: 66,
+  Concluído: 100,
+  Rejeitado: 100,
+}
+
+function getMacroProgress(estado: string) {
+  const resumo = estadoClinica(estado)
+  const cores = coresDoEstado(estado, true)
   return {
-    label: 'Processamento',
-    percentage: 66,
-    color: 'bg-[#C9A227]',
-    textColor: 'text-amber-800',
+    label: resumo,
+    percentage: PERCENTAGEM[resumo],
+    color: cores.barra,
+    textColor: cores.texto,
   }
 }
 
@@ -84,7 +70,7 @@ function OrderCard({
   order: OrdemApi
   onSelect: () => void
 }) {
-  const progress = getMacroProgress(order.estado_cliente)
+  const progress = getMacroProgress(order.estado)
   const primeiro = order.trabalhos[0]
 
   return (
@@ -181,13 +167,13 @@ export default function ClinicDesktopDashboard({
   const clinicWorks = ordens ?? []
   const recentOrders = clinicWorks.slice(0, 6)
   const starting = clinicWorks.filter(
-    (order) => order.estado_cliente === 'Iniciar',
+    (order) => estadoClinica(order.estado) === 'Iniciar',
   ).length
   const processing = clinicWorks.filter(
-    (order) => order.estado_cliente === 'Processamento',
+    (order) => estadoClinica(order.estado) === 'Processamento',
   ).length
   const completed = clinicWorks.filter(
-    (order) => order.estado_cliente === 'Concluído',
+    (order) => estadoClinica(order.estado) === 'Concluído',
   ).length
 
   // Enquanto as encomendas não chegam (ou se der erro), mostra-se isto no lugar das listas

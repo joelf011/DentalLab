@@ -5,9 +5,8 @@ import {
   useCallback,
   type FormEvent,
 } from 'react'
-import type { WorkOrder, WorkStatus, WorkNature } from '../../data'
+import type { WorkOrder, WorkNature } from '../../data'
 import {
-  StatusBadge,
   NatureBadge,
   DeadlineBadge,
   SearchInput,
@@ -21,10 +20,16 @@ import {
   Textarea,
 } from '../../components/ui'
 import { pedido } from '../../api'
+import EstadoOrdemBadge from '../../components/EstadoOrdemBadge'
+import {
+  ESTADOS_COM_MOTIVO,
+  ESTADOS_ORDEM,
+  PROXIMOS_ESTADOS,
+  ordemFechada,
+  type EstadoOrdem,
+} from '../../estados'
 import {
   paraWorkOrder,
-  ESTADOS_COM_MOTIVO,
-  PROXIMOS_ESTADOS,
   type ClienteApi,
   type TipoTrabalhoApi,
   type TrabalhoApi,
@@ -50,15 +55,16 @@ interface Props {
 type SortKey = 'prazo' | 'criadoEm' | 'ref' | 'status'
 type SortDir = 'asc' | 'desc'
 
+// Os 8 estados da BD (estados.ts), pela ordem em que uma ordem passa por eles
 const STATUS_OPTS: { value: string; label: string }[] = [
   { value: '', label: 'Todos os estados' },
-  { value: 'por_receber', label: 'Em avaliação' },
-  { value: 'encaminhado', label: 'Por iniciar' },
-  { value: 'em_producao', label: 'Em processamento' },
-  { value: 'em_standby', label: 'Em espera' },
-  { value: 'aguarda_aprovacao', label: 'Em prova' },
-  { value: 'concluido', label: 'Concluído' },
+  ...ESTADOS_ORDEM.map((estado) => ({ value: estado, label: estado })),
 ]
+
+// Posição do estado na lista, para ordenar a coluna "Estado"
+function posicaoEstado(estado?: string) {
+  return ESTADOS_ORDEM.indexOf((estado ?? '') as EstadoOrdem)
+}
 
 const NAT_OPTS: { value: string; label: string }[] = [
   { value: '', label: 'Todas' },
@@ -105,7 +111,7 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
   const [erro, setErro] = useState('')
   const [mudarEstado, setMudarEstado] = useState<WorkOrder | null>(null)
   const [search, setSearch] = useState('')
-  const [filterStatus, setFilterStatus] = useState<WorkStatus | ''>('')
+  const [filterStatus, setFilterStatus] = useState('')
   const [filterNat, setFilterNat] = useState<WorkNature | ''>('')
   const [filterCliente, setFilterCliente] = useState('')
   const [filterType, setFilterType] = useState('')
@@ -167,7 +173,7 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
           w.tipoName.toLowerCase().includes(q) ||
           w.etapaAtual.toLowerCase().includes(q),
       )
-    if (filterStatus) data = data.filter((w) => w.status === filterStatus)
+    if (filterStatus) data = data.filter((w) => w.estadoOrdem === filterStatus)
     if (filterNat) data = data.filter((w) => w.natureza === filterNat)
     if (filterCliente) data = data.filter((w) => w.clienteId === filterCliente)
     if (filterType) data = data.filter((w) => w.tipoName === filterType)
@@ -191,8 +197,8 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
         vb = b.ref
       }
       if (sortKey === 'status') {
-        va = a.status
-        vb = b.status
+        va = posicaoEstado(a.estadoOrdem)
+        vb = posicaoEstado(b.estadoOrdem)
       }
       if (va < vb) return sortDir === 'asc' ? -1 : 1
       if (va > vb) return sortDir === 'asc' ? 1 : -1
@@ -278,7 +284,7 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
           <select
             value={filterStatus}
             onChange={(e) => {
-              setFilterStatus(e.target.value as WorkStatus | '')
+              setFilterStatus(e.target.value)
               setPage(1)
             }}
             className="px-3 py-1.5 bg-[var(--surface)] border border-[var(--input-line)] rounded-sm text-[12px] text-[var(--ink)] focus:border-[var(--gold-ink)] focus:outline-none"
@@ -536,7 +542,7 @@ function WorkCard({
           <span className="text-[10px] font-mono text-[var(--muted)]">
             {order.ref}
           </span>
-          <StatusBadge status={order.status} stage={order.etapaAtual} />
+          <EstadoOrdemBadge estado={order.estadoOrdem ?? ''} />
           <NatureBadge natureza={order.natureza} />
         </div>
         <p className="text-[13px] text-[var(--ink)] font-mono font-medium truncate">
@@ -586,8 +592,9 @@ function WorkRow({
   const days = order.prazo
     ? Math.ceil((new Date(order.prazo).getTime() - Date.now()) / 86400000)
     : Number.POSITIVE_INFINITY
-  const isLate = order.status !== 'concluido' && days < 0
-  const isUrgent = order.status !== 'concluido' && !isLate && days <= 2
+  const fechada = ordemFechada(order.estadoOrdem ?? '')
+  const isLate = !fechada && days < 0
+  const isUrgent = !fechada && !isLate && days <= 2
   const rowBg = isLate
     ? 'bg-red-500/10 hover:bg-red-500/20'
     : isUrgent
@@ -653,12 +660,7 @@ function WorkRow({
         )}
       </div>
       <div className="w-[130px] flex-shrink-0">
-        <StatusBadge
-          status={order.status}
-          stage={
-            order.estadoOrdem === 'Entregue' ? 'Entregue' : order.etapaAtual
-          }
-        />
+        <EstadoOrdemBadge estado={order.estadoOrdem ?? ''} />
       </div>
       <div className="w-[90px] flex-shrink-0 hidden xl:block">
         <span className="text-[11px] font-mono text-[var(--muted)]">
@@ -722,7 +724,7 @@ function MudarEstadoModal({
   const emAvaliacao = estadoAtual === 'Em avaliação'
   const opcoes = emAvaliacao
     ? ['Aceitar', 'Rejeitado']
-    : (PROXIMOS_ESTADOS[estadoAtual] ?? [])
+    : (PROXIMOS_ESTADOS[estadoAtual as EstadoOrdem] ?? [])
   const [escolha, setEscolha] = useState(opcoes[0] ?? '')
   const [prazo, setPrazo] = useState('')
   const [motivo, setMotivo] = useState('')

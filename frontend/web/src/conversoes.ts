@@ -170,8 +170,9 @@ export function paraUser(utilizador: UtilizadorSessaoApi): User {
   }
 }
 
-// O estado da ordem (base de dados) para o estado do site.
-// O site ainda não tem "Rejeitado" nem "Entregue": aparecem como fechados (Concluído).
+// O estado da ordem (base de dados) para o estado antigo do site (WorkStatus), que os ecrãs
+// ainda não passaram para o estados.ts continuam a usar. O estado da BD vai tal como vem
+// em estadoOrdem (ver estados.ts). "Rejeitado" e "Entregue" aparecem aqui como fechados (Concluído).
 export function paraEstadoTrabalho(estado: string): WorkStatus {
   switch (estado) {
     case 'Em avaliação':
@@ -360,20 +361,6 @@ export interface FicheiroApi {
   carregado_por: string
   data_carregamento: string
 }
-
-// Os estados para onde o laboratório pode mudar uma ordem, a partir do estado em que está.
-// São as mesmas regras do pr_mudar_estado_ordem (a BD recusa as outras com erro 409).
-// "Em avaliação" não está aqui: aceita-se (POST /ordens/:id/aceitar) ou rejeita-se.
-export const PROXIMOS_ESTADOS: Record<string, string[]> = {
-  'Por iniciar': ['Em processamento', 'Em espera'],
-  'Em processamento': ['Em espera', 'Em prova', 'Concluído'],
-  'Em espera': ['Por iniciar', 'Em processamento'],
-  'Em prova': ['Em processamento'],
-  Concluído: ['Entregue'],
-}
-
-// Estados que obrigam a indicar o motivo
-export const ESTADOS_COM_MOTIVO = ['Em espera', 'Rejeitado']
 
 // O histórico de uma ordem, a partir das suas datas (como a app faz em Encomenda.historico)
 export function paraHistorico(ordem: OrdemApi): TimelineEvent[] {

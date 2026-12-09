@@ -2,6 +2,8 @@ import ClientConversation from '../../components/ClientConversation'
 import OrderTimeline from '../../components/OrderTimeline'
 import { useEffect, useState } from 'react'
 import { NatureBadge } from '../../components/ui'
+import EstadoOrdemBadge from '../../components/EstadoOrdemBadge'
+import { coresDoEstado, estadoClinica, type EstadoClinica } from '../../estados'
 import { enderecoFicheiro, pedido } from '../../api'
 import {
   formatarDia,
@@ -25,41 +27,20 @@ const TABS: { id: DetailTab; label: string }[] = [
   { id: 'historico', label: 'Histórico' },
 ]
 
-// O estado que a clínica vê, a partir do estado resumido da ordem (estado_cliente)
-function getMacroState(estadoCliente: OrdemApi['estado_cliente']) {
-  if (estadoCliente === 'Rejeitado') {
-    return {
-      label: 'Rejeitado',
-      percentage: 100,
-      badge: 'text-red-800 bg-red-50',
-      dot: 'bg-red-500',
-      bar: 'bg-red-500',
-    }
-  }
-  if (estadoCliente === 'Concluído') {
-    return {
-      label: 'Concluído',
-      percentage: 100,
-      badge: 'text-emerald-800 bg-emerald-50',
-      dot: 'bg-emerald-500',
-      bar: 'bg-emerald-500',
-    }
-  }
-  if (estadoCliente === 'Iniciar') {
-    return {
-      label: 'Iniciar',
-      percentage: 10,
-      badge: 'text-slate-700 bg-slate-100',
-      dot: 'bg-slate-500',
-      bar: 'bg-[#C9A227]',
-    }
-  }
+// O progresso que a clínica vê: o estado resumido (estados.ts), com a cor da app
+const PERCENTAGEM: Record<EstadoClinica, number> = {
+  Iniciar: 10,
+  Processamento: 35,
+  Concluído: 100,
+  Rejeitado: 100,
+}
+
+function getMacroState(estado: string) {
+  const resumo = estadoClinica(estado)
   return {
-    label: 'Processamento',
-    percentage: 35,
-    badge: 'text-amber-800 bg-amber-50',
-    dot: 'bg-amber-500',
-    bar: 'bg-[#C9A227]',
+    label: resumo,
+    percentage: PERCENTAGEM[resumo],
+    bar: coresDoEstado(estado, true).barra,
   }
 }
 
@@ -282,7 +263,7 @@ export default function ClinicDesktopOrderDetail({
     )
   }
 
-  const macroState = getMacroState(order.estado_cliente)
+  const macroState = getMacroState(order.estado)
   const deadline = order.prazo_entrega
     ? formatarDia(order.prazo_entrega)
     : 'A definir'
@@ -311,14 +292,7 @@ export default function ClinicDesktopOrderDetail({
                     {order.referencia}
                   </p>
                 </div>
-                <span
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono font-medium rounded-md ${macroState.badge}`}
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${macroState.dot}`}
-                  />
-                  {macroState.label}
-                </span>
+                <EstadoOrdemBadge estado={order.estado} paraClinica />
               </div>
 
               <div className="flex items-center gap-5 flex-wrap lg:justify-end">

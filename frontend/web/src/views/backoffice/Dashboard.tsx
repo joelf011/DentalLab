@@ -1,12 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { WorkOrder } from '../../data'
-import {
-  StatusBadge,
-  DeadlineBadge,
-  Avatar,
-  WarningBanner,
-} from '../../components/ui'
+import { DeadlineBadge, Avatar, WarningBanner } from '../../components/ui'
 import { pedido } from '../../api'
+import EstadoOrdemBadge from '../../components/EstadoOrdemBadge'
 import {
   paraWorkOrder,
   type ColaboradorCargaApi,
@@ -163,7 +159,7 @@ function PriorityRow({
         <PriorityDeadline prazo={order.prazo} />
       </div>
       <div className="flex justify-start">
-        <StatusBadge status={order.status} stage={order.etapaAtual} />
+        <EstadoOrdemBadge estado={order.estadoOrdem ?? ''} />
       </div>
     </div>
   )
