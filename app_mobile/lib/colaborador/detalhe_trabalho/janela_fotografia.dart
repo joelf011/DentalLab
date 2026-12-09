@@ -20,6 +20,16 @@ Future<void> mostrarJanelaFotografia(BuildContext context, Trabalho trabalho) {
   );
 }
 
+// Nome único da fotografia: a data/hora em milissegundos, com a extensão da
+// imagem (a câmara dá .jpg; da galeria também pode vir .png, .heic ou .webp).
+String nomeDaFotografia(String nomeOriginal, DateTime momento) {
+  final ponto = nomeOriginal.lastIndexOf('.');
+  final extensao = ponto == -1
+      ? '.jpg'
+      : nomeOriginal.substring(ponto).toLowerCase();
+  return 'foto_${momento.millisecondsSinceEpoch}$extensao';
+}
+
 class JanelaFotografia extends StatefulWidget {
   const JanelaFotografia({super.key, required this.trabalho});
 
@@ -43,9 +53,11 @@ class _JanelaFotografiaState extends State<JanelaFotografia> {
 
   Future<void> _escolher(ImageSource origem) async {
     try {
+      // maxWidth e imageQuality: a fotografia fica mais leve para enviar
       final fotografia = await _seletor.pickImage(
         source: origem,
         maxWidth: 1600,
+        imageQuality: 85,
       );
       if (fotografia == null) return;
       final bytes = await fotografia.readAsBytes();
@@ -82,7 +94,7 @@ class _JanelaFotografiaState extends State<JanelaFotografia> {
     try {
       await _servidor.adicionarFotografia(
         widget.trabalho.id,
-        fotografia.name,
+        nomeDaFotografia(fotografia.name, DateTime.now()),
         bytes,
       );
     } on Exception catch (erro) {
