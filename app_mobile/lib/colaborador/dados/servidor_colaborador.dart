@@ -20,9 +20,16 @@ class ServidorColaborador {
       Future<void>.delayed(const Duration(milliseconds: 300));
 
   // Trabalhos de todas as ordens em curso, com as suas etapas.
-  Future<List<Trabalho>> obterTrabalhos() async {
-    await _esperar();
-    return trabalhosDemo;
+  Future<List<Trabalho>> obterTrabalhos({bool apenasAbertos = false}) async {
+    if (usarDadosDemo) {
+      await _esperar();
+      return trabalhosDemo;
+    }
+    final caminho = apenasAbertos ? '/trabalhos?abertos=true' : '/trabalhos';
+    final resposta = await pedidoGet(caminho) as List;
+    return resposta
+        .map((linha) => Trabalho.deJson(Map<String, dynamic>.from(linha as Map)))
+        .toList();
   }
 
   // GET /api/colaboradores: colaboradores ativos, para atribuir a etapa
@@ -43,7 +50,11 @@ class ServidorColaborador {
 
   // Assumir a etapa atual: preenche responsavel_id e data_inicio.
   Future<void> assumirEtapa(int etapaTrabalhoId) async {
-    await _esperar();
+    if (usarDadosDemo) {
+      await _esperar();
+      return;
+    }
+    await pedidoPost('/etapas-trabalho/$etapaTrabalhoId/assumir');
   }
 
   // Concluir a etapa atual: preenche data_conclusao.
@@ -56,7 +67,17 @@ class ServidorColaborador {
     String nota = '',
     String destino = 'avancar',
   }) async {
-    await _esperar();
+    if (usarDadosDemo) {
+      await _esperar();
+      return;
+    }
+    final corpo = <String, dynamic>{
+      'atribuicao': atribuicao,
+      'destino': destino,
+      if (atribuicao == 'outro' && colaboradorId != null)
+        'colaborador_id': colaboradorId,
+    };
+    await pedidoPost('/etapas-trabalho/$etapaTrabalhoId/concluir', corpo);
   }
 
   // Colocar a ordem "Em espera": o motivo_espera é obrigatório.
