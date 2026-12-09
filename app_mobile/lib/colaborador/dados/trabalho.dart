@@ -111,13 +111,14 @@ class Trabalho {
 
   factory Trabalho.deJson(Map<String, dynamic> json) {
     final rawEtapas = (json['etapas'] as List?) ?? const [];
-    final etapas = rawEtapas
-        .map(
-          (item) =>
-              EtapaTrabalho.deJson(Map<String, dynamic>.from(item as Map)),
-        )
-        .toList()
-      ..sort((a, b) => a.ordem.compareTo(b.ordem));
+    final etapas =
+        rawEtapas
+            .map(
+              (item) =>
+                  EtapaTrabalho.deJson(Map<String, dynamic>.from(item as Map)),
+            )
+            .toList()
+          ..sort((a, b) => a.ordem.compareTo(b.ordem));
 
     final rawDentes = (json['dentes'] as List?) ?? const [];
     final dentes = rawDentes.map((d) => (d as num).toInt()).toList();

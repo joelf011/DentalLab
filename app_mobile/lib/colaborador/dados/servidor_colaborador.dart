@@ -28,7 +28,9 @@ class ServidorColaborador {
     final caminho = apenasAbertos ? '/trabalhos?abertos=true' : '/trabalhos';
     final resposta = await pedidoGet(caminho) as List;
     return resposta
-        .map((linha) => Trabalho.deJson(Map<String, dynamic>.from(linha as Map)))
+        .map(
+          (linha) => Trabalho.deJson(Map<String, dynamic>.from(linha as Map)),
+        )
         .toList();
   }
 

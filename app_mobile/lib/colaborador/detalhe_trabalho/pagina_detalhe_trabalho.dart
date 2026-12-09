@@ -106,7 +106,9 @@ class _PaginaDetalheTrabalhoState extends State<PaginaDetalheTrabalho> {
       setState(() {
         _aAssumir = false;
       });
-      mensageiro.showSnackBar(const SnackBar(content: Text('Etapa atual iniciada')));
+      mensageiro.showSnackBar(
+        const SnackBar(content: Text('Etapa atual iniciada')),
+      );
     } catch (erro) {
       if (!mounted) return;
       setState(() {
