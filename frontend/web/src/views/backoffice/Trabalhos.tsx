@@ -44,7 +44,6 @@ import {
 import EditWorkModal, {
   type EditableWorkMetadata,
 } from '../../components/EditWorkModal'
-import { updateMockWork } from '../../mockWorkStore'
 import ClinicDesktopNewOrder from './ClinicDesktopNewOrder'
 
 const PER_PAGE = 8
@@ -530,8 +529,14 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
         <EditWorkModal
           work={editingWork}
           onClose={() => setEditingWork(null)}
-          onSave={(metadata: EditableWorkMetadata) => {
-            updateMockWork(editingWork.id, (work) => ({ ...work, ...metadata }))
+          nota="Paciente, médico, datas e instruções são da ordem: a alteração vale para todos os trabalhos dela."
+          onSave={async (metadata: EditableWorkMetadata) => {
+            try {
+              await guardarEdicao(editingWork, metadata)
+            } finally {
+              // mesmo que um dos pedidos falhe, a lista mostra o que ficou gravado
+              buscarTrabalhos()
+            }
             setEditingWork(null)
           }}
         />
@@ -762,6 +767,45 @@ function hojeIso() {
   const mes = String(hoje.getMonth() + 1).padStart(2, '0')
   const dia = String(hoje.getDate()).padStart(2, '0')
   return `${hoje.getFullYear()}-${mes}-${dia}`
+}
+
+// Grava o "Editar" de um trabalho (só o Administrador), enviando só os campos que mudaram:
+//   PATCH /ordens/:id: paciente, médico, prazo, próxima consulta e instruções (são da ordem);
+//   PATCH /trabalhos/:id: a cor (é de cada trabalho).
+// A BD não apaga datas (um valor vazio fica como estava), por isso as datas podem mudar mas não ficar vazias.
+async function guardarEdicao(work: WorkOrder, dados: EditableWorkMetadata) {
+  const medico = dados.medico.trim()
+  const paciente = dados.identificadorPaciente.trim()
+  const cor = dados.cor.trim()
+  const instrucoes = dados.descricao.trim()
+
+  if (work.proximaConsulta && !dados.proximaConsulta) {
+    throw new Error('A próxima consulta pode mudar, mas não pode ficar vazia.')
+  }
+  if (dados.prazo && dados.prazo !== work.prazo && dados.prazo < hojeIso()) {
+    throw new Error('O prazo de entrega tem de ser de hoje em diante.')
+  }
+  if (cor.length > 10) {
+    throw new Error('A cor tem no máximo 10 caracteres (ex.: A2).')
+  }
+
+  const ordem: Record<string, string> = {}
+  if (medico !== work.medico) ordem.nome_medico_responsavel = medico
+  if (paciente !== work.identificadorPaciente) ordem.nome_paciente = paciente
+  if (dados.prazo && dados.prazo !== work.prazo) {
+    ordem.prazo_entrega = dados.prazo
+  }
+  if (dados.proximaConsulta && dados.proximaConsulta !== work.proximaConsulta) {
+    ordem.data_proxima_consulta = dados.proximaConsulta
+  }
+  if (instrucoes !== work.descricao) ordem.observacoes = instrucoes
+
+  if (Object.keys(ordem).length > 0) {
+    await pedido('PATCH', `/ordens/${work.ordemId}`, ordem)
+  }
+  if (cor !== work.cor) {
+    await pedido('PATCH', `/trabalhos/${work.id}`, { cor })
+  }
 }
 
 // Muda o estado da ordem a que o trabalho pertence (a mudança vale para todos os trabalhos da ordem).
