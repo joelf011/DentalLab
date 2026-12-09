@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:app_mobile/app_go_router.dart';
 import 'package:app_mobile/autenticacao/dados/servidor_autenticacao.dart';
 import 'package:app_mobile/autenticacao/dados/sessao.dart';
+import 'package:app_mobile/colaborador/dados/fotos_pendentes.dart';
 import 'package:app_mobile/colaborador/inicio/pagina_inicio_colaborador.dart';
 import 'package:app_mobile/colaborador/perfil/pagina_perfil.dart';
 import 'package:app_mobile/colaborador/trabalhos/pagina_disponiveis.dart';
@@ -26,6 +27,22 @@ class _EcraColaboradorState extends State<EcraColaborador> {
   static const _separadorOsMeus = 2;
 
   int _indiceAtual = 0;
+  late final AppLifecycleListener _ciclo;
+
+  // As fotografias guardadas no telemóvel que ainda não chegaram à API são
+  // enviadas ao abrir esta vista e sempre que a app volta a aparecer.
+  @override
+  void initState() {
+    super.initState();
+    FotosPendentes.enviar();
+    _ciclo = AppLifecycleListener(onResume: FotosPendentes.enviar);
+  }
+
+  @override
+  void dispose() {
+    _ciclo.dispose();
+    super.dispose();
+  }
 
   void _selecionarDestino(int indice) {
     setState(() {

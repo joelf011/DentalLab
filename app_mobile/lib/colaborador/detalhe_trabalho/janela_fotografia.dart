@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'package:app_mobile/colaborador/dados/fotos_pendentes.dart';
 import 'package:app_mobile/colaborador/dados/servidor_colaborador.dart';
 import 'package:app_mobile/colaborador/dados/trabalho.dart';
 import 'package:app_mobile/colaborador/detalhe_trabalho/widget_cabecalho_janela.dart';
@@ -46,6 +47,18 @@ class _JanelaFotografiaState extends State<JanelaFotografia> {
   Uint8List? _bytes; // a imagem em memória, para a mostrar (também na web)
   bool _aGuardar = false;
   String? _erro; // a mensagem da API, se não for possível guardar
+  // Fotografias deste trabalho guardadas no telemóvel, ainda por enviar
+  Future<int>? _porEnviar;
+
+  @override
+  void initState() {
+    super.initState();
+    if (FotosPendentes.disponivel) {
+      _porEnviar = FotosPendentes.obter(
+        trabalhoId: widget.trabalho.id,
+      ).then((fotos) => fotos.length);
+    }
+  }
 
   void _fechar() {
     Navigator.pop(context);
@@ -91,12 +104,22 @@ class _JanelaFotografiaState extends State<JanelaFotografia> {
       _aGuardar = true;
       _erro = null;
     });
+    final nome = nomeDaFotografia(fotografia.name, DateTime.now());
+    var enviada = true;
     try {
-      await _servidor.adicionarFotografia(
-        widget.trabalho.id,
-        nomeDaFotografia(fotografia.name, DateTime.now()),
-        bytes,
-      );
+      if (FotosPendentes.disponivel) {
+        // Primeiro fica guardada no telemóvel (fila), depois vai para a API:
+        // se não houver rede, não se perde e é enviada mais tarde.
+        final id = await FotosPendentes.guardar(
+          trabalhoId: widget.trabalho.id,
+          nome: nome,
+          bytes: bytes,
+        );
+        await FotosPendentes.enviar();
+        enviada = !await FotosPendentes.existe(id);
+      } else {
+        await _servidor.adicionarFotografia(widget.trabalho.id, nome, bytes);
+      }
     } on Exception catch (erro) {
       // Ex.: sem ligação, ou um tipo de imagem que a API não aceita
       if (!mounted) return;
@@ -110,7 +133,43 @@ class _JanelaFotografiaState extends State<JanelaFotografia> {
     final mensageiro = ScaffoldMessenger.of(context);
     Navigator.pop(context);
     mensageiro.showSnackBar(
-      const SnackBar(content: Text('Fotografia adicionada')),
+      SnackBar(
+        content: Text(
+          enviada
+              ? 'Fotografia adicionada'
+              : 'Não foi possível enviar agora. A fotografia ficou guardada '
+                    'no telemóvel e é enviada mais tarde.',
+        ),
+      ),
+    );
+  }
+
+  // "2 fotografias deste trabalho à espera de envio" (nada, se não houver)
+  Widget _avisoPorEnviar() {
+    return FutureBuilder<int>(
+      future: _porEnviar,
+      builder: (context, estado) {
+        final total = estado.data ?? 0;
+        if (total == 0) return const SizedBox.shrink();
+        final texto = total == 1
+            ? '1 fotografia deste trabalho à espera de envio'
+            : '$total fotografias deste trabalho à espera de envio';
+        return Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Row(
+            children: [
+              const Icon(Icons.schedule, size: 16, color: CoresApp.aviso),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  texto,
+                  style: const TextStyle(fontSize: 12, color: CoresApp.aviso),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -173,6 +232,7 @@ class _JanelaFotografiaState extends State<JanelaFotografia> {
                   ],
                 ),
               ),
+              _avisoPorEnviar(),
               if (_erro != null) ...[
                 const SizedBox(height: 16),
                 Text(_erro!, style: const TextStyle(color: CoresApp.erro)),
