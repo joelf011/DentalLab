@@ -7,18 +7,20 @@
 -- permissões do dono da BD (SECURITY DEFINER), como uma "porta" controlada para as tabelas.
 -- Cada um fica com o search_path fixo (public), para ninguém o enganar com tabelas falsas noutro esquema.
 --
--- Quando se corre: só na entrega, no servidor da ESTGV, com o utilizador dono da BD (ex.: postgres),
--- no Query Tool da BD abd_lab_cd. Pode correr-se mais do que uma vez.
--- Correr OUTRA VEZ depois de cada ficheiro de atualizacoes/: o CREATE OR REPLACE de uma função
--- tira-lhe o SECURITY DEFINER e o search_path.
+-- No Supabase também tira as permissões que os papéis do Supabase (anon, authenticated, service_role)
+-- recebem por omissão no esquema public: a API não os usa, e assim ninguém chega aos dados por eles.
+-- Numa BD sem esses papéis (ex.: no PC), essa parte é ignorada.
 --
--- A palavra-passe NÃO fica neste ficheiro (vai para o Git). Depois de correr o script, no Query Tool:
---   ALTER ROLE api_dentallab PASSWORD 'a palavra-passe escolhida';
--- e no .env da API: DB_USER=api_dentallab e DB_PASSWORD=a palavra-passe escolhida.
+-- Quando se corre: no SQL Editor do Supabase (ou no Query Tool do pgAdmin, na BD abd_lab_cd),
+-- com o utilizador dono da BD (postgres). Pode correr-se mais do que uma vez.
+-- Correr OUTRA VEZ depois de cada ficheiro de atualizacoes/: o CREATE OR REPLACE de uma função
+-- tira-lhe o SECURITY DEFINER e o search_path, e as vistas e funções novas precisam das permissões.
+--
+-- A palavra-passe NÃO fica neste ficheiro (vai para o Git). Ver os passos no ModelosBaseDeDados/README.md.
 
 BEGIN;
 
--- 1. O utilizador (sem palavra-passe: define-se à parte, ver acima)
+-- 1. O utilizador (sem palavra-passe: define-se à parte)
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'api_dentallab') THEN
@@ -31,11 +33,29 @@ GRANT USAGE ON SCHEMA public TO api_dentallab;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 REVOKE CREATE ON SCHEMA public FROM api_dentallab;
 
--- 3. Tabelas: nenhuma permissão (se alguma tivesse sido dada antes, sai)
+-- 3. Tabelas: nenhuma permissão para o api_dentallab (se alguma tivesse sido dada antes, sai)
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM api_dentallab;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM api_dentallab;
 
--- 4. Vistas vw_*: só ler.
+-- 4. Papéis do Supabase: sem nenhuma permissão nas tabelas, vistas, sequências e funções do public,
+--    nem nas que se criarem depois (privilégios por omissão do dono, ALTER DEFAULT PRIVILEGES)
+DO $$
+DECLARE
+    v_papel text;
+BEGIN
+    FOREACH v_papel IN ARRAY ARRAY['anon', 'authenticated', 'service_role']
+    LOOP
+        CONTINUE WHEN NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = v_papel);
+        EXECUTE format('REVOKE ALL ON ALL TABLES IN SCHEMA public FROM %I', v_papel);
+        EXECUTE format('REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM %I', v_papel);
+        EXECUTE format('REVOKE ALL ON ALL ROUTINES IN SCHEMA public FROM %I', v_papel);
+        EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM %I', v_papel);
+        EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM %I', v_papel);
+        EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON ROUTINES FROM %I', v_papel);
+    END LOOP;
+END $$;
+
+-- 5. Vistas vw_*: só ler.
 --    As vistas leem as tabelas com as permissões do dono da vista, por isso chega o SELECT na vista.
 DO $$
 DECLARE
@@ -48,7 +68,7 @@ BEGIN
     END LOOP;
 END $$;
 
--- 5. Funções fn_* e procedimentos pr_*
+-- 6. Funções fn_* e procedimentos pr_*
 DO $$
 DECLARE
     v_rotina record;

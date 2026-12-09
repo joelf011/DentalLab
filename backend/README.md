@@ -51,7 +51,8 @@ A BD partilhada do grupo está no Supabase (criada com o mesmo `script_completo.
 2. No `.env`, pôr esse endereço em `DB_URL`, trocando `[YOUR-PASSWORD]` pela palavra-passe da BD, e `DB_SSL=true` (o Supabase só aceita ligações cifradas). Exemplo no `.env.example`.
    - A palavra-passe da BD é a que se escolheu ao criar o projeto. Se ninguém se lembrar: **Project Settings → Database → Reset database password**.
    - Se a palavra-passe tiver `@`, `#`, `/`, `?` ou `%`, o endereço fica mal lido: o mais simples é escolher uma só com letras e números.
-3. Em **Project Settings → Data API**, desligar o **Data API**. O Supabase publica sozinho as tabelas do esquema `public` numa API dele; o DentalLab não a usa (tem a sua), e ligada expunha as tabelas a quem tivesse a chave do projeto.
+3. A API deve ligar-se com o utilizador `api_dentallab` (só lê as vistas e executa as funções), e não com o `postgres`: ver [Utilizador da API](../ModelosBaseDeDados/README.md#utilizador-da-api-api_dentallab).
+4. Em **Project Settings → Data API**, desligar o **Data API**. O Supabase publica sozinho as tabelas do esquema `public` numa API dele; o DentalLab não a usa (tem a sua), e ligada expunha as tabelas a quem tivesse a chave do projeto.
 
 Cuidados, por ser partilhada:
 
