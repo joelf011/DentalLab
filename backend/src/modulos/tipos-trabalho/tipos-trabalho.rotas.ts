@@ -33,7 +33,15 @@ export async function rotasTiposTrabalho(app: FastifyInstance) {
 
   // GET /api/v1/tipos-trabalho: aberta a todos (a página inicial do site mostra os serviços).
   // O Administrador vê todos (para os gerir); os outros, e quem não tem login, só os ativos.
-  app.get('/tipos-trabalho', { schema: listarTiposTrabalho }, async (request) => {
+  // Com ?so_ativos=true: só os ativos, iguais para todos (sem olhar para a sessão). Como a resposta é
+  // pública, o navegador e o service worker do site podem guardá-la (Cache-Control: public).
+  app.get('/tipos-trabalho', { schema: listarTiposTrabalho }, async (request, reply) => {
+    const { so_ativos } = request.query as { so_ativos?: boolean };
+    if (so_ativos) {
+      reply.header('Cache-Control', 'public, max-age=300'); // 5 minutos
+      const ativos = await bd.query('SELECT * FROM vw_tipo_trabalho WHERE ativo ORDER BY nome');
+      return ativos.rows;
+    }
     const utilizador = await lerSessao(request);
     const todos = utilizador?.cargo === 'Administrador';
     const resultado = await bd.query('SELECT * FROM vw_tipo_trabalho WHERE $1 OR ativo ORDER BY nome', [todos]);
