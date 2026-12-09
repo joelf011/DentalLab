@@ -13,13 +13,14 @@ import 'package:app_mobile/comum/widgets/widget_campo_texto.dart';
 // (avançar / prova clínica / standby).
 //
 // Abre-se com: mostrarJanelaConcluirEtapa(context, trabalho)
-Future<void> mostrarJanelaConcluirEtapa(
+Future<bool?> mostrarJanelaConcluirEtapa(
   BuildContext context,
   Trabalho trabalho,
 ) {
-  return showModalBottomSheet<void>(
+  return showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
+    backgroundColor: CoresApp.fundo,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
@@ -73,7 +74,7 @@ class _JanelaConcluirEtapaState extends State<JanelaConcluirEtapa> {
   }
 
   void _fechar() {
-    Navigator.pop(context);
+    Navigator.pop(context, false);
   }
 
   void _mudarAtribuicao(String? valor) {
@@ -118,26 +119,39 @@ class _JanelaConcluirEtapaState extends State<JanelaConcluirEtapa> {
       _aGuardar = true;
     });
     final mensageiro = ScaffoldMessenger.of(context);
-    final String mensagem;
-    if (_destino == 'standby') {
-      await _servidor.colocarEmEspera(
-        widget.trabalho.ordemTrabalhoId,
-        _controladorMotivo.text.trim(),
-      );
-      mensagem = 'Trabalho colocado em standby';
-    } else {
-      await _servidor.concluirEtapa(
-        etapa.id,
-        atribuicao: _atribuicao,
-        colaboradorId: _atribuicao == 'outro' ? _colaboradorId : null,
-        nota: _controladorNota.text.trim(),
-        destino: _destino,
-      );
-      mensagem = 'Etapa atualizada com sucesso';
+    try {
+      final String mensagem;
+      if (_destino == 'standby') {
+        await _servidor.colocarEmEspera(
+          widget.trabalho.ordemTrabalhoId,
+          _controladorMotivo.text.trim(),
+        );
+        mensagem = 'Trabalho colocado em standby';
+      } else {
+        final notaLimpa = _controladorNota.text.trim();
+        await _servidor.concluirEtapa(
+          etapa.id,
+          atribuicao: _atribuicao,
+          colaboradorId: _atribuicao == 'outro' ? _colaboradorId : null,
+          nota: notaLimpa,
+          destino: _destino,
+        );
+        if (notaLimpa.isNotEmpty) {
+          await _servidor.adicionarNota(widget.trabalho.id, notaLimpa);
+        }
+        mensagem = 'Etapa atualizada com sucesso';
+      }
+      if (!mounted) return;
+      Navigator.pop(context, true);
+      mensageiro.showSnackBar(SnackBar(content: Text(mensagem)));
+    } catch (erro) {
+      if (!mounted) return;
+      setState(() {
+        _aGuardar = false;
+      });
+      final textoErro = erro.toString().replaceFirst('Exception: ', '');
+      mensageiro.showSnackBar(SnackBar(content: Text(textoErro)));
     }
-    if (!mounted) return;
-    Navigator.pop(context);
-    mensageiro.showSnackBar(SnackBar(content: Text(mensagem)));
   }
 
   InputDecoration _decoracao() {
@@ -273,39 +287,23 @@ class _JanelaConcluirEtapaState extends State<JanelaConcluirEtapa> {
                 ],
                 const SizedBox(height: 24),
 
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: _aGuardar ? null : _fechar,
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        child: const Text('Cancelar'),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _aGuardar ? null : _guardar,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: CoresApp.dourado,
+                      foregroundColor: CoresApp.superficie,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: _aGuardar ? null : _guardar,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: CoresApp.sucesso,
-                          foregroundColor: CoresApp.superficie,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        child: Text(
-                          standby ? 'Colocar em standby' : 'Concluir Etapa',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ),
+                    child: Text(
+                      standby ? 'Colocar em standby' : 'Concluir Etapa',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
-                  ],
+                  ),
                 ),
                 const SizedBox(height: 20),
               ],

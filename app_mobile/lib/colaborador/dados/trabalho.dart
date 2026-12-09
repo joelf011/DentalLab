@@ -30,6 +30,20 @@ class EtapaTrabalho {
     if (dataInicio != null) return 'Em curso';
     return 'Por iniciar';
   }
+
+  factory EtapaTrabalho.deJson(Map<String, dynamic> json) {
+    return EtapaTrabalho(
+      id: (json['id'] as num).toInt(),
+      nome: (json['nome'] ?? '') as String,
+      ordem: ((json['ordem'] ?? 0) as num).toInt(),
+      responsavelId: json['responsavel_id'] == null
+          ? null
+          : (json['responsavel_id'] as num).toInt(),
+      responsavel: json['responsavel'] as String?,
+      dataInicio: _parseData(json['data_inicio']),
+      dataConclusao: _parseData(json['data_conclusao']),
+    );
+  }
 }
 
 // Um trabalho, tal como o laboratório o vê.
@@ -94,4 +108,38 @@ class Trabalho {
   // Faltam 3 dias ou menos (ou já passou) e ainda não está fechado.
   bool get eUrgente =>
       !estaFechado && prazoEntrega != null && diasAte(prazoEntrega!) <= 3;
+
+  factory Trabalho.deJson(Map<String, dynamic> json) {
+    final rawEtapas = (json['etapas'] as List?) ?? const [];
+    final etapas =
+        rawEtapas
+            .map(
+              (item) =>
+                  EtapaTrabalho.deJson(Map<String, dynamic>.from(item as Map)),
+            )
+            .toList()
+          ..sort((a, b) => a.ordem.compareTo(b.ordem));
+
+    final rawDentes = (json['dentes'] as List?) ?? const [];
+    final dentes = rawDentes.map((d) => (d as num).toInt()).toList();
+
+    return Trabalho(
+      id: (json['id'] as num).toInt(),
+      ordemTrabalhoId: ((json['ordem_trabalho_id'] ?? 0) as num).toInt(),
+      tipoTrabalho: (json['tipo_trabalho'] ?? '') as String,
+      natureza: (json['natureza'] ?? '') as String,
+      cliente: (json['cliente'] ?? '') as String,
+      estadoOrdem: (json['estado_ordem'] ?? '') as String,
+      etapas: etapas,
+      cor: json['cor'] as String?,
+      dentes: dentes,
+      prazoEntrega: _parseData(json['prazo_entrega']),
+    );
+  }
+}
+
+DateTime? _parseData(Object? valor) {
+  if (valor == null) return null;
+  if (valor is DateTime) return valor;
+  return DateTime.tryParse(valor.toString());
 }

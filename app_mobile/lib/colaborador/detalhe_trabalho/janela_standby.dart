@@ -10,10 +10,14 @@ import 'package:app_mobile/comum/widgets/widget_campo_texto.dart';
 // (justificação obrigatória) e a etapa atual fica suspensa.
 //
 // Abre-se com: mostrarJanelaStandby(context, trabalho)
-Future<void> mostrarJanelaStandby(BuildContext context, Trabalho trabalho) {
-  return showModalBottomSheet<void>(
+Future<bool?> mostrarJanelaStandby(BuildContext context, Trabalho trabalho) {
+  return showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
+    backgroundColor: CoresApp.fundo,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
     builder: (context) => JanelaStandby(trabalho: trabalho),
   );
 }
@@ -46,7 +50,7 @@ class _JanelaStandbyState extends State<JanelaStandby> {
   }
 
   void _fechar() {
-    Navigator.pop(context);
+    Navigator.pop(context, false);
   }
 
   String? _validarMotivo(String? valor) {
@@ -61,16 +65,25 @@ class _JanelaStandbyState extends State<JanelaStandby> {
     setState(() {
       _aGuardar = true;
     });
-    await _servidor.colocarEmEspera(
-      widget.trabalho.ordemTrabalhoId,
-      _controladorMotivo.text.trim(),
-    );
-    if (!mounted) return;
     final mensageiro = ScaffoldMessenger.of(context);
-    Navigator.pop(context);
-    mensageiro.showSnackBar(
-      const SnackBar(content: Text('Trabalho colocado em standby')),
-    );
+    try {
+      await _servidor.colocarEmEspera(
+        widget.trabalho.ordemTrabalhoId,
+        _controladorMotivo.text.trim(),
+      );
+      if (!mounted) return;
+      Navigator.pop(context, true);
+      mensageiro.showSnackBar(
+        const SnackBar(content: Text('Trabalho colocado em standby')),
+      );
+    } catch (erro) {
+      if (!mounted) return;
+      setState(() {
+        _aGuardar = false;
+      });
+      final textoErro = erro.toString().replaceFirst('Exception: ', '');
+      mensageiro.showSnackBar(SnackBar(content: Text(textoErro)));
+    }
   }
 
   @override
@@ -118,26 +131,23 @@ class _JanelaStandbyState extends State<JanelaStandby> {
                   validador: _validarMotivo,
                 ),
                 const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: _aGuardar ? null : _fechar,
-                        child: const Text('Cancelar'),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _aGuardar ? null : _guardar,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: CoresApp.dourado,
+                      foregroundColor: CoresApp.superficie,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: _aGuardar ? null : _guardar,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: CoresApp.aviso,
-                          foregroundColor: CoresApp.superficie,
-                        ),
-                        child: const Text('Colocar em standby'),
-                      ),
+                    child: const Text(
+                      'Colocar em standby',
+                      style: TextStyle(fontWeight: FontWeight.bold),
                     ),
-                  ],
+                  ),
                 ),
               ],
             ),
