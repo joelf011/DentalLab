@@ -775,6 +775,11 @@ SELECT a.id, a.data_hora, a.utilizador_id,
            WHEN a.entidade_afetada = 'ficheiro' AND a.acao = 'INSERT'
                THEN format('Enviou o ficheiro "%s"', a.valores_posteriores ->> 'nome')
 
+           -- os dados do laboratório (há um só registo, criado na instalação)
+           WHEN a.entidade_afetada = 'laboratorio'
+               THEN CASE a.acao WHEN 'INSERT' THEN 'Criou os dados do laboratório'
+                                ELSE 'Alterou os dados do laboratório' END
+
            -- as outras alterações: descrição geral
            ELSE format('%s %s n.º %s',
                        CASE a.acao WHEN 'INSERT' THEN 'Criou' WHEN 'UPDATE' THEN 'Alterou' ELSE 'Apagou' END,
