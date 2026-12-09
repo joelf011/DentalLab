@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { exigirCargo, exigirLogin } from '../../comum/acesso.ts';
-import { bd, escreverComo, transacaoComo } from '../../comum/bd.ts';
+import { bd, escreverComo } from '../../comum/bd.ts';
 import { enviarErro } from '../../comum/erros.ts';
 import { enviarCriado } from '../../comum/respostas.ts';
 import {
@@ -18,7 +18,8 @@ import {
 // Rotas das ordens de trabalho: as "encomendas" que a clínica envia ao laboratório.
 // Uma ordem é um paciente com um ou mais trabalhos (ex.: uma coroa e uma ponte).
 // Ler: vista vw_ordem_trabalho (cada ordem já traz os seus trabalhos, sem as etapas de produção) e vw_resumo_ordens (painel).
-// Escrever: fn_ordem_trabalho_crud, fn_trabalho_crud, pr_aceitar_ordem e pr_mudar_estado_ordem.
+// Escrever: fn_criar_encomenda (ordem nova com os trabalhos), fn_ordem_trabalho_crud, fn_trabalho_crud,
+// pr_aceitar_ordem e pr_mudar_estado_ordem.
 // A clínica só vê as suas ordens, e nunca as etapas de produção (são internas do laboratório).
 // As regras dos dados estão em ordens.esquemas.ts.
 
@@ -36,7 +37,7 @@ interface DadosOrdem {
 // Um trabalho da encomenda nova
 interface TrabalhoNovo {
   tipo_trabalho_id: number;
-  natureza: string;
+  natureza?: string;
   cor?: string;
   dentes: number[];
 }
@@ -108,51 +109,35 @@ export async function rotasOrdens(app: FastifyInstance) {
       clienteId = dados.cliente_id;
     }
 
-    // Tudo numa transação: se um trabalho tiver um erro, a ordem também não fica gravada.
-    const idOrdem = await transacaoComo(request.user.id, async (escrever) => {
-      const ordem = await escrever(
-        `SELECT fn_ordem_trabalho_crud(
-           p_operacao                => 'CREATE',
-           p_id                      => NULL,
-           p_cliente_id              => $1,
-           p_criado_por              => $2,
-           p_nome_medico_responsavel => $3,
-           p_nome_paciente           => $4,
-           p_sexo_paciente           => $5,
-           p_idade_paciente          => $6,
-           p_data_proxima_consulta   => $7,
-           p_observacoes             => $8
-         ) AS id`,
-        [
-          clienteId,
-          request.user.id,
-          dados.nome_medico_responsavel,
-          dados.nome_paciente,
-          dados.sexo_paciente,
-          dados.idade_paciente,
-          dados.data_proxima_consulta,
-          dados.observacoes,
-        ],
-      );
-      const id = ordem.rows[0].id;
-      // Cada trabalho recebe as etapas do seu tipo (a fn_trabalho_crud copia-as)
-      for (const trabalho of dados.trabalhos) {
-        await escrever(
-          `SELECT fn_trabalho_crud(
-             p_operacao          => 'CREATE',
-             p_id                => NULL,
-             p_ordem_trabalho_id => $1,
-             p_tipo_trabalho_id  => $2,
-             p_natureza          => $3,
-             p_cor               => $4,
-             p_dentes            => $5
-           ) AS id`,
-          [id, trabalho.tipo_trabalho_id, trabalho.natureza, trabalho.cor, trabalho.dentes],
-        );
-      }
-      return id;
-    });
-    return enviarCriado(reply, 'ordens', idOrdem);
+    // A ordem e os trabalhos gravam-se de uma vez, na função fn_criar_encomenda: se um trabalho tiver
+    // um erro, não fica nada gravado. Cada trabalho recebe as etapas do seu tipo e, se não vier a
+    // natureza, fica a do tipo de trabalho. Os trabalhos vão como uma lista JSON (jsonb).
+    const resultado = await escreverComo(
+      request.user.id,
+      `SELECT fn_criar_encomenda(
+         p_cliente_id              => $1,
+         p_criado_por              => $2,
+         p_nome_medico_responsavel => $3,
+         p_nome_paciente           => $4,
+         p_sexo_paciente           => $5,
+         p_idade_paciente          => $6,
+         p_data_proxima_consulta   => $7,
+         p_observacoes             => $8,
+         p_trabalhos               => $9::jsonb
+       ) AS id`,
+      [
+        clienteId,
+        request.user.id,
+        dados.nome_medico_responsavel,
+        dados.nome_paciente,
+        dados.sexo_paciente,
+        dados.idade_paciente,
+        dados.data_proxima_consulta,
+        dados.observacoes,
+        JSON.stringify(dados.trabalhos),
+      ],
+    );
+    return enviarCriado(reply, 'ordens', resultado.rows[0].id);
   });
 
   // PATCH /api/v1/ordens/1: o Administrador altera os dados da ordem (só os campos que vierem)

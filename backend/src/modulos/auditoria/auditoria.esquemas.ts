@@ -5,7 +5,7 @@ import { resposta, respostasErro } from '../../comum/esquemas.ts';
 // As tabelas com auditoria (as "áreas" do filtro)
 const entidades = [
   'cargo', 'utilizador', 'cliente', 'alteracao_cliente', 'estado_ordem', 'ordem_trabalho',
-  'tipo_trabalho', 'trabalho', 'etapa_trabalho', 'ficheiro',
+  'tipo_trabalho', 'trabalho', 'etapa_trabalho', 'ficheiro', 'laboratorio',
 ];
 
 // Os tipos de ação (coluna tipo_acao da vista): o filtro "Ação" do site

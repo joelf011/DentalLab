@@ -94,7 +94,9 @@ CREATE TABLE tipo_trabalho (
     id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     nome       VARCHAR(100) NOT NULL UNIQUE,
     descricao  TEXT,
-    ativo      BOOLEAN      NOT NULL DEFAULT TRUE
+    ativo      BOOLEAN      NOT NULL DEFAULT TRUE,
+    natureza   VARCHAR(10)  NOT NULL DEFAULT 'FISICO',
+    CONSTRAINT ck_tipo_trabalho_natureza CHECK (natureza IN ('FISICO', 'DIGITAL'))
 );
 
 CREATE TABLE etapa (
@@ -348,3 +350,16 @@ CREATE INDEX ix_alteracao_cliente_cliente ON alteracao_cliente (cliente_id);
 -- no máximo um pedido à espera de aprovação por clínica
 CREATE UNIQUE INDEX uq_alteracao_cliente_pendente ON alteracao_cliente (cliente_id)
     WHERE estado = 'pendente';
+
+CREATE TABLE laboratorio (
+    id           SMALLINT     PRIMARY KEY DEFAULT 1,
+    nome         VARCHAR(150) NOT NULL,
+    nif          VARCHAR(9),
+    morada       VARCHAR(255),
+    telefone     VARCHAR(20),
+    email        VARCHAR(254),
+    apresentacao TEXT,
+    CONSTRAINT ck_laboratorio_id CHECK (id = 1),
+    CONSTRAINT ck_laboratorio_nif CHECK (nif ~ '^[0-9]{9}$'),
+    CONSTRAINT ck_laboratorio_email CHECK (email ~ '^[^[:space:]@]+@[^[:space:]@.]+(\.[^[:space:]@.]+)+$')
+);

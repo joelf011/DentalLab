@@ -6,13 +6,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'package:app_mobile/cliente/dados/encomenda_nova.dart';
 import 'package:app_mobile/cliente/nova_encomenda/widget_zona_ficheiros.dart';
 
 // Câmara na Nova encomenda (clínica): a fotografia tirada na hora junta-se às
 // outras fotografias do trabalho. O image_picker é simulado pelo seu canal.
 void main() {
   const canal = MethodChannel('plugins.flutter.io/image_picker');
-  Map<String, String>? recebido;
+  // Uma imagem PNG de 1x1
+  final png = base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk'
+    'YPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  );
+  Map<String, Anexo>? recebido;
   MethodCall? pedido;
 
   setUp(() {
@@ -36,7 +42,7 @@ void main() {
   Future<void> mostrar(
     WidgetTester tester, {
     bool fotografias = true,
-    Map<String, String> ficheiros = const {},
+    Map<String, Anexo> ficheiros = const {},
   }) {
     return tester.pumpWidget(
       MaterialApp(
@@ -64,11 +70,27 @@ void main() {
   });
 
   testWidgets('a fotografia tirada junta-se às que já havia', (tester) async {
-    simularCamara(() => '/cache/imagem.jpg');
-    await mostrar(tester, ficheiros: {'/galeria/a.png': 'a.png'});
+    // A câmara devolve o caminho de uma imagem guardada no telemóvel
+    final tirada = await tester.runAsync(() async {
+      final pasta = await Directory.systemTemp.createTemp('camara');
+      final ficheiro = File('${pasta.path}/imagem.jpg');
+      await ficheiro.writeAsBytes(png);
+      return ficheiro;
+    });
+    addTearDown(() => tirada!.parent.deleteSync(recursive: true));
+    simularCamara(() => tirada!.path);
+
+    final galeria = Anexo('a.png', png);
+    await mostrar(tester, ficheiros: {'/galeria/a.png': galeria});
 
     await tester.tap(find.text('Câmara'));
-    await tester.pumpAndSettle();
+    // deixa a leitura da imagem acabar
+    for (var i = 0; i < 20 && recebido == null; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
 
     expect(pedido?.method, 'pickImage');
     final argumentos = pedido?.arguments as Map;
@@ -76,8 +98,10 @@ void main() {
     expect(argumentos['imageQuality'], 85);
 
     expect(recebido, isNotNull);
-    expect(recebido!['/galeria/a.png'], 'a.png');
-    expect(recebido!['/cache/imagem.jpg'], matches(RegExp(r'^foto_\d+\.jpg$')));
+    expect(recebido!['/galeria/a.png'], same(galeria));
+    final foto = recebido![tirada!.path];
+    expect(foto?.nome, matches(RegExp(r'^foto_\d+\.jpg$')));
+    expect(foto?.bytes, png);
   });
 
   testWidgets('cancelar a câmara não acrescenta nada', (tester) async {
@@ -107,28 +131,10 @@ void main() {
   testWidgets('as fotografias aparecem em miniatura, não pelo nome', (
     tester,
   ) async {
-    // Uma imagem PNG de 1x1 num ficheiro temporário
-    final ficheiro = await tester.runAsync(() async {
-      final pasta = await Directory.systemTemp.createTemp('miniatura');
-      final png = File('${pasta.path}/foto.png');
-      await png.writeAsBytes(
-        base64Decode(
-          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk'
-          'YPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
-        ),
-      );
-      return png;
-    });
-    addTearDown(() => ficheiro!.parent.deleteSync(recursive: true));
-
-    await mostrar(tester, ficheiros: {ficheiro!.path: 'foto.png'});
-    // deixa a leitura do ficheiro acabar (é feita aos bocados)
-    for (var i = 0; i < 20 && find.byType(Image).evaluate().isEmpty; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
-      await tester.pump();
-    }
+    await mostrar(
+      tester,
+      ficheiros: {'/fotos/foto.png': Anexo('foto.png', png)},
+    );
 
     expect(find.byType(Image), findsOneWidget);
     expect(find.text('foto.png'), findsNothing);
@@ -138,16 +144,17 @@ void main() {
     tester,
   ) async {
     simularCamara(() => null);
+    final b = Anexo('b.jpg', png);
     await mostrar(
       tester,
-      ficheiros: {'/fotos/a.jpg': 'a.jpg', '/fotos/b.jpg': 'b.jpg'},
+      ficheiros: {'/fotos/a.jpg': Anexo('a.jpg', png), '/fotos/b.jpg': b},
     );
     expect(find.byTooltip('Remover fotografia'), findsNWidgets(2));
 
     await tester.tap(find.byTooltip('Remover fotografia').first);
     await tester.pumpAndSettle();
 
-    expect(recebido, {'/fotos/b.jpg': 'b.jpg'});
+    expect(recebido, {'/fotos/b.jpg': b});
     expect(pedido, isNull); // o seletor de imagens não foi aberto
   });
 
@@ -157,7 +164,7 @@ void main() {
     await mostrar(
       tester,
       fotografias: false,
-      ficheiros: {'/ficheiros/modelo.stl': 'modelo.stl'},
+      ficheiros: {'/ficheiros/modelo.stl': Anexo('modelo.stl', Uint8List(1))},
     );
 
     expect(find.text('modelo.stl'), findsOneWidget);

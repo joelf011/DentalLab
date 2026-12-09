@@ -12,9 +12,30 @@ flutter analyze
 
 ## Ligar à API
 
-- O endereço da API está no `urlApi` de `lib/configuracao.dart`.
-- Com `usarDadosDemo = true`, a app usa os dados de demonstração das pastas `dados/` e não precisa da API.
-- Como pôr a API a correr: [backend/README.md](../backend/README.md).
+A app usa por omissão a API publicada. O endereço pode ser alterado com `--dart-define=URL_API=...`. Os testes usam demonstração automaticamente. Para testar os formulários com dados de demonstração, usa `flutter run --dart-define=DEMO=true`.
+
+```powershell
+flutter run --dart-define=DEMO=false
+flutter test
+# Backend local, num navegador no mesmo PC
+flutter run -d chrome --dart-define=DEMO=false --dart-define=URL_API=http://localhost:3000/api/v1
+```
+
+O envio cria a ordem com `POST /ordens` e associa os anexos a `/ordens/:id/ficheiros`. Se um anexo falhar, mantém o formulário aberto e usa **Reenviar anexos pendentes** para continuar a mesma encomenda.
+
+## Gerar e instalar o APK
+
+Para esta configuração de Gradle, usa o JDK 17. O APK de distribuição interna usa a chave de depuração configurada no projeto.
+
+```powershell
+flutter build apk --release --dart-define=DEMO=false --dart-define=URL_API=https://dentallab-3ldt.onrender.com/api/v1
+adb devices
+adb -s SERIAL install -r build/app/outputs/flutter-apk/app-release.apk
+```
+
+Substitui `SERIAL` pelo identificador devolvido por `adb devices`.
+
+No primeiro telemóvel, entra como clínica e cria uma encomenda de teste com dois trabalhos, dentes e anexos. Confirma nos Pedidos o ID devolvido e no backend os ficheiros dessa ordem. Se um anexo falhar, mantém o formulário aberto e usa **Reenviar anexos pendentes**. No segundo telemóvel, entra como colaborador e verifica a sessão e a vista do laboratório.
 
 ## Organização
 

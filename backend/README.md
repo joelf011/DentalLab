@@ -51,7 +51,8 @@ A BD partilhada do grupo está no Supabase (criada com o mesmo `script_completo.
 2. No `.env`, pôr esse endereço em `DB_URL`, trocando `[YOUR-PASSWORD]` pela palavra-passe da BD, e `DB_SSL=true` (o Supabase só aceita ligações cifradas). Exemplo no `.env.example`.
    - A palavra-passe da BD é a que se escolheu ao criar o projeto. Se ninguém se lembrar: **Project Settings → Database → Reset database password**.
    - Se a palavra-passe tiver `@`, `#`, `/`, `?` ou `%`, o endereço fica mal lido: o mais simples é escolher uma só com letras e números.
-3. Em **Project Settings → Data API**, desligar o **Data API**. O Supabase publica sozinho as tabelas do esquema `public` numa API dele; o DentalLab não a usa (tem a sua), e ligada expunha as tabelas a quem tivesse a chave do projeto.
+3. A API deve ligar-se com o utilizador `api_dentallab` (só lê as vistas e executa as funções), e não com o `postgres`: ver [Utilizador da API](../ModelosBaseDeDados/README.md#utilizador-da-api-api_dentallab).
+4. Em **Project Settings → Data API**, desligar o **Data API**. O Supabase publica sozinho as tabelas do esquema `public` numa API dele; o DentalLab não a usa (tem a sua), e ligada expunha as tabelas a quem tivesse a chave do projeto.
 
 Cuidados, por ser partilhada:
 
@@ -115,7 +116,7 @@ src/
       cargos.rotas.ts     as rotas: quem pode, o que se lê ou escreve na BD
       cargos.esquemas.ts  os dados que cada rota recebe e devolve
     saude/  autenticacao/  conta/  clientes/  alteracoes-cliente/  utilizadores/  contactos/
-    tipos-trabalho/  etapas/  ordens/  trabalhos/  comentarios/  notificacoes/  ficheiros/  auditoria/   (iguais)
+    tipos-trabalho/  etapas/  ordens/  trabalhos/  comentarios/  notificacoes/  ficheiros/  auditoria/  laboratorio/   (iguais)
 ```
 
 Os nomes seguem os da app (`lib/comum`, `lib/autenticacao`, `configuracao.dart`) e os do servidor de AI3 (`servidor.js`).
@@ -341,8 +342,8 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `PATCH /api/v1/utilizadores/:id` | Altera uma conta (só os campos que vierem); com `"password"`, define uma nova palavra-passe temporária; `"ausente"` marca uma pessoa do laboratório como ausente (Administrador) |
 | `DELETE /api/v1/utilizadores/:id` | Desativa uma conta ou recusa um registo; não pode ser a própria (Administrador) |
 | `POST /api/v1/utilizadores/:id/aprovar` | Aprova uma conta à espera (Administrador) |
-| `GET /api/v1/tipos-trabalho` | Tipos de trabalho: o Administrador vê todos, os outros só os ativos (aberta a todos: sem login, só os ativos) |
-| `POST /api/v1/tipos-trabalho` | Cria um tipo de trabalho: `{ "nome", "descricao" }` (Administrador) |
+| `GET /api/v1/tipos-trabalho` | Tipos de trabalho, com a `natureza` (FISICO ou DIGITAL): o Administrador vê todos, os outros só os ativos (aberta a todos: sem login, só os ativos). `?so_ativos=true`: só os ativos para todos, com `Cache-Control: public` |
+| `POST /api/v1/tipos-trabalho` | Cria um tipo de trabalho: `{ "nome", "descricao", "natureza" }`; sem natureza, fica FISICO (Administrador) |
 | `PATCH /api/v1/tipos-trabalho/:id` | Altera um tipo; `"ativo": true` reativa-o (Administrador) |
 | `DELETE /api/v1/tipos-trabalho/:id` | Desativa um tipo de trabalho (Administrador) |
 | `GET /api/v1/tipos-trabalho/:id/etapas` | Etapas do tipo, pela ordem (Administrador e Colaborador) |
@@ -355,7 +356,7 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `GET /api/v1/estados-ordem` | Lista os 8 estados de uma ordem, que são fixos, pela ordem do processo (login) |
 | `GET /api/v1/ordens/resumo` | Os números do painel: por receber, em produção, em espera, concluídas no mês, perto do prazo e atrasadas (laboratório) |
 | `GET /api/v1/ordens/:id` | Uma ordem, com os trabalhos (Cliente: só as suas) |
-| `POST /api/v1/ordens` | Cria a encomenda com os trabalhos, de uma vez: `{ "nome_medico_responsavel", ..., "trabalhos": [{ "tipo_trabalho_id", "natureza", "cor", "dentes" }] }` (Cliente; o Administrador indica o `cliente_id`) |
+| `POST /api/v1/ordens` | Cria a encomenda com os trabalhos, de uma vez (`fn_criar_encomenda`): `{ "nome_medico_responsavel", ..., "trabalhos": [{ "tipo_trabalho_id", "natureza", "cor", "dentes" }] }`; sem `natureza`, o trabalho fica com a do tipo (Cliente; o Administrador indica o `cliente_id`) |
 | `PATCH /api/v1/ordens/:id` | Altera os dados da ordem: médico, paciente, consulta, observações, prazo (Administrador) |
 | `POST /api/v1/ordens/:id/aceitar` | Aceita a ordem "Em avaliação": `{ "prazo_entrega" }` (laboratório) |
 | `POST /api/v1/ordens/:id/estado` | Muda o estado: `{ "estado", "motivo" }`; "Em espera" e "Rejeitado" precisam de motivo; só as mudanças do `pr_mudar_estado_ordem` (as outras dão 409) (laboratório) |
@@ -379,6 +380,8 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `GET /api/v1/ficheiros/:id` | Descarrega o ficheiro, com o nome original |
 | `GET /api/v1/auditoria` | Registo de Atividades, por páginas: `?pagina`, `tamanho`, `de`, `ate`, `utilizador_id`, `entidade`, `tipo_acao`, `pesquisa` (Administrador) |
 | `GET /api/v1/colaboradores` | Pessoas ativas do laboratório, com o `ausente` e a carga (`etapas_em_curso`, `trabalhos_por_acabar`, `etapas_concluidas_mes`, `disponibilidade`), para atribuir etapas (laboratório) |
+| `GET /api/v1/laboratorio` | Os dados do laboratório: nome, NIF, morada, telefone, email e apresentação (login) |
+| `PATCH /api/v1/laboratorio` | Altera os dados do laboratório (só os campos que vierem) (Administrador) |
 | `POST /api/v1/contactos` | Público. Formulário de contacto do site: `{ "clinica", "nome", "email", "telefone", "assunto", "mensagem" }`. Vai por email para o laboratório; 503 se o email falhar |
 
 ## Comandos

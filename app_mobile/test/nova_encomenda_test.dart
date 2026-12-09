@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+import 'package:app_mobile/cliente/dados/encomenda_nova.dart';
+import 'package:app_mobile/cliente/nova_encomenda/widget_passo_encomenda.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -69,18 +72,75 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> dente(WidgetTester tester) async {
+    final botao = find.text('Odontograma · 0 selecionados').last;
+    await tester.ensureVisible(botao);
+    await tester.tap(botao);
+    await tester.pumpAndSettle();
+    final numero = find.text('21').last;
+    await tester.ensureVisible(numero);
+    await tester.tap(numero);
+    await tester.pumpAndSettle();
+  }
+
+  test('sexo opcional, M ou F', () {
+    for (final sexo in [null, 'M', 'F']) {
+      expect(validarSexo(sexo), isNull);
+    }
+    expect(validarSexo('X'), isNotNull);
+  });
+  test('uma encomenda exige pelo menos um trabalho', () {
+    const encomenda = EncomendaNova(medico: 'Médico', trabalhos: []);
+    expect(encomenda.paraJson, throwsArgumentError);
+  });
+  test('natureza válida obrigatória', () {
+    final t = RascunhoTrabalho()
+      ..tipo = tiposTrabalhoDemo.first
+      ..dentes = [11]
+      ..natureza = '';
+    expect(t.valido, isFalse);
+  });
+  test('formatos dos anexos', () {
+    for (final ext in [
+      'STL',
+      'zip',
+      'ply',
+      'obj',
+      'jpg',
+      'jpeg',
+      'png',
+      'heic',
+      'webp',
+      'pdf',
+    ]) {
+      expect(validarAnexo('teste.$ext', 1), isNull);
+    }
+    expect(validarAnexo('teste.pdf.exe', 1), isNotNull);
+  });
+  test('limite de 50 MB por anexo', () {
+    expect(validarAnexo('a.stl', 52428800), isNull);
+    expect(validarAnexo('a.stl', 52428801), isNotNull);
+  });
+  testWidgets('idade de 130 e identificação opcional', (tester) async {
+    await abrirNova(tester);
+    await tester.enterText(find.byType(TextFormField).first, 'Dra. Teste');
+    await tester.enterText(find.byType(TextFormField).at(2), '130');
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FormularioTrabalho), findsOneWidget);
+  });
   testWidgets('valida dados obrigatórios e idade sem avançar', (tester) async {
     await abrirNova(tester);
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
-    expect(find.text('Preencha este campo.'), findsNWidgets(2));
+    expect(find.text('Preencha este campo.'), findsOneWidget);
     await tester.enterText(find.byType(TextFormField).at(0), 'Dra. Sofia');
     await tester.enterText(find.byType(TextFormField).at(1), 'PAC-TESTE');
-    for (final idade in ['-1', '121', '2.5', 'abc']) {
+    for (final idade in ['-1', '131', '2.5', 'abc']) {
       await tester.enterText(find.byType(TextFormField).at(2), idade);
       await tester.tap(find.text('Continuar'));
       await tester.pumpAndSettle();
-      expect(find.text('Use uma idade de 0 a 120.'), findsOneWidget);
+      expect(find.text('Use uma idade de 0 a 130.'), findsOneWidget);
       expect(find.text('PASSO 1 DE 2'), findsOneWidget);
     }
   });
@@ -90,14 +150,9 @@ void main() {
   ) async {
     await abrirNova(tester);
     await preencherEncomenda(tester);
-    expect(
-      tester
-          .widget<FilledButton>(
-            find.widgetWithText(FilledButton, 'Enviar Encomenda · 1 trabalho'),
-          )
-          .onPressed,
-      isNull,
-    );
+    await tester.tap(find.text('Enviar Encomenda · 1 trabalho'));
+    await tester.pumpAndSettle();
+    expect(find.text('Selecione o tipo de trabalho.'), findsOneWidget);
     await escolherTipo(tester, 0, 'Coroa');
     await tester.tap(find.text('Odontograma · 0 selecionados'));
     await tester.pumpAndSettle();
@@ -112,10 +167,14 @@ void main() {
     await escolherTipo(tester, 1, 'Ponte');
     await tester.tap(find.text('Enviar Encomenda · 2 trabalhos'));
     await tester.pumpAndSettle();
+    expect(find.text('Selecione pelo menos um dente.'), findsOneWidget);
+    await dente(tester);
+    await tester.tap(find.text('Enviar Encomenda · 2 trabalhos'));
+    await tester.pumpAndSettle();
     expect(find.text('Encomenda enviada'), findsOneWidget);
     expect(find.text('0 anos'), findsOneWidget);
     expect(find.text('1. Coroa — 1 dente'), findsOneWidget);
-    expect(find.text('2. Ponte — 0 dentes'), findsOneWidget);
+    expect(find.text('2. Ponte — 1 dente'), findsOneWidget);
     expect(encomendasDemo.length, numeroEncomendas + 1);
     await tester.ensureVisible(find.text('Ver Encomendas'));
     await tester.tap(find.text('Ver Encomendas'));
@@ -137,6 +196,7 @@ void main() {
     await abrirNova(tester, aPartirDePedidos: true);
     await preencherEncomenda(tester);
     await escolherTipo(tester, 0, 'Ponte');
+    await dente(tester);
     await tester.tap(find.text('Enviar Encomenda · 1 trabalho'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Ver Encomendas'));
@@ -171,17 +231,9 @@ void main() {
       expect(find.byType(FormularioTrabalho), findsOneWidget);
       expect(find.text('A2'), findsNothing);
       expect(find.text('TRABALHO 1'), findsOneWidget);
-      expect(
-        tester
-            .widget<FilledButton>(
-              find.widgetWithText(
-                FilledButton,
-                'Enviar Encomenda · 1 trabalho',
-              ),
-            )
-            .onPressed,
-        isNull,
-      );
+      await tester.tap(find.text('Enviar Encomenda · 1 trabalho'));
+      await tester.pumpAndSettle();
+      expect(find.text('Selecione o tipo de trabalho.'), findsOneWidget);
     },
   );
 
@@ -199,6 +251,7 @@ void main() {
     await abrirNova(tester);
     await preencherEncomenda(tester);
     await escolherTipo(tester, 0, 'Ponte');
+    await dente(tester);
     await tester.tap(find.text('Enviar Encomenda · 1 trabalho'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Nova Encomenda'));
@@ -258,8 +311,8 @@ void main() {
       ..cor = ' A2 '
       ..descricao = ' Indicações clínicas '
       ..dentes = [11, 21];
-    trabalho.ficheiros['blob:stl'] = 'digital.stl';
-    trabalho.fotografias['blob:foto'] = 'clinica.jpg';
+    trabalho.ficheiros['blob:stl'] = Anexo('digital.stl', Uint8List(1));
+    trabalho.fotografias['blob:foto'] = Anexo('clinica.jpg', Uint8List(1));
     final novo = trabalho.paraTrabalhoNovo();
     expect(novo.natureza, 'DIGITAL');
     expect(novo.cor, 'A2');
@@ -274,7 +327,7 @@ void main() {
       'Trabalho 1 (Coroa): Indicações clínicas',
     );
     expect(juntarDescricoes([semDados]), isNull);
-    expect(juntarFicheiros([trabalho, semDados]), ['blob:stl']);
-    expect(juntarFotografias([trabalho, semDados]), ['blob:foto']);
+    expect(juntarFicheiros([trabalho, semDados]).single.nome, 'digital.stl');
+    expect(juntarFotografias([trabalho, semDados]).single.nome, 'clinica.jpg');
   });
 }

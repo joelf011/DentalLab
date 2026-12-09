@@ -93,6 +93,7 @@ export interface PaginaAtividadesApi {
 
 // Um tipo de trabalho (GET /tipos-trabalho)
 export interface TipoTrabalhoApi {
+  natureza?: 'FISICO' | 'DIGITAL'
   id: number
   nome: string
   descricao: string | null
@@ -390,7 +391,7 @@ export function paraWorkType(tipo: TipoTrabalhoApi): WorkType {
   return {
     id: String(tipo.id),
     name: tipo.nome,
-    nature: 'fisico',
+    nature: tipo.natureza === 'DIGITAL' ? 'digital' : 'fisico',
   }
 }
 

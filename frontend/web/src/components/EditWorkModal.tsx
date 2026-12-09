@@ -1,3 +1,5 @@
+import { ErroApi } from '../api'
+import { Erro } from '../formularios'
 import { useState } from 'react'
 import type { WorkOrder } from '../data'
 import { Btn, Input, Modal, Textarea } from './ui'
@@ -5,6 +7,7 @@ import { Btn, Input, Modal, Textarea } from './ui'
 export interface EditableWorkMetadata {
   identificadorPaciente: string
   medico: string
+  natureza: WorkOrder['natureza']
   cor: string
   prazo: string
   proximaConsulta: string
@@ -26,12 +29,14 @@ export default function EditWorkModal({
   const [metadata, setMetadata] = useState<EditableWorkMetadata>({
     identificadorPaciente: work.identificadorPaciente,
     medico: work.medico,
+    natureza: work.natureza,
     cor: work.cor,
     prazo: work.prazo,
     proximaConsulta: work.proximaConsulta,
     descricao: work.descricao,
   })
   const [erro, setErro] = useState('')
+  const [errosCampo, setErrosCampo] = useState<Record<string, string>>({})
   const [aGuardar, setAGuardar] = useState(false)
   const setField = <K extends keyof EditableWorkMetadata>(
     field: K,
@@ -47,11 +52,25 @@ export default function EditWorkModal({
   const prazoObrigatorio = Boolean(work.prazo)
 
   async function guardar() {
+    if (aGuardar) return
+    if (!metadata.medico.trim() || metadata.medico.trim().length > 150) {
+      setErro('Indique um médico com até 150 caracteres.')
+      return
+    }
+
     setAGuardar(true)
     setErro('')
+    setErrosCampo({})
     try {
       await onSave(metadata)
     } catch (causa) {
+      if (causa instanceof ErroApi) {
+        setErrosCampo(
+          Object.fromEntries(
+            causa.detalhes.map((detalhe) => [detalhe.campo, detalhe.problema]),
+          ),
+        )
+      }
       setErro(
         causa instanceof Error
           ? causa.message
@@ -65,10 +84,12 @@ export default function EditWorkModal({
     <Modal
       title="Editar trabalho"
       subtitle={work.ref}
-      onClose={onClose}
+      onClose={() => {
+        if (!aGuardar) onClose()
+      }}
       width="max-w-2xl"
     >
-      <div className="space-y-5 p-6">
+      <fieldset disabled={aGuardar} className="space-y-5 p-6">
         {nota && <p className="text-[12px] text-[var(--muted)]">{nota}</p>}
         <div className="grid grid-cols-2 gap-4">
           <Input
@@ -77,18 +98,37 @@ export default function EditWorkModal({
             onChange={(value) => setField('identificadorPaciente', value)}
             placeholder="Nome, referência ou código interno"
           />
+          <Erro texto={errosCampo.nome_paciente} />
           <Input
             label="Médico responsável"
             value={metadata.medico}
             onChange={(value) => setField('medico', value)}
             required
           />
+          <Erro texto={errosCampo.nome_medico_responsavel} />
+          <label>
+            Natureza
+            <select
+              value={metadata.natureza}
+              onChange={(event) =>
+                setField(
+                  'natureza',
+                  event.target.value as WorkOrder['natureza'],
+                )
+              }
+            >
+              <option value="fisico">Físico</option>
+              <option value="digital">Digital</option>
+            </select>
+            <Erro texto={errosCampo.natureza} />
+          </label>
           <Input
             label="Cor"
             value={metadata.cor}
             onChange={(value) => setField('cor', value)}
             placeholder="Ex: A2"
           />
+          <Erro texto={errosCampo.cor} />
           {prazoAoAceitar ? (
             <div className="space-y-1">
               <p className="text-[10px] font-mono text-[var(--muted)] uppercase tracking-wider">
@@ -99,13 +139,16 @@ export default function EditWorkModal({
               </p>
             </div>
           ) : (
-            <Input
-              label="Prazo de entrega"
-              type="date"
-              value={metadata.prazo}
-              onChange={(value) => setField('prazo', value)}
-              required={prazoObrigatorio}
-            />
+            <div>
+              <Input
+                label="Prazo de entrega"
+                type="date"
+                value={metadata.prazo}
+                onChange={(value) => setField('prazo', value)}
+                required={prazoObrigatorio}
+              />
+              <Erro texto={errosCampo.prazo_entrega} />
+            </div>
           )}
           <Input
             label="Próxima consulta"
@@ -113,6 +156,7 @@ export default function EditWorkModal({
             value={metadata.proximaConsulta}
             onChange={(value) => setField('proximaConsulta', value)}
           />
+          <Erro texto={errosCampo.data_proxima_consulta} />
         </div>
         <Textarea
           label="Instruções clínicas"
@@ -120,6 +164,7 @@ export default function EditWorkModal({
           onChange={(value) => setField('descricao', value)}
           rows={4}
         />
+        <Erro texto={errosCampo.observacoes} />
         {erro && (
           <p role="alert" className="text-[12px] text-red-700">
             {erro}
@@ -141,7 +186,7 @@ export default function EditWorkModal({
             {aGuardar ? 'A guardar…' : 'Guardar alterações'}
           </Btn>
         </div>
-      </div>
+      </fieldset>
     </Modal>
   )
 }

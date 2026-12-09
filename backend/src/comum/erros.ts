@@ -58,6 +58,7 @@ const mensagensRegras: Record<string, string> = {
   // catálogo
   estado_ordem_designacao_key: 'Já existe um estado com esta designação.',
   tipo_trabalho_nome_key: 'Já existe um tipo de trabalho com este nome.',
+  ck_tipo_trabalho_natureza: 'A natureza do tipo de trabalho tem de ser FISICO ou DIGITAL.',
   etapa_nome_key: 'Já existe uma etapa com este nome.',
   tipo_ficheiro_designacao_key: 'Já existe um tipo de ficheiro com esta designação.',
   pk_etapa_tipo_trabalho: 'Este tipo de trabalho já tem uma etapa nessa posição.',
@@ -73,6 +74,9 @@ const mensagensRegras: Record<string, string> = {
   etapa_trabalho_ordem_check: 'A posição de uma etapa tem de ser 1 ou mais.',
   ck_etapa_trabalho_inicio: 'Uma etapa só pode começar com um responsável.',
   ck_etapa_trabalho_conclusao: 'Uma etapa só pode ser concluída depois de iniciada.',
+  // laboratório
+  ck_laboratorio_nif: 'O NIF do laboratório tem de ter 9 algarismos.',
+  ck_laboratorio_email: 'Indique um email válido para o laboratório.',
   // comunicação
   ck_comentario_associacao: 'Um comentário pertence a uma ordem ou a um trabalho, nunca aos dois.',
   ck_ficheiro_associacao: 'Um ficheiro pertence a uma ordem ou a um trabalho, nunca aos dois.',

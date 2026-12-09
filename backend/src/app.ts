@@ -11,6 +11,7 @@ import { rotasContactos } from './modulos/contactos/contactos.rotas.ts';
 import { rotasEtapas } from './modulos/etapas/etapas.rotas.ts';
 import { rotasEstadosOrdem } from './modulos/estados-ordem/estados-ordem.rotas.ts';
 import { rotasFicheiros } from './modulos/ficheiros/ficheiros.rotas.ts';
+import { rotasLaboratorio } from './modulos/laboratorio/laboratorio.rotas.ts';
 import { rotasNotificacoes } from './modulos/notificacoes/notificacoes.rotas.ts';
 import { rotasOrdens } from './modulos/ordens/ordens.rotas.ts';
 import { rotasSaude } from './modulos/saude/saude.rotas.ts';
@@ -56,6 +57,7 @@ export function construirApp(mostrarPedidos = true) {
   app.register(rotasAutenticacao, versao1);
   app.register(rotasConta, versao1);
   app.register(rotasContactos, versao1);
+  app.register(rotasLaboratorio, versao1);
   app.register(rotasCargos, versao1);
   app.register(rotasClientes, versao1);
   app.register(rotasAlteracoesCliente, versao1);

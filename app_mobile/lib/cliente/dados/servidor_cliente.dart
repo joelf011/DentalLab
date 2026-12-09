@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:app_mobile/autenticacao/dados/sessao.dart';
 import 'package:app_mobile/cliente/dados/clinica.dart';
 import 'package:app_mobile/cliente/dados/dados_demo_cliente.dart';
@@ -137,13 +138,21 @@ class ServidorCliente {
 
   // GET /api/tipos-trabalho (só os ativos)
   Future<List<TipoTrabalho>> obterTiposTrabalho() async {
-    await _esperar();
-    return tiposTrabalhoDemo;
+    if (usarDadosDemo) return tiposTrabalhoDemo;
+    final lista = await pedidoGet('/tipos-trabalho') as List;
+    return [
+      for (final tipo in lista)
+        if (tipo['ativo'] != false) TipoTrabalho.deJson(tipo),
+    ];
   }
 
-  // POST /api/ordens e POST /api/ordens/:id/trabalhos.
+  // POST /ordens cria a ordem e os trabalhos. Os anexos seguem pelo ID devolvido.
   // Devolve o número da nova ordem. A ordem começa "Em avaliação".
-  Future<int> enviarEncomenda(EncomendaNova nova) async {
+  Future<int> enviarEncomenda(
+    EncomendaNova nova, {
+    EnvioEncomenda? envio,
+  }) async {
+    if (!usarDadosDemo) return (envio ?? EnvioEncomenda()).enviar(nova);
     await _esperar();
     final id = encomendasDemo.last.id + 1;
     // Na demonstração, a encomenda passa a aparecer nos Pedidos.
@@ -228,5 +237,36 @@ class ServidorCliente {
     if (email != null) dados['email'] = email;
     if (telefone != null) dados['telefone'] = telefone;
     await pedidoPost('/alteracoes-cliente', dados);
+  }
+}
+
+// Mantém o ID e o índice dos anexos enviados durante a recuperação de uma falha.
+class EnvioEncomenda {
+  EnvioEncomenda({this.criar = pedidoPost, this.anexar = enviarFicheiro});
+  final Future<dynamic> Function(String, Object) criar;
+  final Future<dynamic> Function(String, String, String, Uint8List) anexar;
+  int? id;
+  int _seguinte = 0;
+  bool _ocupado = false;
+  Future<int> enviar(EncomendaNova nova) async {
+    if (_ocupado) throw StateError('A encomenda já está a ser enviada.');
+    _ocupado = true;
+    try {
+      id ??= (await criar('/ordens', nova.paraJson()))['id'] as int;
+      final anexos = [...nova.ficheiros, ...nova.fotografias];
+      while (_seguinte < anexos.length) {
+        final ficheiro = anexos[_seguinte];
+        await anexar(
+          '/ordens/$id/ficheiros',
+          ficheiro.tipo,
+          ficheiro.nome,
+          ficheiro.bytes,
+        );
+        _seguinte++;
+      }
+      return id!;
+    } finally {
+      _ocupado = false;
+    }
   }
 }

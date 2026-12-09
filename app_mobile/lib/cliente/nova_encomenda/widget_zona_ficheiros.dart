@@ -1,3 +1,4 @@
+import 'package:app_mobile/cliente/dados/encomenda_nova.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
@@ -14,9 +15,8 @@ class ZonaFicheiros extends StatefulWidget {
   });
 
   final bool fotografias;
-  // Caminho (ou URI na web) e nome apresentado ao utilizador.
-  final Map<String, String> ficheiros;
-  final ValueChanged<Map<String, String>> aoMudar;
+  final Map<String, Anexo> ficheiros;
+  final ValueChanged<Map<String, Anexo>> aoMudar;
 
   @override
   State<ZonaFicheiros> createState() => _ZonaFicheirosState();
@@ -25,34 +25,21 @@ class ZonaFicheiros extends StatefulWidget {
 class _ZonaFicheirosState extends State<ZonaFicheiros> {
   final _seletor = ImagePicker();
   bool _aEscolher = false;
-  // As imagens das miniaturas, lidas uma só vez por caminho
-  final Map<String, Future<Uint8List>> _imagens = {};
 
-  // XFile lê o caminho do telemóvel e também o endereço "blob:" da web.
-  Future<Uint8List> _imagemDe(String caminho) =>
-      _imagens.putIfAbsent(caminho, () => XFile(caminho).readAsBytes());
-
-  // Tira uma fotografia da lista do trabalho (o "×" da miniatura).
-  void _remover(String caminho) {
-    _imagens.remove(caminho);
-    widget.aoMudar({...widget.ficheiros}..remove(caminho));
-  }
+  String? _erro;
 
   // A câmara existe em Android, iOS e na web; no Windows não há.
   bool get _temCamara =>
       widget.fotografias && _seletor.supportsImageSource(ImageSource.camera);
 
-  void _mostrarAviso(String mensagem) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(mensagem)));
-  }
-
   // Tirar uma fotografia na hora. Fica junto das outras fotografias do
   // trabalho e é enviada com a encomenda, tal como as da galeria.
   // O image_picker pede a autorização da câmara ao sistema quando é preciso.
   Future<void> _tirarFotografia() async {
-    setState(() => _aEscolher = true);
+    setState(() {
+      _aEscolher = true;
+      _erro = null;
+    });
     try {
       final foto = await _seletor.pickImage(
         source: ImageSource.camera,
@@ -61,52 +48,71 @@ class _ZonaFicheirosState extends State<ZonaFicheiros> {
       if (foto == null || !mounted) return; // cancelou
       // Nome único: a data/hora em milissegundos
       final nome = 'foto_${DateTime.now().millisecondsSinceEpoch}.jpg';
-      widget.aoMudar({...widget.ficheiros, foto.path: nome});
+      final bytes = await foto.readAsBytes();
+      final erro = validarAnexo(nome, bytes.length);
+      if (erro != null) {
+        _erro = erro;
+        return;
+      }
+      if (!mounted) return;
+      widget.aoMudar({...widget.ficheiros, foto.path: Anexo(nome, bytes)});
     } on PlatformException catch (erro) {
-      if (!mounted) return;
-      _mostrarAviso(
-        erro.code == 'camera_access_denied'
-            ? 'Sem autorização para usar a câmara. Pode dá-la nas definições do telemóvel.'
-            : 'Não foi possível abrir a câmara. Tente novamente.',
-      );
+      _erro = erro.code == 'camera_access_denied'
+          ? 'Sem autorização para usar a câmara. Pode dá-la nas definições do telemóvel.'
+          : 'Não foi possível abrir a câmara. Tente novamente.';
     } catch (_) {
-      if (!mounted) return;
-      _mostrarAviso('Não foi possível abrir a câmara. Tente novamente.');
+      _erro = 'Não foi possível abrir a câmara. Tente novamente.';
     } finally {
       if (mounted) setState(() => _aEscolher = false);
     }
   }
 
+  // Tira uma fotografia da lista do trabalho (o "×" da miniatura).
+  void _remover(String chave) {
+    widget.aoMudar({...widget.ficheiros}..remove(chave));
+  }
+
   Future<void> _escolher() async {
-    setState(() => _aEscolher = true);
+    setState(() {
+      _aEscolher = true;
+      _erro = null;
+    });
     try {
-      final novos = <String, String>{};
+      final novos = <String, Anexo>{};
+      final erros = <String>[];
       if (widget.fotografias) {
-        final imagens = await ImagePicker().pickMultiImage();
-        for (final imagem in imagens) {
-          novos[imagem.path] = imagem.name;
+        for (final imagem in await ImagePicker().pickMultiImage()) {
+          final erro = validarAnexo(imagem.name, await imagem.length());
+          if (erro != null) {
+            erros.add(erro);
+            continue;
+          }
+          novos[imagem.path] = Anexo(imagem.name, await imagem.readAsBytes());
         }
       } else {
         final ficheiros = await FilePicker.pickFiles(
           type: FileType.custom,
-          allowedExtensions: ['stl', 'zip'],
+          allowedExtensions: extensoesAnexo,
         );
-        for (final ficheiro in ficheiros) {
-          final extensao = ficheiro.extension?.toLowerCase();
-          if (extensao == 'stl' || extensao == 'zip') {
-            novos[ficheiro.path ?? ficheiro.uri.toString()] = ficheiro.name;
+        for (final f in ficheiros) {
+          final erro = validarAnexo(f.name, await f.length() ?? 0);
+          if (erro != null) {
+            erros.add(erro);
+            continue;
           }
+          final bytes = await f.readAsBytes();
+          if (bytes.length > limiteAnexo) {
+            erros.add('${f.name} excede 50 MB.');
+            continue;
+          }
+          novos[f.uri.toString()] = Anexo(f.name, bytes);
         }
       }
-      if (!mounted || novos.isEmpty) return;
-      widget.aoMudar({...widget.ficheiros, ...novos});
-    } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Não foi possível abrir o seletor. Tente novamente.'),
-        ),
-      );
+      if (novos.isNotEmpty) widget.aoMudar({...widget.ficheiros, ...novos});
+      if (erros.isNotEmpty) _erro = erros.join('\n');
+    } catch (_) {
+      _erro = 'Não foi possível ler os ficheiros. Tente novamente.';
     } finally {
       if (mounted) setState(() => _aEscolher = false);
     }
@@ -114,7 +120,7 @@ class _ZonaFicheirosState extends State<ZonaFicheiros> {
 
   @override
   Widget build(BuildContext context) {
-    final titulo = widget.fotografias ? 'Fotografias' : 'Ficheiros STL ou ZIP';
+    final titulo = widget.fotografias ? 'Fotografias' : 'Ficheiros';
     return Material(
       color: widget.fotografias ? CoresApp.superficie : CoresApp.douradoClaro,
       shape: RoundedRectangleBorder(
@@ -151,7 +157,7 @@ class _ZonaFicheirosState extends State<ZonaFicheiros> {
                 Text(
                   widget.fotografias
                       ? 'Adicione fotografias clínicas ou de apoio'
-                      : 'Selecione os ficheiros digitais',
+                      : 'STL, ZIP, PLY, OBJ, JPG, JPEG, PNG, HEIC, WEBP ou PDF · até 50 MB',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 12,
@@ -176,27 +182,28 @@ class _ZonaFicheirosState extends State<ZonaFicheiros> {
                       ),
                     ],
                   ),
+                if (_erro != null)
+                  Text(_erro!, style: const TextStyle(color: CoresApp.erro)),
                 // Fotografias: em miniatura, para ver qual foi adicionada.
-                // Ficheiros STL ou ZIP: o nome.
+                // Os outros ficheiros: o nome.
                 if (widget.fotografias && widget.ficheiros.isNotEmpty)
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     alignment: WrapAlignment.center,
                     children: [
-                      for (final MapEntry(key: caminho, value: nome)
+                      for (final MapEntry(key: chave, value: anexo)
                           in widget.ficheiros.entries)
                         _Miniatura(
-                          imagem: _imagemDe(caminho),
-                          nome: nome,
-                          aoRemover: () => _remover(caminho),
+                          anexo: anexo,
+                          aoRemover: () => _remover(chave),
                         ),
                     ],
                   )
                 else
                   for (final nome in widget.ficheiros.values)
                     Text(
-                      nome,
+                      nome.nome,
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 12),
                     ),
@@ -209,17 +216,11 @@ class _ZonaFicheirosState extends State<ZonaFicheiros> {
   }
 }
 
-// Uma fotografia em pequeno, com um "×" para a remover
-// (enquanto a imagem não abre, fica só o fundo).
+// Uma fotografia em pequeno, com um "×" para a remover.
 class _Miniatura extends StatelessWidget {
-  const _Miniatura({
-    required this.imagem,
-    required this.nome,
-    required this.aoRemover,
-  });
+  const _Miniatura({required this.anexo, required this.aoRemover});
 
-  final Future<Uint8List> imagem;
-  final String nome;
+  final Anexo anexo;
   final VoidCallback aoRemover;
 
   static const _lado = 72.0;
@@ -236,21 +237,19 @@ class _Miniatura extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
             child: ColoredBox(
               color: CoresApp.fundo,
-              child: FutureBuilder<Uint8List>(
-                future: imagem,
-                builder: (context, estado) {
-                  final bytes = estado.data;
-                  if (estado.hasError) return _semImagem();
-                  if (bytes == null) return const SizedBox.shrink();
-                  return Image.memory(
-                    bytes,
-                    fit: BoxFit.cover,
-                    // Lê a imagem já reduzida: poupa memória com fotos grandes
-                    cacheWidth: (_lado * 3).round(),
-                    semanticLabel: nome,
-                    errorBuilder: (context, erro, pilha) => _semImagem(),
-                  );
-                },
+              child: Image.memory(
+                anexo.bytes,
+                fit: BoxFit.cover,
+                // Lê a imagem já reduzida: poupa memória com fotos grandes
+                cacheWidth: (_lado * 3).round(),
+                semanticLabel: anexo.nome,
+                errorBuilder: (context, erro, pilha) => Tooltip(
+                  message: anexo.nome,
+                  child: const Icon(
+                    Icons.broken_image_outlined,
+                    color: CoresApp.textoSuave,
+                  ),
+                ),
               ),
             ),
           ),
@@ -272,16 +271,6 @@ class _Miniatura extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _semImagem() {
-    return Tooltip(
-      message: nome,
-      child: const Icon(
-        Icons.broken_image_outlined,
-        color: CoresApp.textoSuave,
       ),
     );
   }

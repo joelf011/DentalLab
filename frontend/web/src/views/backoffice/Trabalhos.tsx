@@ -1,3 +1,4 @@
+import { guardarEdicao } from '../../guardarEdicao'
 import {
   useState,
   useMemo,
@@ -773,41 +774,6 @@ function hojeIso() {
 //   PATCH /ordens/:id: paciente, médico, prazo, próxima consulta e instruções (são da ordem);
 //   PATCH /trabalhos/:id: a cor (é de cada trabalho).
 // A BD não apaga datas (um valor vazio fica como estava), por isso as datas podem mudar mas não ficar vazias.
-async function guardarEdicao(work: WorkOrder, dados: EditableWorkMetadata) {
-  const medico = dados.medico.trim()
-  const paciente = dados.identificadorPaciente.trim()
-  const cor = dados.cor.trim()
-  const instrucoes = dados.descricao.trim()
-
-  if (work.proximaConsulta && !dados.proximaConsulta) {
-    throw new Error('A próxima consulta pode mudar, mas não pode ficar vazia.')
-  }
-  if (dados.prazo && dados.prazo !== work.prazo && dados.prazo < hojeIso()) {
-    throw new Error('O prazo de entrega tem de ser de hoje em diante.')
-  }
-  if (cor.length > 10) {
-    throw new Error('A cor tem no máximo 10 caracteres (ex.: A2).')
-  }
-
-  const ordem: Record<string, string> = {}
-  if (medico !== work.medico) ordem.nome_medico_responsavel = medico
-  if (paciente !== work.identificadorPaciente) ordem.nome_paciente = paciente
-  if (dados.prazo && dados.prazo !== work.prazo) {
-    ordem.prazo_entrega = dados.prazo
-  }
-  if (dados.proximaConsulta && dados.proximaConsulta !== work.proximaConsulta) {
-    ordem.data_proxima_consulta = dados.proximaConsulta
-  }
-  if (instrucoes !== work.descricao) ordem.observacoes = instrucoes
-
-  if (Object.keys(ordem).length > 0) {
-    await pedido('PATCH', `/ordens/${work.ordemId}`, ordem)
-  }
-  if (cor !== work.cor) {
-    await pedido('PATCH', `/trabalhos/${work.id}`, { cor })
-  }
-}
-
 // Muda o estado da ordem a que o trabalho pertence (a mudança vale para todos os trabalhos da ordem).
 //   "Em avaliação": aceitar com prazo (POST /ordens/:id/aceitar) ou rejeitar com motivo;
 //   outros estados: só os seguintes que a BD deixa (POST /ordens/:id/estado).

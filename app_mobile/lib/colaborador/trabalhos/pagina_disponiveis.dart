@@ -27,8 +27,11 @@ class _PaginaDisponiveisState extends State<PaginaDisponiveis> {
     _futuro = _servidor.obterTrabalhos();
   }
 
-  void _abrirTrabalho(Trabalho trabalho) {
-    context.push(Rotas.detalheTrabalho, extra: trabalho);
+  // Ao voltar do detalhe, volta a pedir os trabalhos (a etapa pode ter mudado).
+  Future<void> _abrirTrabalho(Trabalho trabalho) async {
+    await context.push(Rotas.detalheTrabalho, extra: trabalho);
+    if (!mounted) return;
+    setState(() => _futuro = _servidor.obterTrabalhos());
   }
 
   @override

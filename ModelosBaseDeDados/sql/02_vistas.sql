@@ -240,7 +240,7 @@ LEFT JOIN utilizador u               ON u.id = ea.responsavel_id;
 -- tipo_trabalho
 
 CREATE OR REPLACE VIEW vw_tipo_trabalho AS
-SELECT t.id, t.nome, t.descricao, t.ativo
+SELECT t.id, t.nome, t.descricao, t.ativo, t.natureza
 FROM tipo_trabalho t;
 
 
@@ -384,6 +384,11 @@ SELECT a.id, a.data_hora, a.utilizador_id,
            WHEN a.entidade_afetada = 'ficheiro' AND a.acao = 'INSERT'
                THEN format('Enviou o ficheiro "%s"', a.valores_posteriores ->> 'nome')
 
+           -- os dados do laboratório (há um só registo, criado na instalação)
+           WHEN a.entidade_afetada = 'laboratorio'
+               THEN CASE a.acao WHEN 'INSERT' THEN 'Criou os dados do laboratório'
+                                ELSE 'Alterou os dados do laboratório' END
+
            -- as outras alterações: descrição geral
            ELSE format('%s %s n.º %s',
                        CASE a.acao WHEN 'INSERT' THEN 'Criou' WHEN 'UPDATE' THEN 'Alterou' ELSE 'Apagou' END,
@@ -473,3 +478,9 @@ LEFT JOIN LATERAL (
 WHERE COALESCE(u.ativo, true) = true
   AND u.cliente_id IS NULL
 ORDER BY u.nome;
+
+
+-- Dados do laboratório (uma só linha)
+CREATE OR REPLACE VIEW vw_laboratorio AS
+SELECT id, nome, nif, morada, telefone, email, apresentacao
+FROM laboratorio;

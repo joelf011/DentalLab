@@ -21,12 +21,14 @@ export default function PublicLanding({ onPortal }: { onPortal: () => void }) {
   } | null>(null)
   const [imageFailed, setImageFailed] = useState(false)
   const [privacy, setPrivacy] = useState(false)
-  // Os serviços da secção "O que fazemos": os tipos de trabalho ativos do catálogo (GET /tipos-trabalho,
-  // aberta a todos). null = ainda a carregar; se a API falhar (ou não houver nenhum), aparece um aviso.
+  // Os serviços da secção "O que fazemos": os tipos de trabalho ativos do catálogo
+  // (GET /tipos-trabalho?so_ativos=true, aberta a todos e igual para todos: o service worker guarda-a,
+  // por isso os serviços aparecem mesmo sem rede, depois da primeira visita).
+  // null = ainda a carregar; se a API falhar (ou não houver nenhum), aparece um aviso.
   const [servicos, setServicos] = useState<TipoTrabalhoApi[] | null>(null)
   useEffect(() => {
-    pedido<TipoTrabalhoApi[]>('GET', '/tipos-trabalho')
-      .then((tipos) => setServicos(tipos.filter((tipo) => tipo.ativo)))
+    pedido<TipoTrabalhoApi[]>('GET', '/tipos-trabalho?so_ativos=true')
+      .then(setServicos)
       .catch(() => setServicos([]))
   }, [])
   useEffect(() => {
