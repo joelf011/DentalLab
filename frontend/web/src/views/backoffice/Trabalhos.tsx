@@ -21,6 +21,7 @@ import {
 } from '../../components/ui'
 import { pedido } from '../../api'
 import EstadoOrdemBadge from '../../components/EstadoOrdemBadge'
+import ImprimirOrdem from '../../components/FolhaOrdem'
 import {
   ESTADOS_COM_MOTIVO,
   ESTADOS_ORDEM,
@@ -31,6 +32,7 @@ import {
 import {
   paraWorkOrder,
   type ClienteApi,
+  type OrdemApi,
   type TipoTrabalhoApi,
   type TrabalhoApi,
 } from '../../conversoes'
@@ -110,6 +112,7 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
   const [loading, setLoading] = useState(true)
   const [erro, setErro] = useState('')
   const [mudarEstado, setMudarEstado] = useState<WorkOrder | null>(null)
+  const [aImprimir, setAImprimir] = useState<OrdemApi | null>(null)
   const [search, setSearch] = useState('')
   const [filterStatus, setFilterStatus] = useState('')
   const [filterNat, setFilterNat] = useState<WorkNature | ''>('')
@@ -133,6 +136,13 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
       .catch((causa: Error) => setErro(causa.message))
       .finally(() => setLoading(false))
   }, [])
+
+  // Imprimir a ordem do trabalho: GET /ordens/:id (a ordem com todos os seus trabalhos)
+  const imprimir = (work: WorkOrder) => {
+    pedido<OrdemApi>('GET', `/ordens/${work.ordemId}`)
+      .then(setAImprimir)
+      .catch((causa: Error) => window.alert(causa.message))
+  }
 
   // Voltar a pedir a lista (depois de uma mudança de estado, ou ao tentar outra vez)
   const carregar = () => {
@@ -448,7 +458,7 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
                 />
               </div>
               <div
-                className={`${canEdit ? 'w-32' : 'w-16'} flex-shrink-0 text-[10px] font-mono text-[var(--muted)] uppercase tracking-wider`}
+                className={`${canEdit ? 'w-44' : 'w-28'} flex-shrink-0 text-[10px] font-mono text-[var(--muted)] uppercase tracking-wider`}
               >
                 Ações
               </div>
@@ -471,6 +481,7 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
                       onSelect={() => onSelectWork(order.id)}
                       onEdit={canEdit ? () => setEditingWork(order) : undefined}
                       onChangeStatus={() => setMudarEstado(order)}
+                      onPrint={() => imprimir(order)}
                     />
                   ))}
                 </div>
@@ -483,6 +494,7 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
                       onSelect={() => onSelectWork(order.id)}
                       onEdit={canEdit ? () => setEditingWork(order) : undefined}
                       onChangeStatus={() => setMudarEstado(order)}
+                      onPrint={() => imprimir(order)}
                     />
                   ))}
                 </div>
@@ -498,6 +510,10 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
           </>
         )}
       </div>
+
+      {aImprimir && (
+        <ImprimirOrdem ordem={aImprimir} onFim={() => setAImprimir(null)} />
+      )}
 
       {mudarEstado && (
         <MudarEstadoModal
@@ -529,11 +545,13 @@ function WorkCard({
   onSelect,
   onEdit,
   onChangeStatus,
+  onPrint,
 }: {
   order: WorkOrder
   onSelect: () => void
   onEdit?: () => void
   onChangeStatus: () => void
+  onPrint: () => void
 }) {
   return (
     <div
@@ -577,6 +595,16 @@ function WorkCard({
           >
             Estado
           </button>
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation()
+              onPrint()
+            }}
+            className="min-h-9 text-[11px] font-semibold text-[var(--gold-ink)] hover:underline"
+          >
+            Imprimir
+          </button>
           {onEdit && (
             <button
               type="button"
@@ -600,11 +628,13 @@ function WorkRow({
   onSelect,
   onEdit,
   onChangeStatus,
+  onPrint,
 }: {
   order: WorkOrder
   onSelect: () => void
   onEdit?: () => void
   onChangeStatus: () => void
+  onPrint: () => void
 }) {
   const days = order.prazo
     ? Math.ceil((new Date(order.prazo).getTime() - Date.now()) / 86400000)
@@ -688,7 +718,7 @@ function WorkRow({
         </span>
       </div>
       <div
-        className={`${onEdit ? 'w-32' : 'w-16'} flex-shrink-0 flex items-center`}
+        className={`${onEdit ? 'w-44' : 'w-28'} flex-shrink-0 flex items-center`}
       >
         <button
           type="button"
@@ -699,6 +729,16 @@ function WorkRow({
           className="min-h-9 px-2 text-[11px] font-semibold text-[var(--gold-ink)] hover:underline"
         >
           Estado
+        </button>
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation()
+            onPrint()
+          }}
+          className="min-h-9 px-2 text-[11px] font-semibold text-[var(--gold-ink)] hover:underline"
+        >
+          Imprimir
         </button>
         {onEdit && (
           <button

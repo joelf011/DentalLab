@@ -1,0 +1,149 @@
+/* Folha impressa da ordem de trabalho (A4), que acompanha o trabalho na bancada.
+   No ecrã não aparece; ao imprimir, aparece só ela (sem menus nem botões). */
+
+@media screen {
+  .folha-ordem {
+    display: none;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 15mm;
+  }
+
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  /* tudo o resto do site fica escondido: só a folha vai para o papel */
+  body > *:not(.folha-ordem) {
+    display: none !important;
+  }
+
+  .folha-ordem {
+    display: block;
+    color: #111;
+    background: #fff;
+    font-family: 'Manrope', system-ui, sans-serif;
+    font-size: 10.5pt;
+    line-height: 1.4;
+  }
+}
+
+.folha-ordem * {
+  box-sizing: border-box;
+}
+
+.folha-cabecalho {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12mm;
+  padding-bottom: 4mm;
+  border-bottom: 1.5pt solid #111;
+}
+
+.folha-laboratorio-nome {
+  font-size: 14pt;
+  font-weight: 700;
+  margin: 0;
+}
+
+.folha-laboratorio-dados {
+  margin: 1mm 0 0;
+  font-size: 9pt;
+  color: #444;
+}
+
+.folha-referencia {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.folha-referencia p {
+  margin: 0;
+}
+
+.folha-referencia .folha-numero {
+  font-size: 16pt;
+  font-weight: 700;
+  font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+}
+
+.folha-seccao {
+  margin-top: 5mm;
+  break-inside: avoid;
+}
+
+.folha-titulo {
+  margin: 0 0 2mm;
+  font-size: 8.5pt;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #555;
+}
+
+.folha-campos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2.5mm 6mm;
+}
+
+.folha-campo span {
+  display: block;
+  font-size: 8pt;
+  color: #666;
+}
+
+.folha-campo strong {
+  font-weight: 600;
+}
+
+.folha-trabalhos {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.folha-trabalhos th,
+.folha-trabalhos td {
+  border: 0.75pt solid #999;
+  padding: 1.8mm 2.5mm;
+  text-align: left;
+  vertical-align: top;
+}
+
+.folha-trabalhos th {
+  font-size: 8pt;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: #f1f1f1;
+}
+
+.folha-trabalhos tr {
+  break-inside: avoid;
+}
+
+.folha-texto {
+  margin: 0;
+  min-height: 14mm;
+  padding: 2.5mm;
+  border: 0.75pt solid #999;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.folha-rodape {
+  margin-top: 6mm;
+  padding-top: 2mm;
+  border-top: 0.75pt solid #999;
+  font-size: 8pt;
+  color: #666;
+  display: flex;
+  justify-content: space-between;
+}

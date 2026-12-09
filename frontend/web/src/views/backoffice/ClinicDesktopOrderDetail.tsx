@@ -3,6 +3,7 @@ import OrderTimeline from '../../components/OrderTimeline'
 import { useEffect, useState } from 'react'
 import { NatureBadge } from '../../components/ui'
 import EstadoOrdemBadge from '../../components/EstadoOrdemBadge'
+import ImprimirOrdem from '../../components/FolhaOrdem'
 import { coresDoEstado, estadoClinica, type EstadoClinica } from '../../estados'
 import { enderecoFicheiro, pedido } from '../../api'
 import {
@@ -229,6 +230,7 @@ export default function ClinicDesktopOrderDetail({
   const [order, setOrder] = useState<OrdemApi | null>(null)
   const [ficheiros, setFicheiros] = useState<FicheiroApi[]>([])
   const [erro, setErro] = useState('')
+  const [aImprimir, setAImprimir] = useState(false)
 
   // GET /ordens/:id (com os trabalhos) e GET /ordens/:id/ficheiros.
   // Uma ordem de outra clínica dá 404: a mensagem da API aparece no lugar do detalhe.
@@ -308,6 +310,13 @@ export default function ClinicDesktopOrderDetail({
                 <span className="text-[12px] font-mono text-[#64748B]">
                   Prazo: {deadline}
                 </span>
+                <button
+                  onClick={() => setAImprimir(true)}
+                  disabled={aImprimir}
+                  className="min-h-9 px-3 py-1.5 border border-[#E5E7EB] rounded-md text-[12px] font-semibold text-[#475569] hover:border-[#C9A227] hover:text-[#1F2937] disabled:opacity-40 transition-colors"
+                >
+                  Imprimir
+                </button>
               </div>
             </div>
           </div>
@@ -517,6 +526,9 @@ export default function ClinicDesktopOrderDetail({
             <SummaryCard title="Histórico da Encomenda">
               <OrderTimeline events={paraHistorico(order)} />
             </SummaryCard>
+          )}
+          {aImprimir && (
+            <ImprimirOrdem ordem={order} onFim={() => setAImprimir(false)} />
           )}
         </div>
       </div>
