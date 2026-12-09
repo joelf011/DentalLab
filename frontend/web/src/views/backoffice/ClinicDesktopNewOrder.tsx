@@ -1,7 +1,15 @@
+import { pedido, enviarFicheiro } from '../../api'
+import {
+  paraCliente,
+  paraWorkType,
+  type ClienteApi,
+  type TipoTrabalhoApi,
+} from '../../conversoes'
+import { Erro, useFormulario } from '../../formularios'
 import { AppIcon } from '../../components/icons'
-import { useState, type ReactNode } from 'react'
-import { CLIENTES, WORK_TYPES, type WorkNature } from '../../data'
-import { finalizeWorkItems, updateWorkItem } from '../../workItems'
+import { useState, useEffect, useRef, type ReactNode } from 'react'
+import { type WorkNature, type Cliente, type WorkType } from '../../data'
+import { updateWorkItem } from '../../workItems'
 
 const UPPER_TEETH = [
   18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28,
@@ -14,7 +22,7 @@ interface OrderData {
   doctor: string
   patientId: string
   age: string
-  sex: 'masculino' | 'feminino' | 'outro' | ''
+  sex: 'M' | 'F' | ''
 }
 
 interface JobData {
@@ -24,8 +32,8 @@ interface JobData {
   color: string
   teeth: number[]
   description: string
-  files: string[]
-  photos: string[]
+  files: File[]
+  photos: File[]
 }
 
 interface ClinicDesktopNewOrderProps {
@@ -36,8 +44,8 @@ interface ClinicDesktopNewOrderProps {
 
 const createEmptyJob = (): JobData => ({
   id: `job-${Date.now()}-${Math.random()}`,
-  typeId: WORK_TYPES[0]?.id ?? '',
-  nature: WORK_TYPES[0]?.nature ?? '',
+  typeId: '',
+  nature: '',
   color: '',
   teeth: [],
   description: '',
@@ -277,20 +285,30 @@ function UploadArea({
   label: string
   description: string
   accept: string
-  files: string[]
-  onChange: (files: string[]) => void
+  files: File[]
+  onChange: (files: File[]) => void
   accent?: boolean
 }) {
+  const [erro, setErro] = useState('')
   const addFiles = (incoming: FileList | null) => {
     if (!incoming) return
-    const validNames = Array.from(incoming)
-      .filter((file) =>
-        accept === 'image/*'
-          ? file.type.startsWith('image/')
-          : /\.(zip|stl)$/i.test(file.name),
-      )
-      .map((file) => file.name)
-    onChange([...new Set([...files, ...validNames])])
+    const mensagens: string[] = []
+    const novos = Array.from(incoming).filter((f) => {
+      const extensao = '.' + f.name.split('.').pop()?.toLowerCase()
+      if (
+        !f.name.includes('.') ||
+        !accept.split(',').includes(extensao) ||
+        f.size > 50 * 1024 * 1024
+      ) {
+        mensagens.push(
+          f.name + ' — formato inválido ou tamanho superior a 50 MB.',
+        )
+        return false
+      }
+      return true
+    })
+    setErro(mensagens.join(' '))
+    onChange([...files, ...novos])
   }
 
   return (
@@ -320,18 +338,16 @@ function UploadArea({
             : 'bg-slate-100 text-[#64748B]'
         }`}
       >
-        <AppIcon
-          name={accept === 'image/*' ? 'camera' : 'upload'}
-          className="h-5 w-5"
-        />
+        <AppIcon name={accent ? 'upload' : 'camera'} className="h-5 w-5" />
       </span>
       <p className="text-[12px] font-semibold text-[#1F2937]">{label}</p>
       <p className="text-[10px] text-[#64748B]">{description}</p>
+      <Erro texto={erro} />
       {files.length > 0 && (
         <div className="w-full mt-2 pt-3 border-t border-[#E5E7EB] space-y-1">
-          {files.map((file) => (
-            <p key={file} className="text-[10px] text-[#475569] truncate">
-              {file}
+          {files.map((file, index) => (
+            <p key={index} className="text-[10px] text-[#475569] truncate">
+              {file.name}
             </p>
           ))}
         </div>
@@ -357,6 +373,45 @@ export default function ClinicDesktopNewOrder({
   })
   const [jobs, setJobs] = useState<JobData[]>(() => [createEmptyJob()])
   const [openJobId, setOpenJobId] = useState<string | null>(() => jobs[0].id)
+  const [tipos, setTipos] = useState<WorkType[]>([])
+  const [clinicas, setClinicas] = useState<Cliente[]>([])
+  const [idCriado, setIdCriado] = useState<number>()
+  const proximo = useRef(0)
+  const { erros, setErros, ocupado, executar, falha } = useFormulario()
+  useEffect(() => {
+    let atual = true
+    Promise.all([
+      pedido<TipoTrabalhoApi[]>('GET', '/tipos-trabalho'),
+      admin ? pedido<ClienteApi[]>('GET', '/clientes') : Promise.resolve([]),
+    ])
+      .then(([catalogo, clientes]) => {
+        if (atual) {
+          setTipos(catalogo.filter((tipo) => tipo.ativo).map(paraWorkType))
+          setClinicas(clientes.map(paraCliente))
+        }
+      })
+      .catch((erro) => {
+        if (atual) falha(erro)
+      })
+    return () => {
+      atual = false
+    }
+  }, [admin, falha])
+  function continuar() {
+    const problemas: Record<string, string> = {}
+    if (!order.doctor.trim() || order.doctor.trim().length > 150)
+      problemas.nome_medico_responsavel =
+        'Indique o médico, com até 150 caracteres.'
+    if (order.patientId.trim().length > 150)
+      problemas.nome_paciente = 'Use até 150 caracteres.'
+    if (order.age && (!/^\d+$/.test(order.age) || Number(order.age) > 130))
+      problemas.idade_paciente = 'Indique uma idade entre 0 e 130.'
+    if (order.sex && !['M', 'F'].includes(order.sex))
+      problemas.sexo_paciente = 'Selecione M ou F.'
+    if (admin && !clinicId) problemas.cliente_id = 'Selecione uma clínica.'
+    setErros(problemas)
+    if (!Object.keys(problemas).length) setStep(2)
+  }
   const currentProgress = step
 
   const setJobField = <K extends keyof JobData>(
@@ -376,12 +431,74 @@ export default function ClinicDesktopNewOrder({
   }
 
   const submitOrder = () => {
-    const year = new Date().getFullYear()
-    setJobs((previous) => finalizeWorkItems(previous))
-    setOrderReference(
-      `ENC-${year}-${String(Math.floor(Math.random() * 900) + 100)}`,
-    )
-    setSubmitted(true)
+    const problemas: Record<string, string> = {}
+    jobs.forEach((trabalho, index) => {
+      const chave = 'trabalhos[' + index + '].'
+      if (!trabalho.typeId)
+        problemas[chave + 'tipo_trabalho_id'] = 'Selecione o tipo de trabalho.'
+      if (!trabalho.nature)
+        problemas[chave + 'natureza'] = 'Selecione a natureza.'
+      if (!trabalho.teeth.length)
+        problemas[chave + 'dentes'] = 'Selecione pelo menos um dente.'
+      if (trabalho.color.trim().length > 10)
+        problemas[chave + 'cor'] = 'Use até 10 caracteres.'
+    })
+    if (Object.keys(problemas).length) {
+      setErros(problemas)
+      const indice = Number(
+        Object.keys(problemas)[0].split('[')[1].split(']')[0],
+      )
+      setOpenJobId(jobs[indice].id)
+      return
+    }
+    executar(async () => {
+      let id = idCriado
+      if (!id) {
+        const observacoes = jobs
+          .map((trabalho, index) =>
+            trabalho.description.trim()
+              ? 'Trabalho ' + (index + 1) + ': ' + trabalho.description.trim()
+              : '',
+          )
+          .filter(Boolean)
+          .join('\n')
+        const corpo = {
+          ...(admin ? { cliente_id: Number(clinicId) } : {}),
+          nome_medico_responsavel: order.doctor.trim(),
+          ...(order.patientId.trim()
+            ? { nome_paciente: order.patientId.trim() }
+            : {}),
+          ...(order.age ? { idade_paciente: Number(order.age) } : {}),
+          ...(order.sex ? { sexo_paciente: order.sex } : {}),
+          ...(observacoes ? { observacoes } : {}),
+          trabalhos: jobs.map((trabalho) => ({
+            tipo_trabalho_id: Number(trabalho.typeId),
+            natureza: trabalho.nature.toUpperCase(),
+            dentes: trabalho.teeth,
+            ...(trabalho.color.trim() ? { cor: trabalho.color.trim() } : {}),
+          })),
+        }
+        id = (await pedido<{ id: number }>('POST', '/ordens', corpo)).id
+        setIdCriado(id)
+      }
+      const anexos = jobs.flatMap((trabalho) => [
+        ...trabalho.files,
+        ...trabalho.photos,
+      ])
+      while (proximo.current < anexos.length) {
+        const ficheiro = anexos[proximo.current]
+        const extensao = ficheiro.name.split('.').pop()?.toLowerCase()
+        let tipo = 'Outro'
+        if (extensao === 'stl') tipo = 'STL'
+        if (extensao === 'pdf') tipo = 'Documento'
+        if (['jpg', 'jpeg', 'png', 'heic', 'webp'].includes(extensao ?? ''))
+          tipo = 'Fotografia'
+        await enviarFicheiro('/ordens/' + id + '/ficheiros', tipo, ficheiro)
+        proximo.current++
+      }
+      setOrderReference(String(id))
+      setSubmitted(true)
+    })
   }
 
   if (submitted) {
@@ -406,7 +523,7 @@ export default function ClinicDesktopNewOrder({
                   ? [
                       [
                         'Clínica',
-                        CLIENTES.find((clinic) => clinic.id === clinicId)
+                        clinicas.find((clinic) => clinic.id === clinicId)
                           ?.name || '—',
                       ],
                     ]
@@ -457,7 +574,8 @@ export default function ClinicDesktopNewOrder({
             </p>
           </div>
           <button
-            onClick={onCancel}
+            disabled={ocupado}
+            onClick={idCriado ? onDone : onCancel}
             className="px-3 py-2 text-[12px] text-[#64748B] border border-[#E5E7EB] bg-[#FFFFFF] rounded-md hover:text-[#1F2937] transition-colors"
           >
             Cancelar
@@ -465,6 +583,28 @@ export default function ClinicDesktopNewOrder({
         </div>
 
         <ProgressBar current={currentProgress} />
+        <Erro texto={erros.geral} />
+        <Erro texto={erros.ficheiro} />
+        {Object.keys(erros).some((chave) =>
+          [
+            'nome_medico_responsavel',
+            'nome_paciente',
+            'idade_paciente',
+            'sexo_paciente',
+            'cliente_id',
+          ].includes(chave),
+        ) &&
+          step === 2 && (
+            <button onClick={() => setStep(1)}>
+              Corrigir dados da encomenda
+            </button>
+          )}
+        {idCriado && (
+          <p role="status">
+            Encomenda {idCriado} criada. Pode repetir o envio dos anexos
+            pendentes.
+          </p>
+        )}
 
         {step === 1 && (
           <div className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl p-6 space-y-6">
@@ -474,6 +614,7 @@ export default function ClinicDesktopNewOrder({
 
             {admin && (
               <Field label="Clínica">
+                <Erro texto={erros.cliente_id} />
                 <select
                   aria-label="Clínica"
                   value={clinicId}
@@ -481,17 +622,18 @@ export default function ClinicDesktopNewOrder({
                   className="w-full px-4 py-3.5 border border-[var(--line)] rounded-xl bg-[var(--surface)] text-[var(--ink)]"
                 >
                   <option value="">Selecionar clínica...</option>
-                  {CLIENTES.filter((clinic) => clinic.status === 'ativo').map(
-                    (clinic) => (
+                  {clinicas
+                    .filter((clinic) => clinic.status === 'ativo')
+                    .map((clinic) => (
                       <option key={clinic.id} value={clinic.id}>
                         {clinic.name}
                       </option>
-                    ),
-                  )}
+                    ))}
                 </select>
               </Field>
             )}
             <Field label="Médico responsável">
+              <Erro texto={erros.nome_medico_responsavel} />
               <input
                 aria-label="Médico responsável"
                 value={order.doctor}
@@ -507,6 +649,7 @@ export default function ClinicDesktopNewOrder({
             </Field>
 
             <Field label="Identificação">
+              <Erro texto={erros.nome_paciente} />
               <input
                 value={order.patientId}
                 onChange={(event) =>
@@ -522,10 +665,11 @@ export default function ClinicDesktopNewOrder({
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <Field label="Idade">
+                <Erro texto={erros.idade_paciente} />
                 <input
                   type="number"
                   min="0"
-                  max="120"
+                  max="130"
                   value={order.age}
                   onChange={(event) =>
                     setOrder((previous) => ({
@@ -539,6 +683,7 @@ export default function ClinicDesktopNewOrder({
               </Field>
 
               <Field label="Sexo">
+                <Erro texto={erros.sexo_paciente} />
                 <select
                   value={order.sex}
                   onChange={(event) =>
@@ -550,17 +695,16 @@ export default function ClinicDesktopNewOrder({
                   className="w-full px-4 py-3.5 bg-[#FFFFFF] border border-[#D1D5DB] rounded-xl text-[13px] text-[#1F2937] focus:border-[#C9A227] focus:outline-none appearance-none"
                 >
                   <option value="">Selecionar...</option>
-                  <option value="masculino">Masculino</option>
-                  <option value="feminino">Feminino</option>
-                  <option value="outro">Outro</option>
+                  <option value="M">Masculino</option>
+                  <option value="F">Feminino</option>
                 </select>
               </Field>
             </div>
 
             <div className="flex justify-end pt-2">
               <button
-                disabled={admin && !clinicId}
-                onClick={() => setStep(2)}
+                disabled={ocupado}
+                onClick={continuar}
                 className="disabled:opacity-50 px-8 py-3.5 bg-[#C9A227] text-[#1F2937] text-[14px] font-semibold rounded-xl hover:bg-[#D4AF37] transition-colors"
               >
                 Continuar
@@ -572,148 +716,189 @@ export default function ClinicDesktopNewOrder({
         {step === 2 && (
           <div className="space-y-5">
             <div className="overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)] divide-y divide-[var(--line)]">
-              {jobs.map((job, index) => {
-                const expanded = openJobId === job.id
-                return (
-                  <section key={job.id}>
-                    <div className="flex items-center gap-3 px-5 py-4">
-                      <button
-                        type="button"
-                        onClick={() => setOpenJobId(expanded ? null : job.id)}
-                        className="flex min-w-0 flex-1 items-center justify-between gap-4 text-left"
-                      >
-                        <span>
-                          <span className="block text-[10px] font-mono font-bold uppercase text-[var(--muted)]">
-                            Trabalho {index + 1}
+              <fieldset disabled={ocupado || !!idCriado}>
+                {jobs.map((job, index) => {
+                  const expanded = openJobId === job.id
+                  return (
+                    <section key={job.id}>
+                      <div className="flex items-center gap-3 px-5 py-4">
+                        <button
+                          type="button"
+                          onClick={() => setOpenJobId(expanded ? null : job.id)}
+                          className="flex min-w-0 flex-1 items-center justify-between gap-4 text-left"
+                        >
+                          <span>
+                            <span className="block text-[10px] font-mono font-bold uppercase text-[var(--muted)]">
+                              Trabalho {index + 1}
+                            </span>
+                            <span className="block text-[14px] font-semibold text-[var(--ink)]">
+                              {tipos.find((type) => type.id === job.typeId)
+                                ?.name || 'Selecionar tipo'}
+                            </span>
                           </span>
-                          <span className="block text-[14px] font-semibold text-[var(--ink)]">
-                            {WORK_TYPES.find((type) => type.id === job.typeId)
-                              ?.name || 'Selecionar tipo'}
+                          <span className="text-[18px] text-[var(--gold-ink)]">
+                            {expanded ? '−' : '+'}
                           </span>
-                        </span>
-                        <span className="text-[18px] text-[var(--gold-ink)]">
-                          {expanded ? '−' : '+'}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const remaining = jobs.filter(
-                            (item) => item.id !== job.id,
-                          )
-                          if (remaining.length === 0) {
-                            const replacement = createEmptyJob()
-                            setJobs([replacement])
-                            setOpenJobId(replacement.id)
-                          } else {
-                            setJobs(remaining)
-                            if (expanded) setOpenJobId(remaining[0].id)
-                          }
-                        }}
-                        className="text-[11px] font-semibold text-red-700"
-                      >
-                        Remover
-                      </button>
-                    </div>
-                    {expanded && (
-                      <div className="space-y-6 border-t border-[var(--line)] p-6">
-                        <Field label="Tipo de trabalho">
-                          <select
-                            value={job.typeId}
-                            onChange={(event) => {
-                              const type = WORK_TYPES.find(
-                                (item) => item.id === event.target.value,
-                              )
-                              setJobs((previous) =>
-                                previous.map((item) =>
-                                  item.id === job.id
-                                    ? {
-                                        ...item,
-                                        typeId: event.target.value,
-                                        nature: type?.nature ?? '',
-                                      }
-                                    : item,
-                                ),
-                              )
-                            }}
-                            className="w-full px-4 py-3.5 bg-[#FFFFFF] border border-[#D1D5DB] rounded-xl text-[13px] text-[#1F2937] focus:border-[#C9A227] focus:outline-none appearance-none"
-                          >
-                            {WORK_TYPES.map((type) => (
-                              <option key={type.id} value={type.id}>
-                                {type.name}
-                              </option>
-                            ))}
-                          </select>
-                        </Field>
-                        {
-                          <>
-                            <Field label="Odontograma">
-                              <Odontogram
-                                selected={job.teeth}
-                                onChange={(value) =>
-                                  setJobField(job.id, 'teeth', value)
-                                }
-                              />
-                            </Field>
-                            <Field label="Cor">
-                              <input
-                                value={job.color}
-                                onChange={(event) =>
-                                  setJobField(
-                                    job.id,
-                                    'color',
-                                    event.target.value,
-                                  )
-                                }
-                                placeholder="Ex: A2"
-                                className="w-full px-4 py-3.5 bg-[#FFFFFF] border border-[#D1D5DB] rounded-xl text-[13px] text-[#1F2937] placeholder-[#9CA3AF] focus:border-[#C9A227] focus:outline-none"
-                              />
-                            </Field>
-                          </>
-                        }
-                        <Field label="Descrição do trabalho">
-                          <textarea
-                            value={job.description}
-                            onChange={(event) =>
-                              setJobField(
-                                job.id,
-                                'description',
-                                event.target.value,
-                              )
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const remaining = jobs.filter(
+                              (item) => item.id !== job.id,
+                            )
+                            if (remaining.length === 0) {
+                              const replacement = createEmptyJob()
+                              setJobs([replacement])
+                              setOpenJobId(replacement.id)
+                            } else {
+                              setJobs(remaining)
+                              if (expanded) setOpenJobId(remaining[0].id)
                             }
-                            placeholder="Especificações e indicações para este trabalho..."
-                            rows={4}
-                            className="w-full px-4 py-3.5 bg-[#FFFFFF] border border-[#D1D5DB] rounded-xl text-[13px] text-[#1F2937] placeholder-[#9CA3AF] focus:border-[#C9A227] focus:outline-none resize-none"
-                          />
-                        </Field>
-                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                          <UploadArea
-                            label="Ficheiros STL ou ZIP"
-                            description="Selecione os ficheiros digitais"
-                            accept=".zip,.stl"
-                            files={job.files}
-                            onChange={(value) =>
-                              setJobField(job.id, 'files', value)
-                            }
-                            accent
-                          />
-                          <UploadArea
-                            label="Fotografias"
-                            description="Fotografias clínicas ou de apoio"
-                            accept="image/*"
-                            files={job.photos}
-                            onChange={(value) =>
-                              setJobField(job.id, 'photos', value)
-                            }
-                          />
-                        </div>
+                          }}
+                          className="text-[11px] font-semibold text-red-700"
+                        >
+                          Remover
+                        </button>
                       </div>
-                    )}
-                  </section>
-                )
-              })}
+                      {expanded && (
+                        <div className="space-y-6 border-t border-[var(--line)] p-6">
+                          <Field label="Tipo de trabalho">
+                            <Erro
+                              texto={
+                                erros[
+                                  'trabalhos[' + index + '].tipo_trabalho_id'
+                                ]
+                              }
+                            />
+                            <select
+                              value={job.typeId}
+                              onChange={(event) => {
+                                const type = tipos.find(
+                                  (item) => item.id === event.target.value,
+                                )
+                                setJobs((previous) =>
+                                  previous.map((item) =>
+                                    item.id === job.id
+                                      ? {
+                                          ...item,
+                                          typeId: event.target.value,
+                                          nature: type?.nature ?? '',
+                                        }
+                                      : item,
+                                  ),
+                                )
+                              }}
+                              className="w-full px-4 py-3.5 bg-[#FFFFFF] border border-[#D1D5DB] rounded-xl text-[13px] text-[#1F2937] focus:border-[#C9A227] focus:outline-none appearance-none"
+                            >
+                              <option value="">Selecionar tipo…</option>
+                              {tipos.map((type) => (
+                                <option key={type.id} value={type.id}>
+                                  {type.name}
+                                </option>
+                              ))}
+                            </select>
+                          </Field>
+                          {
+                            <>
+                              <Field label="Natureza">
+                                <select
+                                  aria-label="Natureza"
+                                  value={job.nature}
+                                  onChange={(event) =>
+                                    setJobField(
+                                      job.id,
+                                      'nature',
+                                      event.target.value as WorkNature,
+                                    )
+                                  }
+                                >
+                                  <option value="">Selecionar…</option>
+                                  <option value="fisico">Físico</option>
+                                  <option value="digital">Digital</option>
+                                </select>
+                                <Erro
+                                  texto={
+                                    erros['trabalhos[' + index + '].natureza']
+                                  }
+                                />
+                              </Field>
+                              <Field label="Odontograma">
+                                <Erro
+                                  texto={
+                                    erros['trabalhos[' + index + '].dentes']
+                                  }
+                                />
+                                <Odontogram
+                                  selected={job.teeth}
+                                  onChange={(value) =>
+                                    setJobField(job.id, 'teeth', value)
+                                  }
+                                />
+                              </Field>
+                              <Field label="Cor">
+                                <Erro
+                                  texto={erros['trabalhos[' + index + '].cor']}
+                                />
+                                <input
+                                  value={job.color}
+                                  onChange={(event) =>
+                                    setJobField(
+                                      job.id,
+                                      'color',
+                                      event.target.value,
+                                    )
+                                  }
+                                  placeholder="Ex: A2"
+                                  className="w-full px-4 py-3.5 bg-[#FFFFFF] border border-[#D1D5DB] rounded-xl text-[13px] text-[#1F2937] placeholder-[#9CA3AF] focus:border-[#C9A227] focus:outline-none"
+                                />
+                              </Field>
+                            </>
+                          }
+                          <Field label="Descrição do trabalho">
+                            <textarea
+                              value={job.description}
+                              onChange={(event) =>
+                                setJobField(
+                                  job.id,
+                                  'description',
+                                  event.target.value,
+                                )
+                              }
+                              placeholder="Especificações e indicações para este trabalho..."
+                              rows={4}
+                              className="w-full px-4 py-3.5 bg-[#FFFFFF] border border-[#D1D5DB] rounded-xl text-[13px] text-[#1F2937] placeholder-[#9CA3AF] focus:border-[#C9A227] focus:outline-none resize-none"
+                            />
+                          </Field>
+                          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                            <UploadArea
+                              label="Ficheiros"
+                              description="Selecione os ficheiros digitais"
+                              accept=".stl,.zip,.ply,.obj,.pdf,.jpg,.jpeg,.png,.heic,.webp"
+                              files={job.files}
+                              onChange={(value) =>
+                                setJobField(job.id, 'files', value)
+                              }
+                              accent
+                            />
+                            <UploadArea
+                              label="Fotografias"
+                              description="Fotografias clínicas ou de apoio"
+                              accept=".jpg,.jpeg,.png,.heic,.webp"
+                              files={job.photos}
+                              onChange={(value) =>
+                                setJobField(job.id, 'photos', value)
+                              }
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </section>
+                  )
+                })}
+              </fieldset>
             </div>
             <button
+              disabled={ocupado || !!idCriado}
               onClick={addJob}
               className="w-full py-3.5 bg-[#FFFFFF] border border-[#C9A227] text-[#8A6F14] text-[13px] font-semibold rounded-xl hover:bg-[#C9A227]/10 transition-colors"
             >
@@ -721,6 +906,7 @@ export default function ClinicDesktopNewOrder({
             </button>
             <div className="flex items-center justify-between pb-4">
               <button
+                disabled={ocupado || !!idCriado}
                 onClick={() => setStep(1)}
                 className="px-5 py-3 text-[13px] text-[#64748B] hover:text-[#1F2937]"
               >
@@ -728,10 +914,11 @@ export default function ClinicDesktopNewOrder({
               </button>
               <button
                 onClick={submitOrder}
-                disabled={jobs.some((job) => !job.typeId)}
+                disabled={ocupado}
                 className="disabled:opacity-50 px-8 py-3.5 bg-[#C9A227] text-[#1F2937] text-[14px] font-semibold rounded-xl disabled:opacity-50"
               >
-                Enviar Encomenda · {jobs.length} trabalho
+                {idCriado ? 'Reenviar anexos' : 'Enviar encomenda'} ·{' '}
+                {jobs.length} trabalho
                 {jobs.length !== 1 ? 's' : ''}
               </button>
             </div>

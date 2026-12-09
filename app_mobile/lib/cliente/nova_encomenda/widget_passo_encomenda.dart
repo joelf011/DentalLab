@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:app_mobile/comum/validacoes.dart';
 import 'package:app_mobile/comum/widgets/widget_campo_texto.dart';
 
+String? validarSexo(String? sexo) =>
+    sexo == null || sexo == 'M' || sexo == 'F' ? null : 'Selecione M ou F.';
+
 class PassoEncomenda extends StatefulWidget {
   const PassoEncomenda({
     super.key,
@@ -26,11 +29,14 @@ class PassoEncomenda extends StatefulWidget {
 }
 
 class _PassoEncomendaState extends State<PassoEncomenda> {
+  String? _validarNome(String? valor) =>
+      (valor?.trim().length ?? 0) > 150 ? 'Use até 150 caracteres.' : null;
+
   String? _validarIdade(String? valor) {
     if (valor == null || valor.trim().isEmpty) return null;
-    final idade = int.tryParse(valor.trim());
-    if (idade == null || idade < 0 || idade > 120) {
-      return 'Use uma idade de 0 a 120.';
+    final idade = int.tryParse(valor.trim(), radix: 10);
+    if (idade == null || idade < 0 || idade > 130) {
+      return 'Use uma idade de 0 a 130.';
     }
     return null;
   }
@@ -51,13 +57,14 @@ class _PassoEncomendaState extends State<PassoEncomenda> {
             etiqueta: 'Médico responsável',
             controlador: widget.medico,
             dica: 'Nome do médico responsável por esta encomenda',
-            validador: validarObrigatorio,
+            validador: (valor) =>
+                validarObrigatorio(valor) ?? _validarNome(valor),
           ),
           CampoTexto(
             etiqueta: 'Identificação',
             controlador: widget.identificacao,
             dica: 'Nome, referência ou código interno',
-            validador: validarObrigatorio,
+            validador: _validarNome,
           ),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -80,6 +87,7 @@ class _PassoEncomendaState extends State<PassoEncomenda> {
                     const SizedBox(height: 8),
                     DropdownButtonFormField<String>(
                       initialValue: widget.sexo,
+                      validator: validarSexo,
                       isExpanded: true,
                       hint: const Text('Selecionar…'),
                       // M | F, como na base de dados (sexo_paciente).

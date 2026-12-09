@@ -87,6 +87,10 @@ CREATE TRIGGER trg_utilizador_auditoria
     AFTER INSERT OR UPDATE OR DELETE ON utilizador
     FOR EACH ROW EXECUTE FUNCTION fn_trg_auditoria();
 
+CREATE TRIGGER trg_laboratorio_auditoria
+    AFTER INSERT OR UPDATE OR DELETE ON laboratorio
+    FOR EACH ROW EXECUTE FUNCTION fn_trg_auditoria();
+
 CREATE TRIGGER trg_cliente_auditoria
     AFTER INSERT OR UPDATE OR DELETE ON cliente
     FOR EACH ROW EXECUTE FUNCTION fn_trg_auditoria();

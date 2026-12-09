@@ -240,7 +240,7 @@ LEFT JOIN utilizador u               ON u.id = ea.responsavel_id;
 -- tipo_trabalho
 
 CREATE OR REPLACE VIEW vw_tipo_trabalho AS
-SELECT t.id, t.nome, t.descricao, t.ativo
+SELECT t.id, t.nome, t.descricao, t.ativo, t.natureza
 FROM tipo_trabalho t;
 
 
@@ -473,3 +473,9 @@ LEFT JOIN LATERAL (
 WHERE COALESCE(u.ativo, true) = true
   AND u.cliente_id IS NULL
 ORDER BY u.nome;
+
+
+-- Dados do laboratório (uma só linha)
+CREATE OR REPLACE VIEW vw_laboratorio AS
+SELECT id, nome, nif, morada, telefone, email, apresentacao
+FROM laboratorio;

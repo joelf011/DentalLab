@@ -114,7 +114,9 @@ CREATE TABLE tipo_trabalho (
     id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     nome       VARCHAR(100) NOT NULL UNIQUE,
     descricao  TEXT,
-    ativo      BOOLEAN      NOT NULL DEFAULT TRUE
+    ativo      BOOLEAN      NOT NULL DEFAULT TRUE,
+    natureza   VARCHAR(10)  NOT NULL DEFAULT 'FISICO',
+    CONSTRAINT ck_tipo_trabalho_natureza CHECK (natureza IN ('FISICO', 'DIGITAL'))
 );
 
 CREATE TABLE etapa (
@@ -369,6 +371,19 @@ CREATE INDEX ix_alteracao_cliente_cliente ON alteracao_cliente (cliente_id);
 CREATE UNIQUE INDEX uq_alteracao_cliente_pendente ON alteracao_cliente (cliente_id)
     WHERE estado = 'pendente';
 
+CREATE TABLE laboratorio (
+    id           SMALLINT     PRIMARY KEY DEFAULT 1,
+    nome         VARCHAR(150) NOT NULL,
+    nif          VARCHAR(9),
+    morada       VARCHAR(255),
+    telefone     VARCHAR(20),
+    email        VARCHAR(254),
+    apresentacao TEXT,
+    CONSTRAINT ck_laboratorio_id CHECK (id = 1),
+    CONSTRAINT ck_laboratorio_nif CHECK (nif ~ '^[0-9]{9}$'),
+    CONSTRAINT ck_laboratorio_email CHECK (email ~ '^[^[:space:]@]+@[^[:space:]@.]+(\.[^[:space:]@.]+)+$')
+);
+
 
 -- #####################################################################
 -- 02_vistas.sql
@@ -616,7 +631,7 @@ LEFT JOIN utilizador u               ON u.id = ea.responsavel_id;
 -- tipo_trabalho
 
 CREATE OR REPLACE VIEW vw_tipo_trabalho AS
-SELECT t.id, t.nome, t.descricao, t.ativo
+SELECT t.id, t.nome, t.descricao, t.ativo, t.natureza
 FROM tipo_trabalho t;
 
 
@@ -849,6 +864,12 @@ LEFT JOIN LATERAL (
 WHERE COALESCE(u.ativo, true) = true
   AND u.cliente_id IS NULL
 ORDER BY u.nome;
+
+
+-- Dados do laboratório (uma só linha)
+CREATE OR REPLACE VIEW vw_laboratorio AS
+SELECT id, nome, nif, morada, telefone, email, apresentacao
+FROM laboratorio;
 
 
 -- #####################################################################
@@ -1696,12 +1717,14 @@ $BODY$;
 -- CREATE, UPDATE e DELETE; devolve o id do registo afetado.
 -- Em UPDATE, os parâmetros a NULL mantêm o valor atual.
 -- DELETE desativa o tipo (ativo = FALSE); UPDATE com p_ativo = TRUE reativa-o.
+DROP FUNCTION IF EXISTS public.fn_tipo_trabalho_crud(character varying, bigint, character varying, text, boolean);
 CREATE OR REPLACE FUNCTION public.fn_tipo_trabalho_crud(
     p_operacao  character varying,
     p_id        bigint,
     p_nome      character varying DEFAULT NULL,
     p_descricao text              DEFAULT NULL,
-    p_ativo     boolean           DEFAULT NULL)
+    p_ativo     boolean           DEFAULT NULL,
+    p_natureza  character varying DEFAULT NULL)
 RETURNS bigint
 LANGUAGE 'plpgsql'
 AS $BODY$
@@ -1732,14 +1755,16 @@ BEGIN
             RAISE EXCEPTION 'Tem de indicar o nome do tipo de trabalho';
         END IF;
 
-        INSERT INTO tipo_trabalho(nome, descricao) VALUES (p_nome, p_descricao)
+        INSERT INTO tipo_trabalho(nome, descricao, natureza)
+        VALUES (p_nome, p_descricao, COALESCE(upper(p_natureza), 'FISICO'))
         RETURNING id INTO v_id;
 
     ELSIF v_operacao = 'UPDATE' THEN
         UPDATE tipo_trabalho
         SET nome      = COALESCE(p_nome, nome),
             descricao = COALESCE(p_descricao, descricao),
-            ativo     = COALESCE(p_ativo, ativo)
+            ativo     = COALESCE(p_ativo, ativo),
+            natureza  = COALESCE(upper(p_natureza), natureza)
         WHERE id = p_id;
         v_id := p_id;
 
@@ -1842,6 +1867,7 @@ DECLARE
     v_id       bigint;
     n          integer;
     i          integer;
+    v_natureza_tipo tipo_trabalho.natureza%TYPE;
 BEGIN
     IF v_operacao IN ('UPDATE', 'DELETE') THEN
         SELECT count(*) INTO n FROM trabalho WHERE id = p_id AND eliminado_em IS NULL;
@@ -1852,8 +1878,8 @@ BEGIN
     END IF;
 
     IF v_operacao = 'CREATE' THEN
-        IF p_ordem_trabalho_id IS NULL OR p_tipo_trabalho_id IS NULL OR p_natureza IS NULL THEN
-            RAISE EXCEPTION 'Tem de indicar a ordem, o tipo de trabalho e a natureza';
+        IF p_ordem_trabalho_id IS NULL OR p_tipo_trabalho_id IS NULL THEN
+            RAISE EXCEPTION 'Tem de indicar a ordem e o tipo de trabalho';
         END IF;
 
         IF p_dentes IS NULL OR array_length(p_dentes, 1) IS NULL THEN
@@ -1867,13 +1893,14 @@ BEGIN
                 USING ERRCODE = 'no_data_found';
         END IF;
 
-        SELECT count(*) INTO n FROM tipo_trabalho WHERE id = p_tipo_trabalho_id AND ativo;
-        IF n = 0 THEN
+        SELECT natureza INTO v_natureza_tipo
+        FROM tipo_trabalho WHERE id = p_tipo_trabalho_id AND ativo;
+        IF NOT FOUND THEN
             RAISE EXCEPTION 'O tipo de trabalho % não existe ou está inativo', p_tipo_trabalho_id;
         END IF;
 
         INSERT INTO trabalho(ordem_trabalho_id, tipo_trabalho_id, natureza, cor)
-        VALUES (p_ordem_trabalho_id, p_tipo_trabalho_id, upper(p_natureza), p_cor)
+        VALUES (p_ordem_trabalho_id, p_tipo_trabalho_id, COALESCE(upper(p_natureza), v_natureza_tipo), p_cor)
         RETURNING id INTO v_id;
 
         -- cópia das etapas do tipo de trabalho (regra do modelo físico)
@@ -2066,6 +2093,97 @@ BEGIN
     END IF;
 
     RETURN v_id;
+END;
+$BODY$;
+
+-- Os parâmetros a NULL deixam os campos atuais por alterar.
+CREATE OR REPLACE FUNCTION public.fn_atualizar_laboratorio(
+    p_nome         character varying DEFAULT NULL,
+    p_nif          character varying DEFAULT NULL,
+    p_morada       character varying DEFAULT NULL,
+    p_telefone     character varying DEFAULT NULL,
+    p_email        character varying DEFAULT NULL,
+    p_apresentacao text              DEFAULT NULL)
+RETURNS smallint
+LANGUAGE 'plpgsql'
+AS $BODY$
+DECLARE
+    v_id smallint;
+BEGIN
+    IF p_nif IS NOT NULL AND p_nif !~ '^[0-9]{9}$' THEN
+        RAISE EXCEPTION 'O NIF do laboratório tem de ter 9 algarismos';
+    END IF;
+
+    IF p_email IS NOT NULL
+       AND (length(p_email) > 254 OR p_email !~ '^[^[:space:]@]+@[^[:space:]@.]+(\.[^[:space:]@.]+)+$') THEN
+        RAISE EXCEPTION 'Indique um email válido para o laboratório';
+    END IF;
+
+    UPDATE laboratorio
+    SET nome         = COALESCE(p_nome, nome),
+        nif          = COALESCE(p_nif, nif),
+        morada       = COALESCE(p_morada, morada),
+        telefone     = COALESCE(p_telefone, telefone),
+        email        = COALESCE(p_email, email),
+        apresentacao = COALESCE(p_apresentacao, apresentacao)
+    WHERE id = 1
+    RETURNING id INTO v_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Os dados do laboratório não existem'
+            USING ERRCODE = 'no_data_found';
+    END IF;
+
+    RETURN v_id;
+END;
+$BODY$;
+
+-- O cliente e o autor são determinados pela API a partir da sessão.
+-- Os erros dos CRUD propagam-se ao chamador e anulam toda a encomenda.
+CREATE OR REPLACE FUNCTION public.fn_criar_encomenda(
+    p_cliente_id              bigint,
+    p_criado_por              bigint,
+    p_nome_medico_responsavel character varying,
+    p_nome_paciente           character varying DEFAULT NULL,
+    p_sexo_paciente           character         DEFAULT NULL,
+    p_idade_paciente          smallint          DEFAULT NULL,
+    p_data_proxima_consulta   date              DEFAULT NULL,
+    p_observacoes             text              DEFAULT NULL,
+    p_trabalhos               jsonb             DEFAULT NULL)
+RETURNS bigint
+LANGUAGE plpgsql
+AS $BODY$
+DECLARE
+    v_ordem bigint;
+    v_trabalho record;
+BEGIN
+    IF jsonb_typeof(p_trabalhos) IS DISTINCT FROM 'array' OR p_trabalhos = '[]'::jsonb THEN
+        RAISE EXCEPTION 'Tem de indicar pelo menos um trabalho';
+    END IF;
+
+    v_ordem := fn_ordem_trabalho_crud('CREATE', NULL,
+        p_cliente_id              => p_cliente_id,
+        p_criado_por              => p_criado_por,
+        p_nome_medico_responsavel => p_nome_medico_responsavel,
+        p_nome_paciente           => p_nome_paciente,
+        p_sexo_paciente           => p_sexo_paciente,
+        p_idade_paciente          => p_idade_paciente,
+        p_data_proxima_consulta   => p_data_proxima_consulta,
+        p_observacoes             => p_observacoes);
+
+    FOR v_trabalho IN
+        SELECT * FROM jsonb_to_recordset(p_trabalhos) AS t(
+            tipo_trabalho_id bigint, natureza varchar, cor varchar, dentes smallint[])
+    LOOP
+        PERFORM fn_trabalho_crud('CREATE', NULL,
+            p_ordem_trabalho_id => v_ordem,
+            p_tipo_trabalho_id  => v_trabalho.tipo_trabalho_id,
+            p_natureza          => v_trabalho.natureza,
+            p_cor               => v_trabalho.cor,
+            p_dentes            => v_trabalho.dentes);
+    END LOOP;
+
+    RETURN v_ordem;
 END;
 $BODY$;
 
@@ -2635,6 +2753,10 @@ CREATE TRIGGER trg_utilizador_auditoria
     AFTER INSERT OR UPDATE OR DELETE ON utilizador
     FOR EACH ROW EXECUTE FUNCTION fn_trg_auditoria();
 
+CREATE TRIGGER trg_laboratorio_auditoria
+    AFTER INSERT OR UPDATE OR DELETE ON laboratorio
+    FOR EACH ROW EXECUTE FUNCTION fn_trg_auditoria();
+
 CREATE TRIGGER trg_cliente_auditoria
     AFTER INSERT OR UPDATE OR DELETE ON cliente
     FOR EACH ROW EXECUTE FUNCTION fn_trg_auditoria();
@@ -3059,5 +3181,52 @@ WHERE c.designacao = 'Administrador';
 UPDATE utilizador
 SET aprovado_por = id, data_aprovacao = now()
 WHERE lower(email) = 'admin@dentallab.local';
+
+INSERT INTO laboratorio (nome) VALUES ('Laboratório Catarina Domingos');
+
+-- Catálogo de frontend/web/src/laboratoryCatalog.ts.
+-- As etapas comuns são partilhadas, mas cada tipo guarda a sua própria sequência.
+DO $$
+DECLARE
+    v_unitaria text[] := ARRAY['Receção', 'Análise Técnica', 'Enceramento', 'Fundição / Fresagem',
+                               'Acabamento', 'Controlo de Qualidade', 'Embalagem / Expedição'];
+    v_digital text[] := ARRAY['Receção de Ficheiros', 'Modelação CAD', 'Revisão / Aprovação',
+                              'Fresagem', 'Acabamento Digital', 'Expedição'];
+    v_removivel text[] := ARRAY['Receção', 'Gesso', 'Estrutura Metálica', 'Montagem de Dentes',
+                                'Prova', 'Acabamento', 'Expedição'];
+    v_tipo record;
+    v_id bigint;
+    v_etapas bigint[];
+BEGIN
+    INSERT INTO etapa (nome)
+    SELECT DISTINCT nome FROM unnest(v_unitaria || v_digital || v_removivel) AS e(nome)
+    ORDER BY nome
+    ON CONFLICT (nome) DO NOTHING;
+
+    FOR v_tipo IN
+        SELECT * FROM (VALUES
+            ('Coroa',                    'FISICO',  v_unitaria),
+            ('Ponte',                    'FISICO',  v_unitaria),
+            ('Guia Cirúrgico',           'DIGITAL', v_digital),
+            ('Prótese Parcial Removível','FISICO',  v_removivel),
+            ('Faceta',                   'FISICO',  v_unitaria),
+            ('Onlay / Inlay',            'FISICO',  v_unitaria),
+            ('Prótese Total',            'FISICO',  v_removivel),
+            ('Planeamento Digital DSD',  'DIGITAL', v_digital),
+            ('Mock-up Digital',          'DIGITAL', v_digital)
+        ) AS tipos(nome, natureza, etapas)
+    LOOP
+        INSERT INTO tipo_trabalho (nome, natureza) VALUES (v_tipo.nome, v_tipo.natureza)
+        ON CONFLICT (nome) DO UPDATE SET natureza = EXCLUDED.natureza
+        RETURNING id INTO v_id;
+
+        SELECT array_agg(e.id ORDER BY lista.ordem) INTO v_etapas
+        FROM unnest(v_tipo.etapas) WITH ORDINALITY AS lista(nome, ordem)
+        JOIN etapa e ON e.nome = lista.nome;
+
+        CALL pr_definir_etapas_tipo_trabalho(v_id, v_etapas);
+    END LOOP;
+END;
+$$;
 
 COMMIT;

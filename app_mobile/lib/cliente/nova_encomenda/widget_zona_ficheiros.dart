@@ -1,3 +1,4 @@
+import 'package:app_mobile/cliente/dados/encomenda_nova.dart';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
@@ -13,9 +14,8 @@ class ZonaFicheiros extends StatefulWidget {
   });
 
   final bool fotografias;
-  // Caminho (ou URI na web) e nome apresentado ao utilizador.
-  final Map<String, String> ficheiros;
-  final ValueChanged<Map<String, String>> aoMudar;
+  final Map<String, Anexo> ficheiros;
+  final ValueChanged<Map<String, Anexo>> aoMudar;
 
   @override
   State<ZonaFicheiros> createState() => _ZonaFicheirosState();
@@ -24,36 +24,49 @@ class ZonaFicheiros extends StatefulWidget {
 class _ZonaFicheirosState extends State<ZonaFicheiros> {
   bool _aEscolher = false;
 
+  String? _erro;
+
   Future<void> _escolher() async {
-    setState(() => _aEscolher = true);
+    setState(() {
+      _aEscolher = true;
+      _erro = null;
+    });
     try {
-      final novos = <String, String>{};
+      final novos = <String, Anexo>{};
+      final erros = <String>[];
       if (widget.fotografias) {
-        final imagens = await ImagePicker().pickMultiImage();
-        for (final imagem in imagens) {
-          novos[imagem.path] = imagem.name;
+        for (final imagem in await ImagePicker().pickMultiImage()) {
+          final erro = validarAnexo(imagem.name, await imagem.length());
+          if (erro != null) {
+            erros.add(erro);
+            continue;
+          }
+          novos[imagem.path] = Anexo(imagem.name, await imagem.readAsBytes());
         }
       } else {
         final ficheiros = await FilePicker.pickFiles(
           type: FileType.custom,
-          allowedExtensions: ['stl', 'zip'],
+          allowedExtensions: extensoesAnexo,
         );
-        for (final ficheiro in ficheiros) {
-          final extensao = ficheiro.extension?.toLowerCase();
-          if (extensao == 'stl' || extensao == 'zip') {
-            novos[ficheiro.path ?? ficheiro.uri.toString()] = ficheiro.name;
+        for (final f in ficheiros) {
+          final erro = validarAnexo(f.name, await f.length() ?? 0);
+          if (erro != null) {
+            erros.add(erro);
+            continue;
           }
+          final bytes = await f.readAsBytes();
+          if (bytes.length > limiteAnexo) {
+            erros.add('${f.name} excede 50 MB.');
+            continue;
+          }
+          novos[f.uri.toString()] = Anexo(f.name, bytes);
         }
       }
-      if (!mounted || novos.isEmpty) return;
-      widget.aoMudar({...widget.ficheiros, ...novos});
-    } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Não foi possível abrir o seletor. Tente novamente.'),
-        ),
-      );
+      if (novos.isNotEmpty) widget.aoMudar({...widget.ficheiros, ...novos});
+      if (erros.isNotEmpty) _erro = erros.join('\n');
+    } catch (_) {
+      _erro = 'Não foi possível ler os ficheiros. Tente novamente.';
     } finally {
       if (mounted) setState(() => _aEscolher = false);
     }
@@ -61,7 +74,7 @@ class _ZonaFicheirosState extends State<ZonaFicheiros> {
 
   @override
   Widget build(BuildContext context) {
-    final titulo = widget.fotografias ? 'Fotografias' : 'Ficheiros STL ou ZIP';
+    final titulo = widget.fotografias ? 'Fotografias' : 'Ficheiros';
     return Material(
       color: widget.fotografias ? CoresApp.superficie : CoresApp.douradoClaro,
       shape: RoundedRectangleBorder(
@@ -98,16 +111,18 @@ class _ZonaFicheirosState extends State<ZonaFicheiros> {
                 Text(
                   widget.fotografias
                       ? 'Adicione fotografias clínicas ou de apoio'
-                      : 'Selecione os ficheiros digitais',
+                      : 'STL, ZIP, PLY, OBJ, JPG, JPEG, PNG, HEIC, WEBP ou PDF · até 50 MB',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 12,
                     color: CoresApp.textoSuave,
                   ),
                 ),
+                if (_erro != null)
+                  Text(_erro!, style: const TextStyle(color: CoresApp.erro)),
                 for (final nome in widget.ficheiros.values)
                   Text(
-                    nome,
+                    nome.nome,
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 12),
                   ),

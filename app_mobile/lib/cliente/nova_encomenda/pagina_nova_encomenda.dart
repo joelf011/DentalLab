@@ -33,6 +33,10 @@ class _PaginaNovaEncomendaState extends State<PaginaNovaEncomenda> {
   String? _sexo;
   int _passo = 1;
   bool _aEnviar = false;
+  bool _validar = false;
+  EnvioEncomenda _envio = EnvioEncomenda();
+  String? _erro;
+
   int? _numero; // número da encomenda enviada
   EncomendaNova? _encomendaEnviada;
 
@@ -58,6 +62,10 @@ class _PaginaNovaEncomendaState extends State<PaginaNovaEncomenda> {
   void _verEncomendas() => context.pop(true);
 
   void _voltar() {
+    if (_envio.id != null) {
+      _verEncomendas();
+      return;
+    }
     if (_passo == 1) {
       _cancelar();
     } else {
@@ -94,7 +102,12 @@ class _PaginaNovaEncomendaState extends State<PaginaNovaEncomenda> {
   }
 
   Future<void> _enviar() async {
-    if (_aEnviar || _trabalhos.any((trabalho) => trabalho.tipo == null)) return;
+    if (_aEnviar) return;
+    setState(() {
+      _validar = true;
+      _erro = null;
+    });
+    if (_trabalhos.isEmpty || _trabalhos.any((t) => !t.valido)) return;
     FocusScope.of(context).unfocus();
     // A clínica é a de quem tem sessão: o servidor sabe quem é.
     final encomenda = EncomendaNova(
@@ -111,21 +124,15 @@ class _PaginaNovaEncomendaState extends State<PaginaNovaEncomenda> {
     );
     setState(() => _aEnviar = true);
     try {
-      final numero = await _servidor.enviarEncomenda(encomenda);
+      final numero = await _servidor.enviarEncomenda(encomenda, envio: _envio);
       if (!mounted) return;
       setState(() {
         _numero = numero;
         _encomendaEnviada = encomenda;
       });
-    } catch (_) {
+    } catch (erro) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Não foi possível enviar a encomenda. Tente novamente.',
-          ),
-        ),
-      );
+      setState(() => _erro = erro.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => _aEnviar = false);
     }
@@ -139,6 +146,9 @@ class _PaginaNovaEncomendaState extends State<PaginaNovaEncomenda> {
       _sexo = null;
       _passo = 1;
       _numero = null;
+      _validar = false;
+      _erro = null;
+      _envio = EnvioEncomenda();
       _encomendaEnviada = null;
       _trabalhos
         ..clear()
@@ -171,6 +181,7 @@ class _PaginaNovaEncomendaState extends State<PaginaNovaEncomenda> {
               FormularioTrabalho(
                 key: ObjectKey(trabalho),
                 numero: indice + 1,
+                validar: _validar,
                 trabalho: trabalho,
                 tipos: snapshot.data!,
                 aoMudar: _atualizarTrabalhos,
@@ -190,8 +201,7 @@ class _PaginaNovaEncomendaState extends State<PaginaNovaEncomenda> {
   @override
   Widget build(BuildContext context) {
     final enviada = _numero != null;
-    final podeEnviar =
-        !_aEnviar && _trabalhos.every((trabalho) => trabalho.tipo != null);
+    final podeEnviar = !_aEnviar && _trabalhos.isNotEmpty;
     return PopScope<bool>(
       canPop: !_aEnviar && (_passo == 1 || enviada),
       onPopInvokedWithResult: _aoVoltar,
@@ -223,7 +233,9 @@ class _PaginaNovaEncomendaState extends State<PaginaNovaEncomenda> {
                 actions: [
                   IconButton(
                     tooltip: 'Cancelar',
-                    onPressed: _aEnviar ? null : _cancelar,
+                    onPressed: _aEnviar
+                        ? null
+                        : (_envio.id == null ? _cancelar : _verEncomendas),
                     icon: const Icon(Icons.close),
                   ),
                 ],
@@ -263,7 +275,7 @@ class _PaginaNovaEncomendaState extends State<PaginaNovaEncomenda> {
                     ),
                     Expanded(
                       child: AbsorbPointer(
-                        absorbing: _aEnviar,
+                        absorbing: _aEnviar || _envio.id != null,
                         child: SingleChildScrollView(
                           padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                           keyboardDismissBehavior:
@@ -281,6 +293,13 @@ class _PaginaNovaEncomendaState extends State<PaginaNovaEncomenda> {
                         ),
                       ),
                     ),
+                    if (_passo == 2 && _erro != null)
+                      Text(
+                        _envio.id == null
+                            ? _erro!
+                            : 'Encomenda ${_envio.id} criada. Falha nos anexos: $_erro',
+                        style: const TextStyle(color: CoresApp.erro),
+                      ),
                     Container(
                       width: double.infinity,
                       color: CoresApp.superficie,
@@ -300,6 +319,8 @@ class _PaginaNovaEncomendaState extends State<PaginaNovaEncomenda> {
                             : Text(
                                 _passo == 1
                                     ? 'Continuar'
+                                    : _envio.id != null
+                                    ? 'Reenviar anexos pendentes'
                                     : 'Enviar Encomenda · ${_trabalhos.length} ${_trabalhos.length == 1 ? 'trabalho' : 'trabalhos'}',
                               ),
                       ),

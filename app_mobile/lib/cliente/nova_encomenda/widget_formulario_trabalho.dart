@@ -11,6 +11,7 @@ class FormularioTrabalho extends StatefulWidget {
   const FormularioTrabalho({
     super.key,
     required this.numero,
+    required this.validar,
     required this.trabalho,
     required this.tipos,
     required this.aoMudar,
@@ -18,6 +19,7 @@ class FormularioTrabalho extends StatefulWidget {
   });
 
   final int numero;
+  final bool validar;
   final RascunhoTrabalho trabalho;
   final List<TipoTrabalho> tipos;
   final VoidCallback aoMudar;
@@ -52,6 +54,7 @@ class _FormularioTrabalhoState extends State<FormularioTrabalho> {
   void _guardarTexto() {
     widget.trabalho.cor = _cor.text;
     widget.trabalho.descricao = _descricao.text;
+    if (widget.validar) setState(() {});
   }
 
   void _alternar() => setState(() => _aberto = !_aberto);
@@ -63,6 +66,7 @@ class _FormularioTrabalhoState extends State<FormularioTrabalho> {
     if (id == null) return;
     setState(() {
       widget.trabalho.tipo = widget.tipos.firstWhere((tipo) => tipo.id == id);
+      widget.trabalho.natureza = widget.trabalho.tipo!.natureza;
     });
     widget.aoMudar();
   }
@@ -76,7 +80,7 @@ class _FormularioTrabalhoState extends State<FormularioTrabalho> {
     setState(() => widget.trabalho.dentes = dentes);
   }
 
-  void _mudarFicheiros(Map<String, String> ficheiros) {
+  void _mudarFicheiros(Map<String, Anexo> ficheiros) {
     setState(() {
       widget.trabalho.ficheiros
         ..clear()
@@ -84,7 +88,7 @@ class _FormularioTrabalhoState extends State<FormularioTrabalho> {
     });
   }
 
-  void _mudarFotografias(Map<String, String> fotografias) {
+  void _mudarFotografias(Map<String, Anexo> fotografias) {
     setState(() {
       widget.trabalho.fotografias
         ..clear()
@@ -156,7 +160,7 @@ class _FormularioTrabalhoState extends State<FormularioTrabalho> {
             ),
           ),
           Offstage(
-            offstage: !_aberto,
+            offstage: !_aberto && !(widget.validar && !widget.trabalho.valido),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
               child: Column(
@@ -166,7 +170,10 @@ class _FormularioTrabalhoState extends State<FormularioTrabalho> {
                   const Divider(),
                   DropdownButtonFormField<int>(
                     initialValue: widget.trabalho.tipo?.id,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
+                      errorText: widget.validar && widget.trabalho.tipo == null
+                          ? 'Selecione o tipo de trabalho.'
+                          : null,
                       labelText: 'Tipo de trabalho',
                     ),
                     hint: const Text('Selecionar tipo'),
@@ -182,8 +189,22 @@ class _FormularioTrabalhoState extends State<FormularioTrabalho> {
                   ),
                   // A natureza é de cada trabalho (trabalho.natureza).
                   DropdownButtonFormField<String>(
-                    initialValue: widget.trabalho.natureza,
-                    decoration: const InputDecoration(labelText: 'Natureza'),
+                    key: ValueKey(widget.trabalho.tipo?.id),
+                    initialValue:
+                        ['FISICO', 'DIGITAL'].contains(widget.trabalho.natureza)
+                        ? widget.trabalho.natureza
+                        : null,
+                    decoration: InputDecoration(
+                      labelText: 'Natureza',
+                      errorText:
+                          widget.validar &&
+                              ![
+                                'FISICO',
+                                'DIGITAL',
+                              ].contains(widget.trabalho.natureza)
+                          ? 'Selecione a natureza.'
+                          : null,
+                    ),
                     isExpanded: true,
                     items: const [
                       DropdownMenuItem(value: 'FISICO', child: Text('Físico')),
@@ -211,6 +232,11 @@ class _FormularioTrabalhoState extends State<FormularioTrabalho> {
                       ],
                     ),
                   ),
+                  if (widget.validar && widget.trabalho.dentes.isEmpty)
+                    const Text(
+                      'Selecione pelo menos um dente.',
+                      style: TextStyle(color: CoresApp.erro),
+                    ),
                   if (_odontogramaAberto)
                     Odontograma(
                       selecionados: widget.trabalho.dentes,
@@ -221,6 +247,11 @@ class _FormularioTrabalhoState extends State<FormularioTrabalho> {
                     controlador: _cor,
                     dica: 'Ex: A2',
                   ),
+                  if (widget.validar && widget.trabalho.cor.trim().length > 10)
+                    const Text(
+                      'Use até 10 caracteres.',
+                      style: TextStyle(color: CoresApp.erro),
+                    ),
                   CampoTexto(
                     etiqueta: 'Descrição do trabalho',
                     controlador: _descricao,
