@@ -14,6 +14,10 @@ Future<void> mostrarJanelaStandby(BuildContext context, Trabalho trabalho) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    backgroundColor: CoresApp.fundo,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
     builder: (context) => JanelaStandby(trabalho: trabalho),
   );
 }
@@ -118,26 +122,23 @@ class _JanelaStandbyState extends State<JanelaStandby> {
                   validador: _validarMotivo,
                 ),
                 const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: _aGuardar ? null : _fechar,
-                        child: const Text('Cancelar'),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _aGuardar ? null : _guardar,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: CoresApp.dourado,
+                      foregroundColor: CoresApp.superficie,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: _aGuardar ? null : _guardar,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: CoresApp.aviso,
-                          foregroundColor: CoresApp.superficie,
-                        ),
-                        child: const Text('Colocar em standby'),
-                      ),
+                    child: const Text(
+                      'Colocar em standby',
+                      style: TextStyle(fontWeight: FontWeight.bold),
                     ),
-                  ],
+                  ),
                 ),
               ],
             ),

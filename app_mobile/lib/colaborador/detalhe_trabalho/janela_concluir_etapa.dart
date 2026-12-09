@@ -20,6 +20,7 @@ Future<void> mostrarJanelaConcluirEtapa(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    backgroundColor: CoresApp.fundo,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
@@ -273,39 +274,23 @@ class _JanelaConcluirEtapaState extends State<JanelaConcluirEtapa> {
                 ],
                 const SizedBox(height: 24),
 
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: _aGuardar ? null : _fechar,
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        child: const Text('Cancelar'),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _aGuardar ? null : _guardar,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: CoresApp.dourado,
+                      foregroundColor: CoresApp.superficie,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: _aGuardar ? null : _guardar,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: CoresApp.sucesso,
-                          foregroundColor: CoresApp.superficie,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        child: Text(
-                          standby ? 'Colocar em standby' : 'Concluir Etapa',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ),
+                    child: Text(
+                      standby ? 'Colocar em standby' : 'Concluir Etapa',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
-                  ],
+                  ),
                 ),
                 const SizedBox(height: 20),
               ],
