@@ -1,14 +1,19 @@
 import ClientConversation from '../../components/ClientConversation'
 import OrderTimeline from '../../components/OrderTimeline'
-import { getClientEvents, useMockWorkState } from '../../mockWorkStore'
-import { useState } from 'react'
-import { WORK_ORDERS, type WorkOrder } from '../../data'
+import { useEffect, useState } from 'react'
 import { NatureBadge } from '../../components/ui'
+import { enderecoFicheiro, pedido } from '../../api'
+import {
+  formatarDia,
+  paraHistorico,
+  type FicheiroApi,
+  type OrdemApi,
+} from '../../conversoes'
 
 type DetailTab = 'resumo' | 'progresso' | 'informacao' | 'historico'
 
 interface ClinicDesktopOrderDetailProps {
-  orderId: string
+  orderId: string // id da ordem de trabalho
   clinicId: string
   onBack: () => void
 }
@@ -20,8 +25,18 @@ const TABS: { id: DetailTab; label: string }[] = [
   { id: 'historico', label: 'Histórico' },
 ]
 
-function getMacroState(status: WorkOrder['status']) {
-  if (status === 'concluido') {
+// O estado que a clínica vê, a partir do estado resumido da ordem (estado_cliente)
+function getMacroState(estadoCliente: OrdemApi['estado_cliente']) {
+  if (estadoCliente === 'Rejeitado') {
+    return {
+      label: 'Rejeitado',
+      percentage: 100,
+      badge: 'text-red-800 bg-red-50',
+      dot: 'bg-red-500',
+      bar: 'bg-red-500',
+    }
+  }
+  if (estadoCliente === 'Concluído') {
     return {
       label: 'Concluído',
       percentage: 100,
@@ -30,7 +45,7 @@ function getMacroState(status: WorkOrder['status']) {
       bar: 'bg-emerald-500',
     }
   }
-  if (status === 'por_receber' || status === 'encaminhado') {
+  if (estadoCliente === 'Iniciar') {
     return {
       label: 'Iniciar',
       percentage: 10,
@@ -229,25 +244,49 @@ export default function ClinicDesktopOrderDetail({
   clinicId,
   onBack,
 }: ClinicDesktopOrderDetailProps) {
-  useMockWorkState()
   const [activeTab, setActiveTab] = useState<DetailTab>('resumo')
-  const order = WORK_ORDERS.find(
-    (item) => item.id === orderId && item.clienteId === clinicId,
-  )
+  const [order, setOrder] = useState<OrdemApi | null>(null)
+  const [ficheiros, setFicheiros] = useState<FicheiroApi[]>([])
+  const [erro, setErro] = useState('')
 
-  if (!order) {
+  // GET /ordens/:id (com os trabalhos) e GET /ordens/:id/ficheiros.
+  // Uma ordem de outra clínica dá 404: a mensagem da API aparece no lugar do detalhe.
+  useEffect(() => {
+    Promise.all([
+      pedido<OrdemApi>('GET', `/ordens/${orderId}`),
+      pedido<FicheiroApi[]>('GET', `/ordens/${orderId}/ficheiros`),
+    ])
+      .then(([ordem, lista]) => {
+        setOrder(ordem)
+        setFicheiros(lista)
+      })
+      .catch((causa: Error) => setErro(causa.message))
+  }, [orderId])
+
+  if (erro || !order) {
     return (
-      <div className="flex-1 flex items-center justify-center">
-        <p className="text-[13px] text-[#64748B]">Encomenda não encontrada.</p>
+      <div className="flex-1 flex flex-col items-center justify-center gap-4 p-7">
+        <p
+          role={erro ? 'alert' : undefined}
+          className="text-[13px] text-[#64748B] text-center"
+        >
+          {erro || 'A carregar a encomenda…'}
+        </p>
+        <button
+          onClick={onBack}
+          className="text-[12px] text-[#8A6F14] hover:underline"
+        >
+          ← Voltar às encomendas
+        </button>
       </div>
     )
   }
 
-  const macroState = getMacroState(order.status)
-  const deadline = new Date(order.prazo).toLocaleDateString('pt-PT', {
-    day: '2-digit',
-    month: '2-digit',
-  })
+  const macroState = getMacroState(order.estado_cliente)
+  const deadline = order.prazo_entrega
+    ? formatarDia(order.prazo_entrega)
+    : 'A definir'
+  const tipos = order.trabalhos.map((t) => t.tipo_trabalho).join(', ')
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -263,13 +302,13 @@ export default function ClinicDesktopOrderDetail({
             </button>
 
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-              <div className="flex items-center gap-4 min-w-0">
+              <div className="flex items-center gap-4 min-w-0 flex-wrap">
                 <div>
                   <p className="text-[10px] font-mono text-[#64748B] uppercase tracking-wider">
                     Encomenda
                   </p>
                   <p className="text-[22px] font-serif text-[#1F2937] mt-0.5">
-                    {order.ref}
+                    {order.referencia}
                   </p>
                 </div>
                 <span
@@ -287,8 +326,8 @@ export default function ClinicDesktopOrderDetail({
                   <p className="text-[10px] font-mono text-[#6B7280] uppercase tracking-wider">
                     Tipo de Trabalho
                   </p>
-                  <p className="text-[13px] font-medium text-[#1F2937] mt-0.5">
-                    {order.tipoName}
+                  <p className="text-[13px] font-medium text-[#1F2937] mt-0.5 break-words">
+                    {tipos || '—'}
                   </p>
                 </div>
                 <div className="h-8 w-px bg-[#E5E7EB] hidden sm:block" />
@@ -320,38 +359,147 @@ export default function ClinicDesktopOrderDetail({
 
         <div className="px-5 md:px-7 py-7 max-w-[1280px]">
           {activeTab === 'resumo' && (
-            <div className="grid grid-cols-1 xl:grid-cols-[minmax(360px,0.8fr)_minmax(0,1.2fr)] gap-5 items-start">
-              <SummaryCard title="Detalhes Médicos">
-                <div className="grid grid-cols-2 gap-x-8 gap-y-6">
-                  <DataField label="Médico" value={order.medico} />
-                  <DataField
-                    label="Identificação"
-                    value={order.identificadorPaciente}
-                    mono
-                  />
-                  <DataField label="Idade" value={`${order.idade} anos`} />
-                  <DataField
-                    label="Sexo"
-                    value={order.sexo === 'M' ? 'Masculino' : 'Feminino'}
-                  />
-                  <DataField label="Material" value={order.material} />
-                  <DataField label="Cor" value={order.cor} />
-                  <DataField label="Prazo" value={deadline} mono />
-                </div>
-              </SummaryCard>
+            <div className="grid grid-cols-1 xl:grid-cols-[minmax(320px,0.8fr)_minmax(0,1.2fr)] gap-5 items-start">
+              <div className="space-y-5 min-w-0">
+                <SummaryCard title="Detalhes Médicos">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6">
+                    <DataField
+                      label="Médico"
+                      value={order.nome_medico_responsavel}
+                    />
+                    <DataField
+                      label="Paciente"
+                      value={order.nome_paciente ?? ''}
+                      mono
+                    />
+                    <DataField
+                      label="Idade"
+                      value={
+                        order.idade_paciente !== null
+                          ? `${order.idade_paciente} anos`
+                          : ''
+                      }
+                    />
+                    <DataField
+                      label="Sexo"
+                      value={
+                        order.sexo_paciente === 'M'
+                          ? 'Masculino'
+                          : order.sexo_paciente === 'F'
+                            ? 'Feminino'
+                            : ''
+                      }
+                    />
+                    <DataField
+                      label="Próxima consulta"
+                      value={
+                        order.data_proxima_consulta
+                          ? formatarDia(order.data_proxima_consulta)
+                          : ''
+                      }
+                    />
+                    <DataField label="Prazo" value={deadline} mono />
+                  </div>
+                  {order.observacoes && (
+                    <div className="mt-6 pt-5 border-t border-[#E5E7EB]">
+                      <p className="text-[10px] font-mono text-[#6B7280] uppercase tracking-wider mb-1">
+                        Observações
+                      </p>
+                      <p className="text-[13px] text-[#475569] leading-relaxed whitespace-pre-wrap break-words">
+                        {order.observacoes}
+                      </p>
+                    </div>
+                  )}
+                  {(order.motivo_rejeicao ||
+                    (order.estado === 'Em espera' && order.motivo_espera)) && (
+                    <div className="mt-6 pt-5 border-t border-[#E5E7EB]">
+                      <p className="text-[10px] font-mono text-[#6B7280] uppercase tracking-wider mb-1">
+                        {order.motivo_rejeicao
+                          ? 'Motivo da rejeição'
+                          : 'Motivo da espera'}
+                      </p>
+                      <p className="text-[13px] text-[#475569] break-words">
+                        {order.motivo_rejeicao ?? order.motivo_espera}
+                      </p>
+                    </div>
+                  )}
+                </SummaryCard>
 
-              <SummaryCard title="Descrição e Odontograma">
-                <div className="flex items-center gap-2 mb-5">
-                  <NatureBadge natureza={order.natureza} />
-                  <span className="text-[12px] text-[#475569]">
-                    {order.tipoName}
-                  </span>
-                </div>
-                <p className="text-[13px] text-[#475569] leading-relaxed mb-6">
-                  {order.descricao}
-                </p>
-                <VisualOdontogram selectedTeeth={order.dentes} />
-              </SummaryCard>
+                <SummaryCard title="Ficheiros">
+                  {ficheiros.length === 0 ? (
+                    <p className="text-[13px] text-[#64748B]">
+                      Esta encomenda não tem ficheiros.
+                    </p>
+                  ) : (
+                    <ul className="divide-y divide-[#E5E7EB]">
+                      {ficheiros.map((ficheiro) => (
+                        <li
+                          key={ficheiro.id}
+                          className="flex items-center justify-between gap-3 py-2.5"
+                        >
+                          <div className="min-w-0">
+                            <a
+                              href={enderecoFicheiro(ficheiro.id)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="block text-[13px] text-[#8A6F14] hover:underline truncate"
+                            >
+                              {ficheiro.nome}
+                            </a>
+                            <p className="text-[11px] text-[#64748B]">
+                              {ficheiro.tipo} · {ficheiro.carregado_por} ·{' '}
+                              {new Date(
+                                ficheiro.data_carregamento,
+                              ).toLocaleDateString('pt-PT')}
+                            </p>
+                          </div>
+                          <a
+                            href={enderecoFicheiro(ficheiro.id)}
+                            download={ficheiro.nome}
+                            className="flex-shrink-0 text-[11px] font-semibold text-[#8A6F14] hover:underline"
+                          >
+                            Descarregar
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </SummaryCard>
+              </div>
+
+              <div className="space-y-5 min-w-0">
+                {order.trabalhos.map((trabalho, indice) => (
+                  <SummaryCard
+                    key={trabalho.id}
+                    title={
+                      order.trabalhos.length > 1
+                        ? `Trabalho ${indice + 1} de ${order.trabalhos.length}`
+                        : 'Trabalho e Odontograma'
+                    }
+                  >
+                    <div className="flex items-center gap-2 mb-5 flex-wrap">
+                      <NatureBadge
+                        natureza={
+                          trabalho.natureza === 'DIGITAL' ? 'digital' : 'fisico'
+                        }
+                      />
+                      <span className="text-[12px] text-[#475569]">
+                        {trabalho.tipo_trabalho}
+                      </span>
+                      {trabalho.cor && (
+                        <span className="text-[12px] font-mono text-[#475569]">
+                          · Cor {trabalho.cor}
+                        </span>
+                      )}
+                    </div>
+                    <div className="overflow-x-auto">
+                      <div className="min-w-[480px]">
+                        <VisualOdontogram selectedTeeth={trabalho.dentes} />
+                      </div>
+                    </div>
+                  </SummaryCard>
+                ))}
+              </div>
             </div>
           )}
 
@@ -389,12 +537,15 @@ export default function ClinicDesktopOrderDetail({
 
           {activeTab === 'informacao' && (
             <div className="max-w-5xl">
-              <ClientConversation workId={order.id} clinicId={clinicId} />
+              <ClientConversation
+                workId={String(order.id)}
+                clinicId={clinicId}
+              />
             </div>
           )}
           {activeTab === 'historico' && (
             <SummaryCard title="Histórico da Encomenda">
-              <OrderTimeline events={getClientEvents(order.id)} />
+              <OrderTimeline events={paraHistorico(order)} />
             </SummaryCard>
           )}
         </div>

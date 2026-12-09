@@ -4,6 +4,7 @@ import type {
   Cliente,
   Colaborador,
   StepStatus,
+  TimelineEvent,
   User,
   UserRole,
   WorkOrder,
@@ -240,6 +241,8 @@ export function paraWorkOrder(trabalho: TrabalhoApi): WorkOrder {
     criadoEm: trabalho.data_criacao,
     processId: '',
     steps: trabalho.etapas.map(paraEtapa),
+    ordemId: String(trabalho.ordem_trabalho_id),
+    estadoOrdem: trabalho.estado_ordem,
   }
 }
 
@@ -270,6 +273,8 @@ export function paraWorkOrders(ordem: OrdemApi): WorkOrder[] {
     criadoEm: ordem.data_criacao,
     processId: '',
     steps: [],
+    ordemId: String(ordem.id),
+    estadoOrdem: ordem.estado,
   }))
 }
 
@@ -318,4 +323,118 @@ export function paraWorkType(tipo: TipoTrabalhoApi): WorkType {
     name: tipo.nome,
     nature: 'fisico',
   }
+}
+
+// ─── Ordens: painel, mudanças de estado e histórico ──────────────────────────
+
+// Os números do painel do laboratório (GET /ordens/resumo, vista vw_resumo_ordens)
+export interface ResumoOrdensApi {
+  por_receber: number // "Em avaliação"
+  em_producao: number // "Por iniciar", "Em processamento" ou "Em prova"
+  em_espera: number
+  concluidas_mes: number // concluídas ou entregues neste mês
+  perto_prazo: number // por acabar, com o prazo nos próximos 3 dias
+  atrasadas: number // por acabar, com o prazo já passado
+}
+
+// Uma pessoa do laboratório com a sua carga (GET /colaboradores)
+export interface ColaboradorCargaApi {
+  id: number
+  nome: string
+  cargo: string
+  ausente: boolean
+  etapas_em_curso: number | null
+  trabalhos_por_acabar: number | null
+  etapas_concluidas_mes: number | null
+  disponibilidade: 'Disponível' | 'Ocupado' | 'Ausente' | null
+}
+
+// Um ficheiro de uma ordem (GET /ordens/:id/ficheiros). Descarrega-se com enderecoFicheiro(id), do api.ts.
+export interface FicheiroApi {
+  id: number
+  ordem_trabalho_id: number | null
+  trabalho_id: number | null
+  tipo: 'STL' | 'Fotografia' | 'Documento' | 'Outro'
+  nome: string
+  carregado_por_id: number
+  carregado_por: string
+  data_carregamento: string
+}
+
+// Os estados para onde o laboratório pode mudar uma ordem, a partir do estado em que está.
+// São as mesmas regras do pr_mudar_estado_ordem (a BD recusa as outras com erro 409).
+// "Em avaliação" não está aqui: aceita-se (POST /ordens/:id/aceitar) ou rejeita-se.
+export const PROXIMOS_ESTADOS: Record<string, string[]> = {
+  'Por iniciar': ['Em processamento', 'Em espera'],
+  'Em processamento': ['Em espera', 'Em prova', 'Concluído'],
+  'Em espera': ['Por iniciar', 'Em processamento'],
+  'Em prova': ['Em processamento'],
+  Concluído: ['Entregue'],
+}
+
+// Estados que obrigam a indicar o motivo
+export const ESTADOS_COM_MOTIVO = ['Em espera', 'Rejeitado']
+
+// O histórico de uma ordem, a partir das suas datas (como a app faz em Encomenda.historico)
+export function paraHistorico(ordem: OrdemApi): TimelineEvent[] {
+  const workId = String(ordem.id)
+  const eventos: TimelineEvent[] = [
+    {
+      id: `${workId}-criada`,
+      workId,
+      type: 'criado',
+      description: 'Encomenda criada',
+      actor: ordem.criado_por,
+      date: ordem.data_criacao,
+    },
+  ]
+  if (ordem.data_aceitacao) {
+    eventos.push({
+      id: `${workId}-aceite`,
+      workId,
+      type: 'aceite',
+      description: ordem.prazo_entrega
+        ? `Aceite pelo laboratório, com prazo a ${formatarDia(ordem.prazo_entrega)}`
+        : 'Aceite pelo laboratório',
+      actor: ordem.aceite_por ?? 'Laboratório',
+      date: ordem.data_aceitacao,
+    })
+  }
+  if (ordem.data_inicio) {
+    eventos.push({
+      id: `${workId}-inicio`,
+      workId,
+      type: 'etapa_iniciada',
+      description: 'Produção iniciada',
+      actor: 'Laboratório',
+      date: ordem.data_inicio,
+    })
+  }
+  if (ordem.data_conclusao) {
+    eventos.push({
+      id: `${workId}-concluida`,
+      workId,
+      type: 'concluido',
+      description: 'Encomenda concluída',
+      actor: 'Laboratório',
+      date: ordem.data_conclusao,
+    })
+  }
+  if (ordem.data_entrega) {
+    eventos.push({
+      id: `${workId}-entregue`,
+      workId,
+      type: 'encaminhado',
+      description: 'Encomenda entregue',
+      actor: 'Laboratório',
+      date: ordem.data_entrega,
+    })
+  }
+  return eventos
+}
+
+// Um prazo da API (2026-12-01) para mostrar: 01/12/2026
+export function formatarDia(dia: string) {
+  const [ano, mes, diaDoMes] = dia.slice(0, 10).split('-')
+  return `${diaDoMes}/${mes}/${ano}`
 }

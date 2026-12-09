@@ -88,6 +88,10 @@ export interface WorkOrder {
   criadoEm: string
   processId: string
   steps: WorkOrderStep[]
+  // Vindos da API: a ordem a que o trabalho pertence e o estado dela, tal como está na BD
+  // (o status acima junta "Concluído", "Entregue" e "Rejeitado")
+  ordemId?: string
+  estadoOrdem?: string
 }
 
 export interface TimelineEvent {
