@@ -105,6 +105,22 @@ export function exigirCargo(...cargos: Cargo[]) {
   };
 }
 
+// Para as rotas abertas a todos que mostram mais a quem tem login (ex.: GET /tipos-trabalho).
+// Devolve quem fez login (com os dados atuais da BD), ou null se o pedido não tem uma sessão válida.
+// Ao contrário do exigirLogin, nunca responde 401: sem sessão, a rota continua como pública.
+export async function lerSessao(request: FastifyRequest): Promise<UtilizadorLogin | null> {
+  try {
+    await request.jwtVerify();
+  } catch {
+    return null; // sem token, ou token falso/expirado
+  }
+  const resultado = await bd.query(
+    'SELECT id, nome, cargo, cliente_id FROM vw_utilizador WHERE id = $1 AND ativo',
+    [request.user.id],
+  );
+  return resultado.rows[0] ?? null;
+}
+
 // A ordem existe e quem pede pode vê-la? A clínica só vê as suas; o laboratório vê todas.
 // Usada nas rotas que dependem de uma ordem (comentários, ficheiros): se der false, responde-se 404.
 export async function podeVerOrdem(utilizador: UtilizadorLogin, ordemId: number): Promise<boolean> {

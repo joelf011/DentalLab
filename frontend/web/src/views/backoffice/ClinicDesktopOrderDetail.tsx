@@ -17,7 +17,6 @@ type DetailTab = 'resumo' | 'progresso' | 'informacao' | 'historico'
 
 interface ClinicDesktopOrderDetailProps {
   orderId: string // id da ordem de trabalho
-  clinicId: string
   onBack: () => void
 }
 
@@ -223,7 +222,6 @@ function SummaryCard({
 
 export default function ClinicDesktopOrderDetail({
   orderId,
-  clinicId,
   onBack,
 }: ClinicDesktopOrderDetailProps) {
   const [activeTab, setActiveTab] = useState<DetailTab>('resumo')
@@ -516,10 +514,7 @@ export default function ClinicDesktopOrderDetail({
 
           {activeTab === 'informacao' && (
             <div className="max-w-5xl">
-              <ClientConversation
-                workId={String(order.id)}
-                clinicId={clinicId}
-              />
+              <ClientConversation ordemId={order.id} />
             </div>
           )}
           {activeTab === 'historico' && (

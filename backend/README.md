@@ -341,7 +341,7 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `PATCH /api/v1/utilizadores/:id` | Altera uma conta (só os campos que vierem); com `"password"`, define uma nova palavra-passe temporária; `"ausente"` marca uma pessoa do laboratório como ausente (Administrador) |
 | `DELETE /api/v1/utilizadores/:id` | Desativa uma conta ou recusa um registo; não pode ser a própria (Administrador) |
 | `POST /api/v1/utilizadores/:id/aprovar` | Aprova uma conta à espera (Administrador) |
-| `GET /api/v1/tipos-trabalho` | Tipos de trabalho: o Administrador vê todos, os outros só os ativos (login) |
+| `GET /api/v1/tipos-trabalho` | Tipos de trabalho: o Administrador vê todos, os outros só os ativos (aberta a todos: sem login, só os ativos) |
 | `POST /api/v1/tipos-trabalho` | Cria um tipo de trabalho: `{ "nome", "descricao" }` (Administrador) |
 | `PATCH /api/v1/tipos-trabalho/:id` | Altera um tipo; `"ativo": true` reativa-o (Administrador) |
 | `DELETE /api/v1/tipos-trabalho/:id` | Desativa um tipo de trabalho (Administrador) |

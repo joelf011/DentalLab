@@ -1,30 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { NOTES } from '../data'
-import { addClientNote, useMockWorkState } from '../mockWorkStore'
 import { pedido } from '../api'
 import type { ComentarioApi } from '../conversoes'
 
 // Conversa entre a clínica e o laboratório sobre uma encomenda (aba "Informação" do detalhe da encomenda).
-// Com ordemId: as mensagens vêm da API (GET e POST /ordens/:id/comentarios);
+// As mensagens vêm da API (GET e POST /ordens/:id/comentarios);
 // quando a clínica escreve, o laboratório recebe uma notificação, e ao contrário também.
-// Sem ordemId: usa as notas de demonstração (workId e clinicId), como os outros dados de demonstração.
 //
 // Exemplo: <ClientConversation ordemId={ordem.id} />
-export default function ClientConversation({
-  ordemId,
-  workId = '',
-  clinicId = '',
-}: {
-  ordemId?: number
-  workId?: string
-  clinicId?: string
-}) {
-  if (ordemId === undefined) {
-    return <ConversaDemonstracao workId={workId} clinicId={clinicId} />
-  }
-  return <ConversaApi ordemId={ordemId} />
-}
-
 // Uma mensagem da conversa, como o ecrã a mostra
 interface Mensagem {
   id: string
@@ -44,8 +26,7 @@ function paraMensagem(comentario: ComentarioApi): Mensagem {
   }
 }
 
-// A conversa com a API
-function ConversaApi({ ordemId }: { ordemId: number }) {
+export default function ClientConversation({ ordemId }: { ordemId: number }) {
   const [mensagens, setMensagens] = useState<Mensagem[]>([])
   const [aCarregar, setACarregar] = useState(true)
   const [erro, setErro] = useState('')
@@ -84,42 +65,6 @@ function ConversaApi({ ordemId }: { ordemId: number }) {
       mensagens={mensagens}
       aCarregar={aCarregar}
       erroAoCarregar={erro}
-      aoEnviar={enviar}
-    />
-  )
-}
-
-// A conversa com as notas de demonstração
-function ConversaDemonstracao({
-  workId,
-  clinicId,
-}: {
-  workId: string
-  clinicId: string
-}) {
-  useMockWorkState()
-  const mensagens = NOTES.filter(
-    (n) => n.workId === workId && n.visibility === 'cliente',
-  )
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-    .map((nota) => ({
-      id: nota.id,
-      daClinica: nota.authorRole === 'clinica',
-      autor: nota.author,
-      data: nota.date,
-      conteudo: nota.content,
-    }))
-
-  async function enviar(conteudo: string) {
-    addClientNote(workId, clinicId, conteudo)
-  }
-
-  return (
-    <Conversa
-      id={workId}
-      mensagens={mensagens}
-      aCarregar={false}
-      erroAoCarregar=""
       aoEnviar={enviar}
     />
   )
