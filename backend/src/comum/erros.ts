@@ -58,6 +58,7 @@ const mensagensRegras: Record<string, string> = {
   // catálogo
   estado_ordem_designacao_key: 'Já existe um estado com esta designação.',
   tipo_trabalho_nome_key: 'Já existe um tipo de trabalho com este nome.',
+  ck_tipo_trabalho_natureza: 'A natureza do tipo de trabalho tem de ser FISICO ou DIGITAL.',
   etapa_nome_key: 'Já existe uma etapa com este nome.',
   tipo_ficheiro_designacao_key: 'Já existe um tipo de ficheiro com esta designação.',
   pk_etapa_tipo_trabalho: 'Este tipo de trabalho já tem uma etapa nessa posição.',
