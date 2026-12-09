@@ -61,7 +61,6 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Trabalhos',
     icon: 'clipboard',
     roles: ['admin', 'colaborador'],
-    count: 8,
     group: 'operacional',
   },
   {

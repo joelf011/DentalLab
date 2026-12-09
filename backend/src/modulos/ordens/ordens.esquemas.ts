@@ -264,13 +264,20 @@ export const mudarEstadoOrdem = {
   summary: 'Mudar o estado de uma ordem',
   description:
     'O laboratório (Administrador ou Colaborador). "Em espera" e "Rejeitado" precisam de motivo. ' +
-    '"Por iniciar" é pela aceitação; "Em processamento" e "Concluído" também mudam sozinhos quando as etapas ' +
-    'começam e acabam.',
+    'Só se aceitam as mudanças do pr_mudar_estado_ordem; as outras dão 409: ' +
+    'Em avaliação → Rejeitado; Por iniciar → Em processamento ou Em espera; ' +
+    'Em processamento → Em espera, Em prova ou Concluído; Em espera → Por iniciar ou Em processamento; ' +
+    'Em prova → Em processamento; Concluído → Entregue. ' +
+    'Aceitar é no POST /ordens/:id/aceitar; "Em processamento" e "Concluído" também mudam sozinhos quando as ' +
+    'etapas começam e acabam.',
   params: paramId,
   body: {
     type: 'object',
     properties: {
-      estado: { type: 'string', enum: ['Rejeitado', 'Em processamento', 'Em espera', 'Em prova', 'Concluído', 'Entregue'] },
+      estado: {
+        type: 'string',
+        enum: ['Rejeitado', 'Por iniciar', 'Em processamento', 'Em espera', 'Em prova', 'Concluído', 'Entregue'],
+      },
       motivo: { type: 'string', minLength: 1 },
     },
     required: ['estado'],

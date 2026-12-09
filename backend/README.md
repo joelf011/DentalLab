@@ -358,7 +358,7 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `POST /api/v1/ordens` | Cria a encomenda com os trabalhos, de uma vez: `{ "nome_medico_responsavel", ..., "trabalhos": [{ "tipo_trabalho_id", "natureza", "cor", "dentes" }] }` (Cliente; o Administrador indica o `cliente_id`) |
 | `PATCH /api/v1/ordens/:id` | Altera os dados da ordem: médico, paciente, consulta, observações, prazo (Administrador) |
 | `POST /api/v1/ordens/:id/aceitar` | Aceita a ordem "Em avaliação": `{ "prazo_entrega" }` (laboratório) |
-| `POST /api/v1/ordens/:id/estado` | Muda o estado: `{ "estado", "motivo" }`; "Em espera" e "Rejeitado" precisam de motivo (laboratório) |
+| `POST /api/v1/ordens/:id/estado` | Muda o estado: `{ "estado", "motivo" }`; "Em espera" e "Rejeitado" precisam de motivo; só as mudanças do `pr_mudar_estado_ordem` (as outras dão 409) (laboratório) |
 | `PATCH /api/v1/trabalhos/:id` | Altera um trabalho: natureza, cor, dentes (Administrador) |
 | `GET /api/v1/trabalhos` | Trabalhos com as etapas de produção, os dados da ordem e quem tem a etapa atual; `?abertos=true` só os de ordens por acabar (laboratório) |
 | `GET /api/v1/trabalhos/:id` | Um trabalho, com as etapas (laboratório) |
