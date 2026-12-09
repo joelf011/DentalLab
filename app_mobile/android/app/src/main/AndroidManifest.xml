@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Pedidos à API -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Câmara: fotografias tiradas na hora (o image_picker pede a autorização ao utilizador) -->
+    <uses-permission android:name="android.permission.CAMERA" />
     <!-- usesCleartextTraffic: deixa usar a API em http:// (sem s), como no PC durante o desenvolvimento -->
     <application
         android:label="app_mobile"
