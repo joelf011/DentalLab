@@ -280,7 +280,7 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
 
       {/* Filters */}
       {showFilters && (
-        <div className="flex items-center gap-3 px-7 py-3 border-b border-[var(--line)] bg-[var(--surface)] flex-shrink-0 flex-wrap gap-y-2">
+        <div className="flex items-center [&>*]:w-full [&>*]:max-w-full sm:[&>*]:w-auto gap-3 px-4 md:px-7 py-3 border-b border-[var(--line)] bg-[var(--surface)] flex-shrink-0 flex-wrap gap-y-2">
           <select
             value={filterStatus}
             onChange={(e) => {
@@ -372,7 +372,7 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
       {/* Table */}
       <div className="flex-1 overflow-y-auto bg-[var(--background)]">
         {erro ? (
-          <div className="px-7 py-10 space-y-3">
+          <div className="px-4 md:px-7 py-10 space-y-3">
             <p role="alert" className="text-[13px] text-red-700">
               {erro}
             </p>
@@ -389,7 +389,7 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
         ) : (
           <>
             {/* Desktop header — hidden on narrow screens */}
-            <div className="hidden md:flex items-center gap-2 px-5 py-2.5 border-b border-[var(--line)] bg-[var(--surface)] sticky top-0 z-10">
+            <div className="hidden lg:flex items-center gap-2 px-5 py-2.5 border-b border-[var(--line)] bg-[var(--surface)] sticky top-0 z-10">
               <div className="w-[110px] flex-shrink-0">
                 <ColHeader
                   label="Nº"
@@ -463,7 +463,7 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
             ) : (
               <>
                 {/* Desktop rows */}
-                <div className="hidden md:block">
+                <div className="hidden lg:block">
                   {paged.map((order) => (
                     <WorkRow
                       key={order.id}
@@ -475,12 +475,13 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
                   ))}
                 </div>
                 {/* Mobile cards — shown below md */}
-                <div className="md:hidden">
+                <div className="lg:hidden">
                   {paged.map((order) => (
                     <WorkCard
                       key={order.id}
                       order={order}
                       onSelect={() => onSelectWork(order.id)}
+                      onEdit={canEdit ? () => setEditingWork(order) : undefined}
                       onChangeStatus={() => setMudarEstado(order)}
                     />
                   ))}
@@ -526,10 +527,12 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
 function WorkCard({
   order,
   onSelect,
+  onEdit,
   onChangeStatus,
 }: {
   order: WorkOrder
   onSelect: () => void
+  onEdit?: () => void
   onChangeStatus: () => void
 }) {
   return (
@@ -563,16 +566,30 @@ function WorkCard({
             Sem prazo
           </span>
         )}
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation()
-            onChangeStatus()
-          }}
-          className="min-h-9 mt-2 text-[11px] font-semibold text-[var(--gold-ink)] hover:underline"
-        >
-          Estado
-        </button>
+        <div className="flex items-center gap-3 mt-2">
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation()
+              onChangeStatus()
+            }}
+            className="min-h-9 text-[11px] font-semibold text-[var(--gold-ink)] hover:underline"
+          >
+            Estado
+          </button>
+          {onEdit && (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation()
+                onEdit()
+              }}
+              className="min-h-9 text-[11px] font-semibold text-[var(--gold-ink)] hover:underline"
+            >
+              Editar
+            </button>
+          )}
+        </div>
       </div>
     </div>
   )

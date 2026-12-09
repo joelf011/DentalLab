@@ -300,7 +300,7 @@ export default function ClinicDesktopDashboard({
             ].map((field, index) => (
               <div
                 key={field.label}
-                className={`grid grid-cols-[110px_1fr] gap-4 px-5 py-4 ${
+                className={`grid grid-cols-1 sm:grid-cols-[110px_1fr] gap-1 sm:gap-4 px-5 py-4 ${
                   index > 0 ? 'border-t border-[#E5E7EB]' : ''
                 }`}
               >

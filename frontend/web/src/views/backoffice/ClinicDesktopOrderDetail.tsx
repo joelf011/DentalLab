@@ -136,7 +136,7 @@ export function VisualOdontogram({
   selectedTeeth: number[]
 }) {
   return (
-    <div className="rounded-xl border border-[#E5E7EB] bg-gradient-to-b from-[#FFFFFF] to-[#F9FAFB] p-5">
+    <div className="rounded-xl border border-[#E5E7EB] bg-gradient-to-b from-[#FFFFFF] to-[#F9FAFB] p-3 sm:p-5">
       <div className="flex items-end justify-center gap-0.5">
         {UPPER_TEETH.map((tooth) => (
           <ToothIllustration
@@ -163,7 +163,7 @@ export function VisualOdontogram({
           />
         ))}
       </div>
-      <div className="flex items-center justify-between gap-4 mt-5 pt-4 border-t border-[#E5E7EB]">
+      <div className="flex items-center justify-between flex-wrap gap-x-4 gap-y-2 mt-5 pt-4 border-t border-[#E5E7EB]">
         <div className="flex items-center gap-2">
           <span className="w-3 h-3 rounded-sm bg-[#E7C95D] border border-[#9A7A16]" />
           <span className="text-[10px] text-[#64748B]">
@@ -213,7 +213,7 @@ function SummaryCard({
   children: React.ReactNode
 }) {
   return (
-    <section className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl p-6">
+    <section className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl p-4 sm:p-6 min-w-0">
       <p className="text-[13px] font-semibold text-[#1F2937] mb-5">{title}</p>
       {children}
     </section>
@@ -466,11 +466,7 @@ export default function ClinicDesktopOrderDetail({
                         </span>
                       )}
                     </div>
-                    <div className="overflow-x-auto">
-                      <div className="min-w-[480px]">
-                        <VisualOdontogram selectedTeeth={trabalho.dentes} />
-                      </div>
-                    </div>
+                    <VisualOdontogram selectedTeeth={trabalho.dentes} />
                   </SummaryCard>
                 ))}
               </div>

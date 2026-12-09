@@ -126,42 +126,78 @@ function PriorityRow({
       ? 'bg-orange-400/4 hover:bg-orange-400/8'
       : 'hover:bg-slate-50'
   return (
-    <div
-      onClick={onSelect}
-      className={`grid grid-cols-[110px_minmax(180px,1fr)_96px_112px_64px_132px] items-center gap-3 px-5 py-3 min-w-[760px] cursor-pointer transition-colors border-b border-[#E5E7EB] last:border-b-0 ${rowBg}`}
-    >
-      <span className="text-[11px] font-mono text-[#64748B]">{order.ref}</span>
-      <div className="flex-1 min-w-0">
-        <p className="text-[12px] text-[#1F2937] truncate">
-          {order.tipoName}
-          {order.descricao ? ` — ${order.descricao}` : ''}
-        </p>
-        <p className="text-[11px] text-[#64748B] truncate">
-          {order.clienteName} · {order.identificadorPaciente}
-        </p>
-      </div>
-      <span className="text-[11px] text-[#475569] truncate">
-        {order.etapaAtual}
-      </span>
-      <div className="flex items-center gap-1.5 min-w-0">
-        {order.responsavelName && order.responsavelName !== '—' ? (
-          <>
-            <Avatar name={order.responsavelName} size="xs" />
-            <span className="text-[11px] text-[#64748B] truncate">
-              {order.responsavelName.split(' ')[0]}
+    <>
+      {/* Ecrãs pequenos (telemóvel e tablet): um cartão em vez da linha da tabela */}
+      <div
+        onClick={onSelect}
+        className={`lg:hidden flex gap-3 px-4 py-3 cursor-pointer transition-colors border-b border-[#E5E7EB] last:border-b-0 ${rowBg}`}
+      >
+        <div className="flex-1 min-w-0 space-y-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-[10px] font-mono text-[#64748B]">
+              {order.ref}
             </span>
-          </>
-        ) : (
-          <span className="text-[11px] text-[#6B7280]">—</span>
-        )}
+            <EstadoOrdemBadge estado={order.estadoOrdem ?? ''} />
+          </div>
+          <p className="text-[12px] text-[#1F2937] truncate">
+            {order.tipoName}
+            {order.descricao ? ` — ${order.descricao}` : ''}
+          </p>
+          <p className="text-[11px] text-[#64748B] truncate">
+            {order.clienteName}
+            {order.identificadorPaciente
+              ? ` · ${order.identificadorPaciente}`
+              : ''}
+          </p>
+          <p className="text-[11px] text-[#475569] truncate">
+            {order.etapaAtual || '—'}
+            {order.responsavelName ? ` · ${order.responsavelName}` : ''}
+          </p>
+        </div>
+        <div className="flex-shrink-0 pt-0.5">
+          <PriorityDeadline prazo={order.prazo} />
+        </div>
       </div>
-      <div className="flex justify-center">
-        <PriorityDeadline prazo={order.prazo} />
+
+      <div
+        onClick={onSelect}
+        className={`hidden lg:grid grid-cols-[110px_minmax(180px,1fr)_96px_112px_64px_132px] items-center gap-3 px-5 py-3 min-w-[760px] cursor-pointer transition-colors border-b border-[#E5E7EB] last:border-b-0 ${rowBg}`}
+      >
+        <span className="text-[11px] font-mono text-[#64748B]">
+          {order.ref}
+        </span>
+        <div className="flex-1 min-w-0">
+          <p className="text-[12px] text-[#1F2937] truncate">
+            {order.tipoName}
+            {order.descricao ? ` — ${order.descricao}` : ''}
+          </p>
+          <p className="text-[11px] text-[#64748B] truncate">
+            {order.clienteName} · {order.identificadorPaciente}
+          </p>
+        </div>
+        <span className="text-[11px] text-[#475569] truncate">
+          {order.etapaAtual}
+        </span>
+        <div className="flex items-center gap-1.5 min-w-0">
+          {order.responsavelName && order.responsavelName !== '—' ? (
+            <>
+              <Avatar name={order.responsavelName} size="xs" />
+              <span className="text-[11px] text-[#64748B] truncate">
+                {order.responsavelName.split(' ')[0]}
+              </span>
+            </>
+          ) : (
+            <span className="text-[11px] text-[#6B7280]">—</span>
+          )}
+        </div>
+        <div className="flex justify-center">
+          <PriorityDeadline prazo={order.prazo} />
+        </div>
+        <div className="flex justify-start">
+          <EstadoOrdemBadge estado={order.estadoOrdem ?? ''} />
+        </div>
       </div>
-      <div className="flex justify-start">
-        <EstadoOrdemBadge estado={order.estadoOrdem ?? ''} />
-      </div>
-    </div>
+    </>
   )
 }
 
@@ -357,8 +393,8 @@ export default function Dashboard({ onSelectWork, onNav }: DashboardProps) {
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
           {/* Priority work orders */}
           <div className="xl:col-span-2 bg-white rounded-md shadow-sm overflow-hidden flex flex-col">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-[#E5E7EB]">
-              <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between gap-3 flex-wrap px-5 py-4 border-b border-[#E5E7EB]">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-[13px] font-semibold text-[#1F2937]">
                   Trabalhos Prioritários
                 </h2>
@@ -374,42 +410,45 @@ export default function Dashboard({ onSelectWork, onNav }: DashboardProps) {
               </button>
             </div>
 
-            {/* Sub-header */}
-            <div className="grid grid-cols-[110px_minmax(180px,1fr)_96px_112px_64px_132px] items-center gap-3 px-5 py-2 min-w-[760px] bg-[#FFFFFF] border-b border-[#E5E7EB]">
-              <span className="text-[9px] font-mono text-[#9CA3AF] uppercase tracking-widest">
-                Referência
-              </span>
-              <span className="text-[9px] font-mono text-[#9CA3AF] uppercase tracking-widest">
-                Trabalho · Cliente
-              </span>
-              <span className="text-[9px] font-mono text-[#9CA3AF] uppercase tracking-widest">
-                Etapa
-              </span>
-              <span className="text-[9px] font-mono text-[#9CA3AF] uppercase tracking-widest">
-                Responsável
-              </span>
-              <span className="text-[9px] font-mono text-[#9CA3AF] uppercase tracking-widest text-center">
-                Prazo
-              </span>
-              <span className="text-[9px] font-mono text-[#9CA3AF] uppercase tracking-widest">
-                Estado
-              </span>
-            </div>
+            {/* a tabela desliza dentro do cartão quando não cabe; nada sai do ecrã */}
+            <div className="overflow-x-auto">
+              {/* Sub-header (só em ecrãs grandes; nos pequenos cada linha é um cartão) */}
+              <div className="hidden lg:grid grid-cols-[110px_minmax(180px,1fr)_96px_112px_64px_132px] items-center gap-3 px-5 py-2 min-w-[760px] bg-[#FFFFFF] border-b border-[#E5E7EB]">
+                <span className="text-[9px] font-mono text-[#9CA3AF] uppercase tracking-widest">
+                  Referência
+                </span>
+                <span className="text-[9px] font-mono text-[#9CA3AF] uppercase tracking-widest">
+                  Trabalho · Cliente
+                </span>
+                <span className="text-[9px] font-mono text-[#9CA3AF] uppercase tracking-widest">
+                  Etapa
+                </span>
+                <span className="text-[9px] font-mono text-[#9CA3AF] uppercase tracking-widest">
+                  Responsável
+                </span>
+                <span className="text-[9px] font-mono text-[#9CA3AF] uppercase tracking-widest text-center">
+                  Prazo
+                </span>
+                <span className="text-[9px] font-mono text-[#9CA3AF] uppercase tracking-widest">
+                  Estado
+                </span>
+              </div>
 
-            <div>
-              {urgentes.length === 0 ? (
-                <div className="flex items-center justify-center py-12 text-[#9CA3AF] text-[12px]">
-                  Sem trabalhos ativos
-                </div>
-              ) : (
-                urgentes.map((o) => (
-                  <PriorityRow
-                    key={o.id}
-                    order={o}
-                    onSelect={() => onSelectWork(o.id)}
-                  />
-                ))
-              )}
+              <div>
+                {urgentes.length === 0 ? (
+                  <div className="flex items-center justify-center py-12 text-[#9CA3AF] text-[12px]">
+                    Sem trabalhos ativos
+                  </div>
+                ) : (
+                  urgentes.map((o) => (
+                    <PriorityRow
+                      key={o.id}
+                      order={o}
+                      onSelect={() => onSelectWork(o.id)}
+                    />
+                  ))
+                )}
+              </div>
             </div>
           </div>
 
