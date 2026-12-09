@@ -9,8 +9,14 @@ class RascunhoTrabalho {
   String descricao = '';
   List<int> dentes = [];
   // Caminho (ou URI na web) e nome apresentado ao utilizador.
-  final Map<String, String> ficheiros = {};
-  final Map<String, String> fotografias = {};
+  final Map<String, Anexo> ficheiros = {};
+  final Map<String, Anexo> fotografias = {};
+
+  bool get valido =>
+      tipo != null &&
+      ['FISICO', 'DIGITAL'].contains(natureza) &&
+      dentes.isNotEmpty &&
+      cor.trim().length <= 10;
 
   TrabalhoNovo paraTrabalhoNovo() {
     final corLimpa = cor.trim();
@@ -39,10 +45,10 @@ String? juntarDescricoes(List<RascunhoTrabalho> trabalhos) {
   return linhas.join('\n');
 }
 
-List<String> juntarFicheiros(List<RascunhoTrabalho> trabalhos) {
-  return [for (final trabalho in trabalhos) ...trabalho.ficheiros.keys];
+List<Anexo> juntarFicheiros(List<RascunhoTrabalho> trabalhos) {
+  return [for (final trabalho in trabalhos) ...trabalho.ficheiros.values];
 }
 
-List<String> juntarFotografias(List<RascunhoTrabalho> trabalhos) {
-  return [for (final trabalho in trabalhos) ...trabalho.fotografias.keys];
+List<Anexo> juntarFotografias(List<RascunhoTrabalho> trabalhos) {
+  return [for (final trabalho in trabalhos) ...trabalho.fotografias.values];
 }

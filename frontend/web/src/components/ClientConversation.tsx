@@ -1,25 +1,99 @@
-import { useState, type FormEvent } from 'react'
-import { NOTES } from '../data'
-import { addClientNote, useMockWorkState } from '../mockWorkStore'
+import { useEffect, useState, type FormEvent } from 'react'
+import { pedido } from '../api'
+import type { ComentarioApi } from '../conversoes'
 
-export default function ClientConversation({
-  workId,
-  clinicId,
+// Conversa entre a clínica e o laboratório sobre uma encomenda (aba "Informação" do detalhe da encomenda).
+// As mensagens vêm da API (GET e POST /ordens/:id/comentarios);
+// quando a clínica escreve, o laboratório recebe uma notificação, e ao contrário também.
+//
+// Exemplo: <ClientConversation ordemId={ordem.id} />
+// Uma mensagem da conversa, como o ecrã a mostra
+interface Mensagem {
+  id: string
+  daClinica: boolean
+  autor: string
+  data: string
+  conteudo: string
+}
+
+function paraMensagem(comentario: ComentarioApi): Mensagem {
+  return {
+    id: String(comentario.id),
+    daClinica: comentario.da_clinica,
+    autor: comentario.autor,
+    data: comentario.data_criacao,
+    conteudo: comentario.conteudo,
+  }
+}
+
+export default function ClientConversation({ ordemId }: { ordemId: number }) {
+  const [mensagens, setMensagens] = useState<Mensagem[]>([])
+  const [aCarregar, setACarregar] = useState(true)
+  const [erro, setErro] = useState('')
+
+  // Ao abrir: GET /ordens/:id/comentarios (as mais antigas primeiro)
+  useEffect(() => {
+    let ativo = true // false se o ecrã fechar antes da resposta chegar
+    pedido<ComentarioApi[]>('GET', `/ordens/${ordemId}/comentarios`)
+      .then((lista) => {
+        if (ativo) setMensagens(lista.map(paraMensagem))
+      })
+      .catch((falha: Error) => {
+        if (ativo) setErro(falha.message)
+      })
+      .finally(() => {
+        if (ativo) setACarregar(false)
+      })
+    return () => {
+      ativo = false
+    }
+  }, [ordemId])
+
+  // POST /ordens/:id/comentarios: a API devolve a mensagem criada, que passa a aparecer no fim
+  async function enviar(conteudo: string) {
+    const criado = await pedido<ComentarioApi>(
+      'POST',
+      `/ordens/${ordemId}/comentarios`,
+      { conteudo },
+    )
+    setMensagens((atuais) => [...atuais, paraMensagem(criado)])
+  }
+
+  return (
+    <Conversa
+      id={`ordem-${ordemId}`}
+      mensagens={mensagens}
+      aCarregar={aCarregar}
+      erroAoCarregar={erro}
+      aoEnviar={enviar}
+    />
+  )
+}
+
+// O aspeto da conversa: as mensagens e o formulário para escrever outra
+function Conversa({
+  id,
+  mensagens,
+  aCarregar,
+  erroAoCarregar,
+  aoEnviar,
 }: {
-  workId: string
-  clinicId: string
+  id: string
+  mensagens: Mensagem[]
+  aCarregar: boolean
+  erroAoCarregar: string
+  aoEnviar: (conteudo: string) => Promise<void>
 }) {
-  useMockWorkState()
   const [content, setContent] = useState('')
   const [error, setError] = useState('')
   const [sent, setSent] = useState(false)
-  const notes = NOTES.filter(
-    (n) => n.workId === workId && n.visibility === 'cliente',
-  ).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-  function submit(event: FormEvent) {
+  const [aEnviar, setAEnviar] = useState(false)
+
+  async function submit(event: FormEvent) {
     event.preventDefault()
+    setAEnviar(true)
     try {
-      addClientNote(workId, clinicId, content)
+      await aoEnviar(content.trim())
       setContent('')
       setError('')
       setSent(true)
@@ -29,8 +103,11 @@ export default function ClientConversation({
           ? cause.message
           : 'Não foi possível enviar a nota.',
       )
+    } finally {
+      setAEnviar(false)
     }
   }
+
   return (
     <section className="space-y-5 text-[var(--ink)]">
       <div>
@@ -40,23 +117,33 @@ export default function ClientConversation({
         </p>
       </div>
       <div className="space-y-3" aria-label="Notas partilhadas">
-        {!notes.length && (
+        {aCarregar && (
+          <p className="text-[13px] text-[var(--muted)] py-3">
+            A carregar as mensagens…
+          </p>
+        )}
+        {erroAoCarregar && (
+          <p role="alert" className="text-[13px] text-red-600 py-3">
+            {erroAoCarregar}
+          </p>
+        )}
+        {!aCarregar && !erroAoCarregar && !mensagens.length && (
           <p className="text-[13px] text-[var(--muted)] py-3">
             Ainda não existem notas. Pode iniciar a conversa abaixo.
           </p>
         )}
-        {notes.map((note) => (
+        {mensagens.map((mensagem) => (
           <article
-            key={note.id}
+            key={mensagem.id}
             className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 break-words"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2 text-[11px]">
               <strong className="text-[var(--gold-ink)]">
-                {note.authorRole === 'clinica' ? 'Clínica' : 'Laboratório'} ·{' '}
-                {note.author}
+                {mensagem.daClinica ? 'Clínica' : 'Laboratório'} ·{' '}
+                {mensagem.autor}
               </strong>
-              <time className="text-[var(--muted)]" dateTime={note.date}>
-                {new Date(note.date).toLocaleString('pt-PT', {
+              <time className="text-[var(--muted)]" dateTime={mensagem.data}>
+                {new Date(mensagem.data).toLocaleString('pt-PT', {
                   day: '2-digit',
                   month: 'short',
                   hour: '2-digit',
@@ -65,7 +152,7 @@ export default function ClientConversation({
               </time>
             </div>
             <p className="text-[13px] leading-relaxed whitespace-pre-wrap">
-              {note.content}
+              {mensagem.conteudo}
             </p>
           </article>
         ))}
@@ -76,14 +163,14 @@ export default function ClientConversation({
       >
         <label
           className="block text-[13px] font-semibold"
-          htmlFor={`note-${workId}`}
+          htmlFor={`note-${id}`}
         >
           Adicionar nota
         </label>
         <textarea
-          id={`note-${workId}`}
+          id={`note-${id}`}
           required
-          maxLength={4000}
+          maxLength={5000}
           rows={4}
           value={content}
           onChange={(e) => {
@@ -109,10 +196,10 @@ export default function ClientConversation({
         )}
         <button
           type="submit"
-          disabled={!content.trim()}
+          disabled={!content.trim() || aEnviar}
           className="min-h-11 w-full sm:w-auto rounded-lg bg-[var(--gold)] px-5 py-3 text-[#181B20] text-[13px] font-bold disabled:opacity-40"
         >
-          Enviar nota
+          {aEnviar ? 'A enviar…' : 'Enviar nota'}
         </button>
       </form>
     </section>

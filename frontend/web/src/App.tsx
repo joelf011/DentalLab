@@ -142,7 +142,7 @@ const PAGE_TITLES: Record<NavSection, { title: string; subtitle: string }> = {
   clientes: { title: 'Clientes', subtitle: 'Clínicas e consultórios' },
   colaboradores: { title: 'Colaboradores', subtitle: 'Equipa e permissões' },
   processos: {
-    title: 'Processos',
+    title: 'Etapas de Produção',
     subtitle: 'Configuração de fluxos de produção',
   },
   tipos: { title: 'Tipos de Trabalho', subtitle: 'Categorias e configuração' },
@@ -745,7 +745,9 @@ export default function App() {
             )}
             {activeSection === 'processos' && <Processos />}
             {activeSection === 'tipos' && <TiposTrabalho />}
-            {activeSection === 'configuracoes' && <Configuracoes />}
+            {activeSection === 'configuracoes' && (
+              <Configuracoes user={user} onUser={setUser} />
+            )}
             {activeSection === 'atividades' && <AuditLogs />}
           </>
         )}

@@ -58,6 +58,38 @@ class Encomenda {
   final List<TrabalhoEncomenda> trabalhos;
   final List<Comentario> comentarios;
 
+  // Uma ordem tal como vem da API (GET /ordens e GET /ordens/:id, vista vw_ordem_trabalho).
+  // Os comentários vêm à parte (GET /ordens/:id/comentarios): passam-se em comentarios.
+  factory Encomenda.deJson(
+    Map<String, dynamic> json, {
+    List<Comentario> comentarios = const [],
+  }) {
+    return Encomenda(
+      id: json['id'] as int,
+      clienteId: json['cliente_id'] as int,
+      estado: json['estado'] as String,
+      medico: json['nome_medico_responsavel'] as String,
+      dataCriacao: _data(json['data_criacao'])!,
+      paciente: json['nome_paciente'] as String?,
+      sexoPaciente: json['sexo_paciente'] as String?,
+      idadePaciente: json['idade_paciente'] as int?,
+      dataProximaConsulta: _data(json['data_proxima_consulta']),
+      observacoes: json['observacoes'] as String?,
+      prazoEntrega: _data(json['prazo_entrega']),
+      dataAceitacao: _data(json['data_aceitacao']),
+      dataInicio: _data(json['data_inicio']),
+      dataConclusao: _data(json['data_conclusao']),
+      dataEntrega: _data(json['data_entrega']),
+      motivoEspera: json['motivo_espera'] as String?,
+      motivoRejeicao: json['motivo_rejeicao'] as String?,
+      trabalhos: [
+        for (final trabalho in (json['trabalhos'] as List? ?? const []))
+          TrabalhoEncomenda.deJson(trabalho as Map<String, dynamic>),
+      ],
+      comentarios: comentarios,
+    );
+  }
+
   // Texto curto dos trabalhos, para os cartões: "Coroa" ou "Coroa + 1".
   String get resumoTrabalhos {
     if (trabalhos.isEmpty) return 'Sem trabalhos';
@@ -112,6 +144,19 @@ class TrabalhoEncomenda {
   final String natureza; // FISICO | DIGITAL
   final String? cor; // escala VITA, ex.: A2
   final List<int> dentes; // numeração FDI
+
+  // Um trabalho da lista "trabalhos" de uma ordem da API.
+  factory TrabalhoEncomenda.deJson(Map<String, dynamic> json) {
+    return TrabalhoEncomenda(
+      id: json['id'] as int,
+      tipoTrabalho: json['tipo_trabalho'] as String,
+      natureza: json['natureza'] as String,
+      cor: json['cor'] as String?,
+      dentes: [
+        for (final dente in (json['dentes'] as List? ?? const [])) dente as int,
+      ],
+    );
+  }
 }
 
 // Comentário trocado entre a clínica e o laboratório sobre a encomenda.
@@ -129,6 +174,25 @@ class Comentario {
   final String conteudo;
   final DateTime dataCriacao;
   final bool daClinica;
+
+  // Um comentário tal como vem da API (GET /ordens/:id/comentarios, vista vw_comentario).
+  factory Comentario.deJson(Map<String, dynamic> json) {
+    return Comentario(
+      id: json['id'] as int,
+      autor: json['autor'] as String,
+      conteudo: json['conteudo'] as String,
+      dataCriacao: _data(json['data_criacao'])!,
+      daClinica: json['da_clinica'] as bool? ?? false,
+    );
+  }
+}
+
+// Lê uma data da API: as datas com hora vêm em ISO (2026-12-01T10:30:00.000Z) e passam
+// para a hora local; os prazos vêm só com o dia (2026-12-01). null fica null.
+DateTime? _data(Object? valor) {
+  if (valor == null) return null;
+  final data = DateTime.parse(valor as String);
+  return data.isUtc ? data.toLocal() : data;
 }
 
 // Um momento do histórico (calculado a partir das datas da ordem).

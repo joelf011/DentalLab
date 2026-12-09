@@ -1,6 +1,9 @@
+import { pedido } from '../../api'
+import { paraWorkOrder, type TrabalhoApi } from '../../conversoes'
+import { guardarEdicao } from '../../guardarEdicao'
 import { AppIcon, fileIconName, type IconName } from '../../components/icons'
 import OrderTimeline from '../../components/OrderTimeline'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   WORK_ORDERS,
   TIMELINE_EVENTS,
@@ -1023,9 +1026,32 @@ export default function TrabalhoDetalhe({
   collaboratorView,
 }: Props) {
   useMockWorkState()
-  const work = WORK_ORDERS.find((w) => w.id === workId)
+  const [real, setReal] = useState<WorkOrder>()
+  const [erroReal, setErroReal] = useState('')
+  useEffect(() => {
+    let atual = true
+    if (/^\d+$/.test(workId))
+      pedido<TrabalhoApi>('GET', '/trabalhos/' + workId)
+        .then((trabalho) => {
+          if (atual) {
+            setReal(paraWorkOrder(trabalho))
+            setErroReal('')
+          }
+        })
+        .catch((erro) => {
+          if (atual) setErroReal(erro.message)
+        })
+    return () => {
+      atual = false
+    }
+  }, [workId])
+  const work = /^\d+$/.test(workId)
+    ? real?.id === workId
+      ? real
+      : undefined
+    : WORK_ORDERS.find((trabalho) => trabalho.id === workId)
   const setWork = (updater: (previous: WorkOrder) => WorkOrder) =>
-    updateMockWork(workId, updater)
+    work?.ordemId ? setReal(updater(work)) : updateMockWork(workId, updater)
   const [activeTab, setActiveTab] = useState('processo')
   const [modal, setModal] = useState<
     'accept' | 'assume' | 'complete' | 'reopen' | 'edit' | null
@@ -1033,7 +1059,7 @@ export default function TrabalhoDetalhe({
   const [standbyWarningDismissed, setStandbyWarningDismissed] = useState(false)
   const { show, ToastEl } = useToast()
 
-  if (!work) return <ErrorState message="Trabalho não encontrado." />
+  if (!work) return <ErrorState message={erroReal || 'A carregar trabalho…'} />
 
   const days = Math.ceil(
     (new Date(work.prazo).getTime() - Date.now()) / 86400000,
@@ -1265,7 +1291,7 @@ export default function TrabalhoDetalhe({
                 label="Natureza"
                 value={<NatureBadge natureza={work.natureza} />}
               />
-              <Field label="Material" value={work.material} />
+
               <Field label="Cor" value={work.cor} mono />
             </div>
 
@@ -1413,8 +1439,13 @@ export default function TrabalhoDetalhe({
         <EditWorkModal
           work={work}
           onClose={() => setModal(null)}
-          onSave={(metadata) => {
-            setWork((previous) => ({ ...previous, ...metadata }))
+          onSave={async (metadata) => {
+            await guardarEdicao(work, metadata)
+            setReal(
+              paraWorkOrder(
+                await pedido<TrabalhoApi>('GET', '/trabalhos/' + work.id),
+              ),
+            )
             setModal(null)
             show('Dados do trabalho atualizados')
           }}

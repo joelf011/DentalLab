@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react'
-import type { User, WorkOrder } from '../../data'
-import { CLIENTES, WORK_ORDERS } from '../../data'
+import type { User } from '../../data'
 import { NatureBadge } from '../../components/ui'
+import { pedido } from '../../api'
+import { coresDoEstado, estadoClinica, type EstadoClinica } from '../../estados'
+import {
+  formatarDia,
+  type ClienteApi,
+  type OrdemApi,
+  type UtilizadorSessaoApi,
+} from '../../conversoes'
 import ClinicDesktopNewOrder from './ClinicDesktopNewOrder'
 import ClinicDesktopOrderDetail from './ClinicDesktopOrderDetail'
 
@@ -13,51 +20,58 @@ interface ClinicDesktopDashboardProps {
   onViewChange: (view: ClinicDesktopView) => void
 }
 
-function getMacroProgress(status: WorkOrder['status']) {
-  if (status === 'concluido') {
-    return {
-      label: 'Concluído',
-      percentage: 100,
-      color: 'bg-emerald-500',
-      textColor: 'text-emerald-800',
-    }
-  }
-  if (status === 'por_receber' || status === 'encaminhado') {
-    return {
-      label: 'Iniciar',
-      percentage: 33,
-      color: 'bg-[#C9A227]',
-      textColor: 'text-slate-700',
-    }
-  }
+// Uma notificação de quem está ligado (GET /notificacoes)
+interface AlertaApi {
+  id: number
+  mensagem: string
+  data_criacao: string
+  lida: boolean
+}
+
+// O progresso que a clínica vê: o estado resumido (estados.ts), com a cor da app
+const PERCENTAGEM: Record<EstadoClinica, number> = {
+  Iniciar: 33,
+  Processamento: 66,
+  Concluído: 100,
+  Rejeitado: 100,
+}
+
+function getMacroProgress(estado: string) {
+  const resumo = estadoClinica(estado)
+  const cores = coresDoEstado(estado, true)
   return {
-    label: 'Processamento',
-    percentage: 66,
-    color: 'bg-[#C9A227]',
-    textColor: 'text-amber-800',
+    label: resumo,
+    percentage: PERCENTAGEM[resumo],
+    color: cores.barra,
+    textColor: cores.texto,
   }
 }
 
-function NeutralDeadline({ deadline }: { deadline: string }) {
+function NeutralDeadline({ deadline }: { deadline: string | null }) {
   return (
-    <span className="text-[11px] font-mono text-[#64748B]">
-      Prazo:{' '}
-      {new Date(deadline).toLocaleDateString('pt-PT', {
-        day: '2-digit',
-        month: '2-digit',
-      })}
+    <span className="text-[11px] font-mono text-[#64748B] whitespace-nowrap">
+      Prazo: {deadline ? formatarDia(deadline).slice(0, 5) : 'a definir'}
     </span>
   )
+}
+
+// Os trabalhos da encomenda num texto curto: "Coroa" ou "Coroa + 1" (como na app)
+function resumoTrabalhos(ordem: OrdemApi) {
+  if (ordem.trabalhos.length === 0) return 'Sem trabalhos'
+  const primeiro = ordem.trabalhos[0].tipo_trabalho
+  if (ordem.trabalhos.length === 1) return primeiro
+  return `${primeiro} + ${ordem.trabalhos.length - 1}`
 }
 
 function OrderCard({
   order,
   onSelect,
 }: {
-  order: WorkOrder
+  order: OrdemApi
   onSelect: () => void
 }) {
-  const progress = getMacroProgress(order.status)
+  const progress = getMacroProgress(order.estado)
+  const primeiro = order.trabalhos[0]
 
   return (
     <button
@@ -66,17 +80,25 @@ function OrderCard({
     >
       <div className="flex items-start justify-between gap-4 mb-2">
         <div className="min-w-0">
-          <p className="text-[10px] font-mono text-[#64748B]">{order.ref}</p>
-          <p className="text-[13px] font-mono font-medium text-[#1F2937] mt-0.5 leading-snug">
-            {order.identificadorPaciente}
+          <p className="text-[10px] font-mono text-[#64748B]">
+            {order.referencia}
+          </p>
+          <p className="text-[13px] font-mono font-medium text-[#1F2937] mt-0.5 leading-snug break-words">
+            {order.nome_paciente || order.nome_medico_responsavel}
           </p>
         </div>
-        <NeutralDeadline deadline={order.prazo} />
+        <NeutralDeadline deadline={order.prazo_entrega} />
       </div>
 
       <div className="flex items-center gap-2 flex-wrap">
-        <NatureBadge natureza={order.natureza} />
-        <span className="text-[11px] text-[#475569]">{order.tipoName}</span>
+        {primeiro && (
+          <NatureBadge
+            natureza={primeiro.natureza === 'DIGITAL' ? 'digital' : 'fisico'}
+          />
+        )}
+        <span className="text-[11px] text-[#475569]">
+          {resumoTrabalhos(order)}
+        </span>
       </div>
 
       <div className="mt-2.5 pt-2.5 border-t border-[#E5E7EB]">
@@ -106,33 +128,76 @@ export default function ClinicDesktopDashboard({
 }: ClinicDesktopDashboardProps) {
   const [creatingOrder, setCreatingOrder] = useState(false)
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null)
-  const clinic = CLIENTES.find((item) => item.email === user.email)
-  const clinicWorks = WORK_ORDERS.filter(
-    (order) => order.clienteId === clinic?.id,
-  )
-  const recentOrders = clinicWorks.slice(0, 6)
-  const starting = clinicWorks.filter(
-    (order) => order.status === 'por_receber' || order.status === 'encaminhado',
-  ).length
-  const processing = clinicWorks.filter(
-    (order) =>
-      order.status === 'em_producao' ||
-      order.status === 'em_standby' ||
-      order.status === 'aguarda_aprovacao',
-  ).length
-  const completed = clinicWorks.filter(
-    (order) => order.status === 'concluido',
-  ).length
+  const [ordens, setOrdens] = useState<OrdemApi[] | null>(null)
+  const [clinic, setClinic] = useState<ClienteApi | null>(null)
+  const [alertas, setAlertas] = useState<AlertaApi[] | null>(null)
+  const [erro, setErro] = useState('')
+  const [recarregar, setRecarregar] = useState(0)
+
+  // GET /ordens: só as encomendas desta clínica (a API sabe quem é pela sessão),
+  // das mais recentes para as mais antigas
+  useEffect(() => {
+    pedido<OrdemApi[]>('GET', '/ordens')
+      .then((lista) => {
+        setOrdens(lista)
+        setErro('')
+      })
+      .catch((causa: Error) => setErro(causa.message))
+  }, [recarregar])
+
+  // Os dados da clínica (Olá, ... e a Conta): a sessão diz qual é a clínica
+  useEffect(() => {
+    pedido<UtilizadorSessaoApi>('GET', '/sessao')
+      .then((sessao) =>
+        sessao.cliente_id === null
+          ? null
+          : pedido<ClienteApi>('GET', `/clientes/${sessao.cliente_id}`),
+      )
+      .then((dados) => setClinic(dados ?? null))
+      .catch(() => setClinic(null))
+  }, [])
 
   useEffect(() => {
-    setSelectedOrderId(null)
+    if (activeView !== 'alertas') return
+    pedido<AlertaApi[]>('GET', '/notificacoes')
+      .then(setAlertas)
+      .catch((causa: Error) => setErro(causa.message))
   }, [activeView])
 
-  if (selectedOrderId && clinic) {
+  const clinicWorks = ordens ?? []
+  const recentOrders = clinicWorks.slice(0, 6)
+  const starting = clinicWorks.filter(
+    (order) => estadoClinica(order.estado) === 'Iniciar',
+  ).length
+  const processing = clinicWorks.filter(
+    (order) => estadoClinica(order.estado) === 'Processamento',
+  ).length
+  const completed = clinicWorks.filter(
+    (order) => estadoClinica(order.estado) === 'Concluído',
+  ).length
+
+  // Enquanto as encomendas não chegam (ou se der erro), mostra-se isto no lugar das listas
+  const semLista = erro ? (
+    <p role="alert" className="text-[13px] text-red-700">
+      {erro}
+    </p>
+  ) : ordens === null ? (
+    <p className="text-[13px] text-[#64748B]">A carregar as encomendas…</p>
+  ) : clinicWorks.length === 0 ? (
+    <p className="text-[13px] text-[#64748B]">Ainda não tem encomendas.</p>
+  ) : null
+
+  // Ao mudar de separador (Início, Encomendas...), fecha o detalhe que estava aberto
+  const [vistaAnterior, setVistaAnterior] = useState(activeView)
+  if (vistaAnterior !== activeView) {
+    setVistaAnterior(activeView)
+    setSelectedOrderId(null)
+  }
+
+  if (selectedOrderId) {
     return (
       <ClinicDesktopOrderDetail
         orderId={selectedOrderId}
-        clinicId={clinic.id}
         onBack={() => setSelectedOrderId(null)}
       />
     )
@@ -144,6 +209,7 @@ export default function ClinicDesktopDashboard({
         onCancel={() => setCreatingOrder(false)}
         onDone={() => {
           setCreatingOrder(false)
+          setRecarregar((n) => n + 1)
           onViewChange('encomendas')
         }}
       />
@@ -161,11 +227,12 @@ export default function ClinicDesktopDashboard({
             </p>
           </div>
           <div className="space-y-2.5">
+            {semLista}
             {clinicWorks.map((order) => (
               <OrderCard
                 key={order.id}
                 order={order}
-                onSelect={() => setSelectedOrderId(order.id)}
+                onSelect={() => setSelectedOrderId(String(order.id))}
               />
             ))}
           </div>
@@ -184,14 +251,34 @@ export default function ClinicDesktopDashboard({
               Atualizações sobre as suas encomendas.
             </p>
           </div>
-          <div className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl p-5">
-            <p className="text-[13px] text-[#1F2937]">
-              Uma encomenda está em processamento.
-            </p>
-            <p className="text-[11px] text-[#64748B] mt-1">
-              Consulte o progresso na área de encomendas.
-            </p>
-          </div>
+          {alertas === null ? (
+            <p className="text-[13px] text-[#64748B]">A carregar…</p>
+          ) : alertas.length === 0 ? (
+            <p className="text-[13px] text-[#64748B]">Não tem alertas.</p>
+          ) : (
+            alertas.map((alerta) => (
+              <div
+                key={alerta.id}
+                className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl p-5"
+              >
+                <p
+                  className={`text-[13px] text-[#1F2937] ${
+                    alerta.lida ? '' : 'font-semibold'
+                  }`}
+                >
+                  {alerta.mensagem}
+                </p>
+                <p className="text-[11px] text-[#64748B] mt-1">
+                  {new Date(alerta.data_criacao).toLocaleString('pt-PT', {
+                    day: '2-digit',
+                    month: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </p>
+              </div>
+            ))
+          )}
         </div>
       </div>
     )
@@ -207,22 +294,22 @@ export default function ClinicDesktopDashboard({
           </div>
           <div className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl overflow-hidden">
             {[
-              { label: 'Clínica', value: clinic?.name },
+              { label: 'Clínica', value: clinic?.nome },
               { label: 'E-mail', value: clinic?.email },
-              { label: 'Telefone', value: clinic?.phone },
+              { label: 'Telefone', value: clinic?.telefone },
               { label: 'NIF', value: clinic?.nif },
-              { label: 'Morada', value: clinic?.address },
+              { label: 'Morada', value: clinic?.morada_faturacao },
             ].map((field, index) => (
               <div
                 key={field.label}
-                className={`grid grid-cols-[110px_1fr] gap-4 px-5 py-4 ${
+                className={`grid grid-cols-1 sm:grid-cols-[110px_1fr] gap-1 sm:gap-4 px-5 py-4 ${
                   index > 0 ? 'border-t border-[#E5E7EB]' : ''
                 }`}
               >
                 <span className="text-[10px] font-mono text-[#6B7280] uppercase">
                   {field.label}
                 </span>
-                <span className="text-[13px] text-[#1F2937]">
+                <span className="text-[13px] text-[#1F2937] break-words min-w-0">
                   {field.value ?? '—'}
                 </span>
               </div>
@@ -239,7 +326,7 @@ export default function ClinicDesktopDashboard({
         <div>
           <div>
             <p className="text-[24px] font-serif text-[#1F2937] leading-tight">
-              Olá, {clinic?.name ?? user.name}
+              Olá, {clinic?.nome ?? user.name}
             </p>
             <p className="text-[12px] text-[#64748B] mt-1">
               Acompanhe as suas encomendas.
@@ -304,11 +391,12 @@ export default function ClinicDesktopDashboard({
             </button>
           </div>
           <div className="space-y-2.5">
+            {semLista}
             {recentOrders.map((order) => (
               <OrderCard
                 key={order.id}
                 order={order}
-                onSelect={() => setSelectedOrderId(order.id)}
+                onSelect={() => setSelectedOrderId(String(order.id))}
               />
             ))}
           </div>

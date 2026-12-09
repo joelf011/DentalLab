@@ -1,7 +1,7 @@
 // Pedidos à API do DentalLab (documentação das rotas: <URL_API>/docs).
-// O endereço vem do ficheiro .env do site (VITE_URL_API). Sem ele, usa a API a correr neste PC.
+// O navegador usa /api no próprio site. O Vite/Vercel encaminha os pedidos para o backend.
 export const URL_API: string =
-  import.meta.env.VITE_URL_API ?? 'http://localhost:3000/api/v1'
+  import.meta.env.VITE_URL_API ?? '/api/v1'
 
 type Metodo = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 

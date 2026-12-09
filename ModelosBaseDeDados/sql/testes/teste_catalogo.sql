@@ -1,6 +1,38 @@
 -- Testa a natureza dos tipos e dos trabalhos numa base criada pelo script_completo.sql.
 BEGIN;
 
+-- Conferir as sequências do catálogo inicial através das vistas usadas pela API.
+DO $$
+DECLARE
+    v_grupo record;
+    v_nome text;
+    v_etapas text[];
+BEGIN
+    FOR v_grupo IN
+        SELECT * FROM (VALUES
+            (ARRAY['Coroa', 'Ponte', 'Faceta', 'Onlay / Inlay'], 'FISICO',
+             ARRAY['Receção', 'Análise Técnica', 'Enceramento', 'Fundição / Fresagem',
+                   'Acabamento', 'Controlo de Qualidade', 'Embalagem / Expedição']),
+            (ARRAY['Guia Cirúrgico', 'Planeamento Digital DSD', 'Mock-up Digital'], 'DIGITAL',
+             ARRAY['Receção de Ficheiros', 'Modelação CAD', 'Revisão / Aprovação',
+                   'Fresagem', 'Acabamento Digital', 'Expedição']),
+            (ARRAY['Prótese Parcial Removível', 'Prótese Total'], 'FISICO',
+             ARRAY['Receção', 'Gesso', 'Estrutura Metálica', 'Montagem de Dentes',
+                   'Prova', 'Acabamento', 'Expedição'])
+        ) AS grupos(tipos, natureza, etapas)
+    LOOP
+        FOREACH v_nome IN ARRAY v_grupo.tipos LOOP
+            SELECT array_agg(e.nome ORDER BY e.ordem) INTO v_etapas
+            FROM vw_tipo_trabalho t JOIN vw_etapa_tipo_trabalho e ON e.tipo_trabalho_id = t.id
+            WHERE t.nome = v_nome AND t.ativo AND t.natureza = v_grupo.natureza;
+            IF v_etapas IS DISTINCT FROM v_grupo.etapas THEN
+                RAISE EXCEPTION 'Tipo, natureza ou etapas incorretos para %: %', v_nome, v_etapas;
+            END IF;
+        END LOOP;
+    END LOOP;
+END;
+$$;
+
 DO $$
 DECLARE
     v_admin bigint;

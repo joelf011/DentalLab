@@ -1,13 +1,11 @@
-// Configuração geral da app.
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
 
-// Endereço da API (backend Fastify, pasta backend/ do repositório), já com o /api/v1.
-// A API tem de estar a correr no PC (npm run dev). Conforme onde a app corre:
-//   - Chrome ou simulador iOS no mesmo PC: http://localhost:3000/api/v1
-//   - emulador Android: http://10.0.2.2:3000/api/v1 ("localhost" seria o próprio emulador)
-//   - telemóvel real: http://<IP do PC>:3000/api/v1, com o telemóvel na mesma rede Wi-Fi
-//     (o IP aparece no terminal da API, ao arrancar)
-const urlApi = 'http://localhost:3000/api/v1';
-
-// true  = a app usa os dados de demonstração (pastas dados/);
-// false = a app faz os pedidos à API com o package http.
-const usarDadosDemo = true;
+// A app usa a API publicada. Os testes usam demonstração, salvo DEMO=false explícito.
+const urlApi = String.fromEnvironment(
+  'URL_API',
+  defaultValue: 'https://dentallab-3ldt.onrender.com/api/v1',
+);
+final bool usarDadosDemo = const bool.hasEnvironment('DEMO')
+    ? const bool.fromEnvironment('DEMO')
+    : !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
