@@ -1,6 +1,7 @@
 import 'package:app_mobile/colaborador/dados/colaborador.dart';
 import 'package:app_mobile/colaborador/dados/dados_demo_colaborador.dart';
 import 'package:app_mobile/colaborador/dados/trabalho.dart';
+import 'package:app_mobile/comum/api.dart';
 import 'package:app_mobile/configuracao.dart';
 
 // Pedidos de dados da vista do colaborador. O url da API vem no construtor
@@ -46,9 +47,16 @@ class ServidorColaborador {
     await _esperar();
   }
 
-  // Colocar a ordem "Em espera": o motivo_espera é obrigatório.
+  // POST /ordens/:id/estado: a ordem fica "Em espera" (o motivo é obrigatório).
   Future<void> colocarEmEspera(int ordemTrabalhoId, String motivo) async {
-    await _esperar();
+    if (usarDadosDemo) {
+      await _esperar();
+      return;
+    }
+    await pedidoPost('/ordens/$ordemTrabalhoId/estado', {
+      'estado': 'Em espera',
+      'motivo': motivo,
+    });
   }
 
   // Comentário interno associado ao trabalho (a clínica não o vê).
