@@ -74,6 +74,9 @@ const mensagensRegras: Record<string, string> = {
   etapa_trabalho_ordem_check: 'A posição de uma etapa tem de ser 1 ou mais.',
   ck_etapa_trabalho_inicio: 'Uma etapa só pode começar com um responsável.',
   ck_etapa_trabalho_conclusao: 'Uma etapa só pode ser concluída depois de iniciada.',
+  // laboratório
+  ck_laboratorio_nif: 'O NIF do laboratório tem de ter 9 algarismos.',
+  ck_laboratorio_email: 'Indique um email válido para o laboratório.',
   // comunicação
   ck_comentario_associacao: 'Um comentário pertence a uma ordem ou a um trabalho, nunca aos dois.',
   ck_ficheiro_associacao: 'Um ficheiro pertence a uma ordem ou a um trabalho, nunca aos dois.',
