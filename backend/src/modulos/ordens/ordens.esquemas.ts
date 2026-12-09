@@ -183,7 +183,7 @@ export const criarOrdem = {
   description:
     'A clínica cria para si; o Administrador indica o cliente_id. A ordem e os trabalhos são gravados de uma vez ' +
     '(se um trabalho tiver um erro, não fica nada gravado). A ordem começa "Em avaliação" e cada trabalho recebe ' +
-    'as etapas do seu tipo.',
+    'as etapas do seu tipo. A natureza de cada trabalho é opcional: sem ela, fica a do tipo de trabalho.',
   body: {
     type: 'object',
     properties: {
@@ -198,7 +198,7 @@ export const criarOrdem = {
             tipo_trabalho_id: { type: 'integer', minimum: 1 },
             ...camposTrabalho,
           },
-          required: ['tipo_trabalho_id', 'natureza', 'dentes'],
+          required: ['tipo_trabalho_id', 'dentes'],
           additionalProperties: false,
         },
       },

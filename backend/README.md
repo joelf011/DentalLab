@@ -356,7 +356,7 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `GET /api/v1/estados-ordem` | Lista os 8 estados de uma ordem, que são fixos, pela ordem do processo (login) |
 | `GET /api/v1/ordens/resumo` | Os números do painel: por receber, em produção, em espera, concluídas no mês, perto do prazo e atrasadas (laboratório) |
 | `GET /api/v1/ordens/:id` | Uma ordem, com os trabalhos (Cliente: só as suas) |
-| `POST /api/v1/ordens` | Cria a encomenda com os trabalhos, de uma vez: `{ "nome_medico_responsavel", ..., "trabalhos": [{ "tipo_trabalho_id", "natureza", "cor", "dentes" }] }` (Cliente; o Administrador indica o `cliente_id`) |
+| `POST /api/v1/ordens` | Cria a encomenda com os trabalhos, de uma vez (`fn_criar_encomenda`): `{ "nome_medico_responsavel", ..., "trabalhos": [{ "tipo_trabalho_id", "natureza", "cor", "dentes" }] }`; sem `natureza`, o trabalho fica com a do tipo (Cliente; o Administrador indica o `cliente_id`) |
 | `PATCH /api/v1/ordens/:id` | Altera os dados da ordem: médico, paciente, consulta, observações, prazo (Administrador) |
 | `POST /api/v1/ordens/:id/aceitar` | Aceita a ordem "Em avaliação": `{ "prazo_entrega" }` (laboratório) |
 | `POST /api/v1/ordens/:id/estado` | Muda o estado: `{ "estado", "motivo" }`; "Em espera" e "Rejeitado" precisam de motivo; só as mudanças do `pr_mudar_estado_ordem` (as outras dão 409) (laboratório) |
