@@ -48,11 +48,12 @@ export const listarTiposTrabalho = {
   operationId: 'listarTiposTrabalho',
   summary: 'Listar os tipos de trabalho',
   description:
-    'Qualquer pessoa com login. O Administrador vê todos (para os gerir); os outros só os ativos ' +
+    'Aberta a todos, mesmo sem login (a página inicial do site mostra os serviços). ' +
+    'O Administrador vê todos (para os gerir); os outros, e quem não tem login, só os ativos ' +
     '(ex.: para escolher na nova encomenda).',
+  security: [], // pública: o login é opcional (só muda o que o Administrador vê)
   response: {
     200: resposta('Os tipos de trabalho, por nome.', { type: 'array', items: { $ref: 'TipoTrabalho#' } }),
-    ...respostasErro(401),
   },
 };
 

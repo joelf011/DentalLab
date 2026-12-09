@@ -198,7 +198,6 @@ export default function ClinicDesktopDashboard({
     return (
       <ClinicDesktopOrderDetail
         orderId={selectedOrderId}
-        clinicId={clinic ? String(clinic.id) : ''}
         onBack={() => setSelectedOrderId(null)}
       />
     )

@@ -5,8 +5,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ThemeToggle, useTheme } from '../../theme'
 import BrandLogo from '../../components/BrandLogo'
 import { AppIcon } from '../../components/icons'
-import { WORK_TYPES } from '../../data'
 import { pedido } from '../../api'
+import type { TipoTrabalhoApi } from '../../conversoes'
 import '../PublicLanding.css'
 
 export default function PublicLanding({ onPortal }: { onPortal: () => void }) {
@@ -21,6 +21,14 @@ export default function PublicLanding({ onPortal }: { onPortal: () => void }) {
   } | null>(null)
   const [imageFailed, setImageFailed] = useState(false)
   const [privacy, setPrivacy] = useState(false)
+  // Os serviços da secção "O que fazemos": os tipos de trabalho ativos do catálogo (GET /tipos-trabalho,
+  // aberta a todos). null = ainda a carregar; se a API falhar (ou não houver nenhum), aparece um aviso.
+  const [servicos, setServicos] = useState<TipoTrabalhoApi[] | null>(null)
+  useEffect(() => {
+    pedido<TipoTrabalhoApi[]>('GET', '/tipos-trabalho')
+      .then((tipos) => setServicos(tipos.filter((tipo) => tipo.ativo)))
+      .catch(() => setServicos([]))
+  }, [])
   useEffect(() => {
     const lightImage = new Image()
     const darkImage = new Image()
@@ -213,14 +221,19 @@ export default function PublicLanding({ onPortal }: { onPortal: () => void }) {
             </p>
           </div>
           <div className="lab-services-grid">
-            {WORK_TYPES.map((type, index) => (
-              <article key={type.id} className="lab-service">
+            {servicos?.map((tipo, index) => (
+              <article key={tipo.id} className="lab-service">
                 <span>{String(index + 1).padStart(2, '0')}</span>
-                <h3>{type.name}</h3>
+                <h3>{tipo.nome}</h3>
                 <AppIcon name="layers" />
               </article>
             ))}
           </div>
+          {servicos?.length === 0 && (
+            <p className="lab-services-note">
+              O catálogo não está disponível de momento.
+            </p>
+          )}
           <p className="lab-services-note">
             Tem dúvidas sobre um trabalho?{' '}
             <button onClick={() => go('contacto')}>Fale connosco →</button>
