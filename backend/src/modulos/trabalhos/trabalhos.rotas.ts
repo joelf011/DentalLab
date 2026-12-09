@@ -10,12 +10,14 @@ import {
   esquemaTrabalhoEmProducao,
   listarTrabalhos,
   obterTrabalho,
+  reabrirTrabalho,
 } from './trabalhos.esquemas.ts';
 
 // Rotas dos trabalhos e da sua produção (cada trabalho pertence a uma ordem: ex.: a coroa de um paciente).
 // Os trabalhos criam-se com a encomenda (POST /ordens), e cada um recebe as etapas do seu tipo.
 // Ler: vista vw_trabalho_producao (cada trabalho já traz os dados da ordem e as etapas) e vw_etapa_trabalho.
-// Escrever: fn_trabalho_crud, pr_iniciar_etapa (assumir) e pr_concluir_etapa (concluir, atribuir a seguinte e prova).
+// Escrever: fn_trabalho_crud, pr_iniciar_etapa (assumir), pr_concluir_etapa (concluir, atribuir a seguinte e prova)
+// e pr_reabrir_trabalho (reabrir um trabalho concluído).
 // Tudo isto é do laboratório: a clínica nunca vê as etapas de produção.
 // As regras dos dados estão em trabalhos.esquemas.ts.
 
@@ -24,6 +26,13 @@ interface DadosTrabalho {
   natureza?: string;
   cor?: string;
   dentes?: number[];
+}
+
+// O que se envia ao reabrir um trabalho
+interface DadosReabertura {
+  motivo: string;
+  prazo_entrega: string; // 2026-12-20
+  etapas: number[]; // ids das etapas a repetir
 }
 
 // O que se envia ao concluir uma etapa
@@ -119,6 +128,23 @@ export async function rotasTrabalhos(app: FastifyInstance) {
       dados.atribuicao,
       dados.colaborador_id ?? null,
       dados.destino,
+    ]);
+    return { id };
+  });
+
+  // POST /api/v1/trabalhos/1/reabrir com { "motivo": "...", "prazo_entrega": "2026-12-20", "etapas": [3, 4] }
+  // Tudo é feito pelo pr_reabrir_trabalho, numa só transação: a ordem volta a "Em processamento" com o prazo novo,
+  // as etapas indicadas repetem-se (etapas novas no fim do trabalho) e o motivo fica como nota interna.
+  // Se o trabalho não existir, 404; se a ordem não estiver "Concluído" ou "Entregue", 409.
+  app.post('/trabalhos/:id/reabrir', { schema: reabrirTrabalho, preHandler: laboratorio }, async (request) => {
+    const { id } = request.params as { id: number };
+    const dados = request.body as DadosReabertura;
+    await escreverComo(request.user.id, 'CALL pr_reabrir_trabalho($1, $2, $3, $4, $5)', [
+      id,
+      request.user.id,
+      dados.motivo,
+      dados.prazo_entrega,
+      dados.etapas,
     ]);
     return { id };
   });
