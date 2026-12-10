@@ -42,7 +42,9 @@ class _PaginaInicioColaboradorState extends State<PaginaInicioColaborador> {
   Future<void> _abrirTrabalho(Trabalho trabalho) async {
     await context.push(Rotas.detalheTrabalho, extra: trabalho);
     if (!mounted) return;
-    setState(() => _futuro = _servidor.obterTrabalhos());
+    setState(() {
+      _futuro = _servidor.obterTrabalhos();
+    });
   }
 
   // Primeiro os que estão em processamento, depois pelo prazo mais próximo
