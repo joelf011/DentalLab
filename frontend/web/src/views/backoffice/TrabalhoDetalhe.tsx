@@ -154,7 +154,7 @@ function ProcessStep({
           className={`w-7 h-7 rounded-full border-2 flex items-center justify-center flex-shrink-0 text-[11px] font-mono ${bola}`}
         >
           {done ? (
-            <span className="text-emerald-700 text-xs">✓</span>
+            <AppIcon name="check" className="h-3.5 w-3.5 text-emerald-700" />
           ) : atual && emEspera ? (
             <span className="text-orange-700 text-xs">⏸</span>
           ) : atual ? (

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { WorkOrder } from '../../data'
 import { DeadlineBadge, Avatar, WarningBanner } from '../../components/ui'
+import { AppIcon, type IconName } from '../../components/icons'
 import { pedido } from '../../api'
 import EstadoOrdemBadge from '../../components/EstadoOrdemBadge'
 import type { GrupoPainel } from './Trabalhos'
@@ -29,11 +30,11 @@ interface AtividadeRecenteApi {
 }
 
 // Ícone e cor de cada tipo de ação na "Actividade Recente"
-const ACAO: Record<string, { icon: string; color: string }> = {
-  Criação: { icon: '+', color: 'text-emerald-700' },
-  Estado: { icon: '◑', color: 'text-amber-700' },
-  Reabertura: { icon: '↺', color: 'text-sky-700' },
-  Eliminação: { icon: '⊠', color: 'text-orange-700' },
+const ACAO: Record<string, { icon: IconName; color: string }> = {
+  Criação: { icon: 'plus', color: 'text-emerald-700' },
+  Estado: { icon: 'circle-half', color: 'text-amber-700' },
+  Reabertura: { icon: 'refresh', color: 'text-sky-700' },
+  Eliminação: { icon: 'trash', color: 'text-orange-700' },
 }
 
 // Tudo o que o painel mostra, pedido à API ao abrir
@@ -492,7 +493,7 @@ export default function Dashboard({
                 )}
                 {dados.atividade.map((e) => {
                   const acao = ACAO[e.tipo_acao] ?? {
-                    icon: '✓',
+                    icon: 'check',
                     color: 'text-emerald-700',
                   }
                   return (
@@ -500,11 +501,10 @@ export default function Dashboard({
                       key={e.id}
                       className="flex items-start gap-3 px-4 py-3"
                     >
-                      <span
-                        className={`text-xs mt-0.5 flex-shrink-0 ${acao.color}`}
-                      >
-                        {acao.icon}
-                      </span>
+                      <AppIcon
+                        name={acao.icon}
+                        className={`h-3.5 w-3.5 mt-0.5 ${acao.color}`}
+                      />
                       <div className="flex-1 min-w-0">
                         <p className="text-[11px] text-[#1F2937] leading-snug">
                           {e.autor ? `${e.autor}: ` : ''}

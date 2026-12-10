@@ -7,7 +7,7 @@ import type {
   WorkNature,
   UserRole,
 } from '../data'
-import { AppIcon } from './icons'
+import { AppIcon, type IconName } from './icons'
 
 // ─── Status configs ────────────────────────────────────────────────────────────
 
@@ -526,9 +526,10 @@ export function Modal({
           </div>
           <button
             onClick={onClose}
-            className="text-[var(--muted)] hover:text-[var(--ink)] transition-colors text-xl leading-none ml-4 mt-0.5"
+            aria-label="Fechar"
+            className="text-[var(--muted)] hover:text-[var(--ink)] transition-colors ml-4 mt-0.5"
           >
-            ×
+            <AppIcon name="x" className="h-4 w-4" />
           </button>
         </div>
         <div className="overflow-y-auto flex-1">{children}</div>
@@ -557,17 +558,17 @@ export function TableHeader({ cols }: { cols: string[] }) {
 // ─── Empty / Loading / Error states ───────────────────────────────────────────
 
 export function EmptyState({
-  icon = '◫',
+  icon = 'inbox',
   title,
   description,
 }: {
-  icon?: string
+  icon?: IconName
   title: string
   description?: string
 }) {
   return (
     <div className="flex flex-col items-center justify-center py-20 text-center px-8">
-      <span className="text-4xl text-[var(--muted)] mb-4">{icon}</span>
+      <AppIcon name={icon} className="h-9 w-9 text-[var(--muted)] mb-4" />
       <h3 className="text-[14px] font-serif text-[var(--ink)]">{title}</h3>
       {description && (
         <p className="text-[12px] text-[var(--muted)] mt-2 max-w-xs">
@@ -582,7 +583,7 @@ export function LoadingState() {
   return (
     <div className="flex items-center justify-center py-20">
       <div className="flex items-center gap-2 text-[var(--muted)]">
-        <span className="text-[var(--muted)] animate-pulse text-lg">◷</span>
+        <AppIcon name="loader" className="h-4 w-4 animate-spin" />
         <span className="text-[12px] font-mono">A carregar...</span>
       </div>
     </div>
@@ -652,9 +653,10 @@ export function SearchInput({
 }) {
   return (
     <div className="relative">
-      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)] text-sm">
-        ⌕
-      </span>
+      <AppIcon
+        name="search"
+        className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--muted)]"
+      />
       <input
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -664,9 +666,10 @@ export function SearchInput({
       {value && (
         <button
           onClick={() => onChange('')}
-          className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--muted)] hover:text-[var(--ink)] text-sm transition-colors"
+          aria-label="Limpar a pesquisa"
+          className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--muted)] hover:text-[var(--ink)] transition-colors"
         >
-          ×
+          <AppIcon name="x" className="h-3.5 w-3.5" />
         </button>
       )}
     </div>
@@ -798,15 +801,20 @@ export function Toast({
       : type === 'error'
         ? 'border-[var(--badge-standby-text)] text-[var(--badge-standby-text)] bg-[var(--badge-standby-bg)]'
         : 'border-[var(--gold)] text-[var(--gold-ink)] bg-[var(--gold-soft)]'
-  const icon = type === 'success' ? '✓' : type === 'error' ? '✕' : '!'
+  const icon: IconName =
+    type === 'success' ? 'check' : type === 'error' ? 'x' : 'alert'
   return (
     <div
       className={`fixed bottom-5 right-5 z-[100] flex items-center gap-3 px-4 py-3 border ${color} rounded-[5px] shadow-xl`}
     >
-      <span className="text-sm">{icon}</span>
+      <AppIcon name={icon} className="h-4 w-4" />
       <span className="text-[12px] text-current">{message}</span>
-      <button onClick={onClose} className="text-current hover:opacity-75 ml-2">
-        ×
+      <button
+        onClick={onClose}
+        aria-label="Fechar"
+        className="text-current hover:opacity-75 ml-2"
+      >
+        <AppIcon name="x" className="h-3.5 w-3.5" />
       </button>
     </div>
   )
@@ -996,7 +1004,10 @@ export function ErrorState({
 }) {
   return (
     <div className="flex flex-col items-center justify-center py-20 text-center px-8">
-      <span className="text-3xl text-[var(--badge-standby-text)] mb-4">⊗</span>
+      <AppIcon
+        name="x-circle"
+        className="h-8 w-8 text-[var(--badge-standby-text)] mb-4"
+      />
       <h3 className="text-[13px] font-serif text-[var(--ink)]">
         Erro ao carregar
       </h3>
@@ -1004,9 +1015,10 @@ export function ErrorState({
       {onRetry && (
         <button
           onClick={onRetry}
-          className="mt-4 text-[11px] text-[var(--gold-ink)] hover:opacity-80 transition-opacity font-mono"
+          className="mt-4 inline-flex items-center gap-1.5 text-[11px] text-[var(--gold-ink)] hover:opacity-80 transition-opacity font-mono"
         >
-          ↺ Tentar novamente
+          <AppIcon name="refresh" className="h-3.5 w-3.5" />
+          Tentar novamente
         </button>
       )}
     </div>
@@ -1024,18 +1036,20 @@ export function WarningBanner({
 }) {
   return (
     <div className="flex items-center gap-3 px-5 py-3 bg-[var(--badge-standby-bg)] border-b border-[var(--badge-standby-text)]">
-      <span className="text-[var(--badge-standby-text)] text-sm flex-shrink-0">
-        ⚠
-      </span>
+      <AppIcon
+        name="alert"
+        className="h-4 w-4 text-[var(--badge-standby-text)]"
+      />
       <span className="text-[12px] text-[var(--badge-standby-text)] flex-1">
         {message}
       </span>
       {onDismiss && (
         <button
           onClick={onDismiss}
-          className="text-[var(--badge-standby-text)] hover:opacity-75 transition-opacity text-sm"
+          aria-label="Fechar o aviso"
+          className="text-[var(--badge-standby-text)] hover:opacity-75 transition-opacity"
         >
-          ×
+          <AppIcon name="x" className="h-3.5 w-3.5" />
         </button>
       )}
     </div>

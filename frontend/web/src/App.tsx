@@ -354,9 +354,10 @@ function Sidebar({
             <button
               onClick={onLogout}
               title="Terminar sessão"
-              className="text-white/65 hover:text-red-300 transition-colors text-xs"
+              aria-label="Terminar sessão"
+              className="text-white/65 hover:text-red-300 transition-colors"
             >
-              ⎋
+              <AppIcon name="log-out" className="h-4 w-4" />
             </button>
           </div>
         ) : (
@@ -471,8 +472,8 @@ function DesktopAdminGuard({ onLogout }: { onLogout: () => void }) {
         <ThemeToggle />
       </div>
       <div className="w-full max-w-lg bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl p-8 text-center shadow-sm">
-        <div className="w-12 h-12 rounded-full bg-[#C9A227]/15 border border-[#C9A227]/30 flex items-center justify-center mx-auto text-[#8A6F14] text-xl">
-          ▣
+        <div className="w-12 h-12 rounded-full bg-[#C9A227]/15 border border-[#C9A227]/30 flex items-center justify-center mx-auto text-[#8A6F14]">
+          <AppIcon name="monitor" className="h-6 w-6" />
         </div>
         <h1 className="text-[22px] font-serif text-[#1F2937] mt-5">
           Acesso exclusivo Desktop

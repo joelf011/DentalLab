@@ -392,7 +392,8 @@ export default function Trabalhos({
               : 'border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--muted)]'
           }`}
         >
-          ⊟ Filtros{' '}
+          <AppIcon name="filter" className="h-3.5 w-3.5" />
+          Filtros{' '}
           {activeFilters > 0 && (
             <span className="bg-[var(--gold)] text-[var(--primary-foreground)] text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
               {activeFilters}
@@ -490,9 +491,10 @@ export default function Trabalhos({
                 setFilterDeadline('')
                 setPage(1)
               }}
-              className="text-[11px] text-[var(--muted)] hover:text-[var(--badge-standby-text)] transition-colors"
+              className="inline-flex items-center gap-1 text-[11px] text-[var(--muted)] hover:text-[var(--badge-standby-text)] transition-colors"
             >
-              ✕ Limpar filtros
+              <AppIcon name="x" className="h-3 w-3" />
+              Limpar filtros
             </button>
           )}
           <span className="ml-auto text-[11px] text-[var(--muted)] font-mono">
@@ -511,9 +513,10 @@ export default function Trabalhos({
               setGrupo('')
               setPage(1)
             }}
-            className="text-[11px] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+            className="inline-flex items-center gap-1 text-[11px] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
           >
-            ✕ Ver todas
+            <AppIcon name="x" className="h-3 w-3" />
+            Ver todas
           </button>
         </div>
       )}
@@ -593,7 +596,7 @@ export default function Trabalhos({
 
             {paged.length === 0 ? (
               <EmptyState
-                icon="⊞"
+                icon="search"
                 title="Sem resultados"
                 description="Nenhuma encomenda corresponde aos filtros actuais. Tente ajustar a pesquisa ou filtros."
               />

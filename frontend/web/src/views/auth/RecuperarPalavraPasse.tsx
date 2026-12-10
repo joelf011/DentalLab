@@ -2,6 +2,7 @@ import { useState } from 'react'
 import BrandLogo from '../../components/BrandLogo'
 import { pedido } from '../../api'
 import { ThemeToggle } from '../../theme'
+import { AppIcon } from '../../components/icons'
 
 // Página "Recuperar palavra-passe": abre-se pelo link do email (#/recuperar?codigo=...),
 // pedido no "Esqueci-me da palavra-passe" do login.
@@ -69,7 +70,10 @@ export default function RecuperarPalavraPasse({
           {alterada ? (
             <div className="text-center space-y-4">
               <div className="w-10 h-10 rounded-full bg-[var(--badge-success-bg)] border border-[var(--badge-success-text)] flex items-center justify-center mx-auto">
-                <span className="text-[var(--badge-success-text)]">✓</span>
+                <AppIcon
+                  name="check"
+                  className="h-5 w-5 text-[var(--badge-success-text)]"
+                />
               </div>
               <h2 className="text-[14px] font-serif text-[var(--ink)]">
                 Palavra-passe alterada

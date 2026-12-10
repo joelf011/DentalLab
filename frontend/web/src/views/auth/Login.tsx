@@ -5,6 +5,7 @@ import { pedido } from '../../api'
 import { paraUser, type UtilizadorSessaoApi } from '../../conversoes'
 
 import { ThemeToggle } from '../../theme'
+import { AppIcon } from '../../components/icons'
 
 interface LoginProps {
   onLogin: (user: User) => void
@@ -80,7 +81,10 @@ export default function Login({ onLogin, onBack, onSwitchApp }: LoginProps) {
             {forgotSent ? (
               <div className="text-center space-y-4">
                 <div className="w-10 h-10 rounded-full bg-[var(--badge-success-bg)] border border-[var(--badge-success-text)] flex items-center justify-center mx-auto">
-                  <span className="text-[var(--badge-success-text)]">✓</span>
+                  <AppIcon
+                    name="check"
+                    className="h-5 w-5 text-[var(--badge-success-text)]"
+                  />
                 </div>
                 <h2 className="text-[14px] font-serif text-[var(--ink)]">
                   Pedido enviado
@@ -213,9 +217,10 @@ export default function Login({ onLogin, onBack, onSwitchApp }: LoginProps) {
 
           {error && (
             <div className="flex items-center gap-2 px-3 py-2.5 bg-[var(--badge-standby-bg)] border border-[var(--badge-standby-text)] rounded-[5px]">
-              <span className="text-[var(--badge-standby-text)] text-xs">
-                ✕
-              </span>
+              <AppIcon
+                name="x"
+                className="h-3.5 w-3.5 text-[var(--badge-standby-text)]"
+              />
               <p className="text-[12px] text-[var(--badge-standby-text)]">
                 {error}
               </p>
@@ -229,7 +234,8 @@ export default function Login({ onLogin, onBack, onSwitchApp }: LoginProps) {
           >
             {loading ? (
               <>
-                <span className="animate-spin text-base">◷</span> A verificar...
+                <AppIcon name="loader" className="h-4 w-4 animate-spin" />
+                <span>A verificar...</span>
               </>
             ) : (
               'Entrar'
