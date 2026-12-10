@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import EntityEditor from '../../components/EntityEditor'
 import { ConfirmDialog } from '../../components/ui'
-import { WORK_ORDERS, type Cliente, type WorkOrder } from '../../data'
+import type { Cliente, WorkOrder } from '../../data'
 import { pedido } from '../../api'
 import {
   paraCliente,
   paraWorkOrders,
   type ClienteApi,
   type OrdemApi,
+  type UtilizadorApi,
 } from '../../conversoes'
+import { Erro } from '../../formularios'
 import {
   ClientStatusBadge,
   StatusBadge,
@@ -28,38 +30,42 @@ interface Props {
 export default function Clientes({ onSelectWork }: Props) {
   const [clientes, setClientes] = useState<Cliente[]>([])
   const [loading, setLoading] = useState(true)
+  const [erro, setErro] = useState('')
+  const [versao, setVersao] = useState(0)
+  const recarregar = () => setVersao((v) => v + 1)
   const [creating, setCreating] = useState(false)
   const [selected, setSelected] = useState<Cliente | null>(null)
   const [search, setSearch] = useState('')
   const [filterStatus, setFilterStatus] = useState('')
   const { show, ToastEl } = useToast()
 
-  const carregarClientes = useCallback(async () => {
-    setLoading(true)
-    try {
-      const lista = await pedido<ClienteApi[]>('GET', '/clientes')
-      const convertidos = lista.map(paraCliente)
-      setClientes(convertidos)
-      setSelected((atual) =>
-        atual
-          ? (convertidos.find((item) => item.id === atual.id) ?? atual)
-          : null,
-      )
-    } catch (error) {
-      show(
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível carregar os clientes.',
-        'error',
-      )
-    } finally {
-      setLoading(false)
-    }
-  }, [show])
-
   useEffect(() => {
-    void carregarClientes()
-  }, [carregarClientes])
+    let atual = true
+    pedido<ClienteApi[]>('GET', '/clientes')
+      .then((lista) => {
+        if (!atual) return
+        const convertidos = lista.map(paraCliente)
+        setClientes(convertidos)
+        setSelected((s) =>
+          s ? (convertidos.find((c) => c.id === s.id) ?? s) : null,
+        )
+        setErro('')
+      })
+      .catch((causa) => {
+        if (atual)
+          setErro(
+            causa instanceof Error
+              ? causa.message
+              : 'Não foi possível carregar os clientes.',
+          )
+      })
+      .finally(() => {
+        if (atual) setLoading(false)
+      })
+    return () => {
+      atual = false
+    }
+  }, [versao])
 
   const filtered = clientes.filter((c) => {
     const q = search.toLowerCase()
@@ -78,7 +84,7 @@ export default function Clientes({ onSelectWork }: Props) {
         cliente={selected}
         onBack={() => {
           setSelected(null)
-          void carregarClientes()
+          recarregar()
         }}
         onUpdated={(atualizado) => {
           setSelected(atualizado)
@@ -101,7 +107,7 @@ export default function Clientes({ onSelectWork }: Props) {
             setCreating(false)
             setClientes((prev) => [client, ...prev])
             setSelected(client)
-            void carregarClientes()
+            recarregar()
           }}
         />
       )}
@@ -129,6 +135,12 @@ export default function Clientes({ onSelectWork }: Props) {
           </Btn>
         </div>
       </div>
+
+      {erro && (
+        <div className="px-7 pt-4 flex-shrink-0">
+          <Erro texto={erro} />
+        </div>
+      )}
 
       <div className="flex items-center gap-3 px-5 py-2.5 border-b border-[#E5E7EB] bg-[#FFFFFF] flex-shrink-0">
         <span className="text-[10px] font-mono text-[#6B7280] uppercase tracking-wider flex-1">
@@ -232,48 +244,45 @@ function ClienteDetail({
   const { show, ToastEl } = useToast()
 
   useEffect(() => {
-    let ativo = true
-    if (/^\d+$/.test(cliente.id)) {
-      pedido<OrdemApi[]>('GET', '/ordens')
-        .then((ordens) => {
-          if (!ativo) return
-          const convertidos = ordens
-            .filter((ordem) => String(ordem.cliente_id) === cliente.id)
-            .flatMap(paraWorkOrders)
-          setWorks(convertidos)
-        })
-        .catch(() => {
-          if (ativo) setWorks([])
-        })
-    } else {
-      setWorks(WORK_ORDERS.filter((w) => w.clienteId === cliente.id))
-    }
+    let atual = true
+    pedido<OrdemApi[]>('GET', '/ordens')
+      .then((ordens) => {
+        if (!atual) return
+        const convertidos = ordens
+          .filter((ordem) => String(ordem.cliente_id) === cliente.id)
+          .flatMap(paraWorkOrders)
+        setWorks(convertidos)
+      })
+      .catch(() => {
+        if (atual) setWorks([])
+      })
     return () => {
-      ativo = false
+      atual = false
     }
   }, [cliente.id])
 
   const confirmarEstado = async () => {
     if (!action || submittingAction) return
-    const proximoEstado = action
     setSubmittingAction(true)
     try {
-      if (/^\d+$/.test(cliente.id)) {
-        const estadoApi =
-          proximoEstado === 'suspenso'
-            ? 'Suspenso'
-            : proximoEstado === 'aguarda_validacao'
-              ? 'A aguardar validação'
-              : 'Ativo'
-        const resposta = await pedido<ClienteApi>(
-          'PATCH',
-          `/clientes/${cliente.id}`,
-          { estado: estadoApi },
-        )
-        onUpdated(paraCliente(resposta))
+      if (action === 'suspenso') {
+        await pedido('PATCH', `/clientes/${cliente.id}`, { ativo: false })
+      } else if (cliente.status === 'suspenso') {
+        await pedido('PATCH', `/clientes/${cliente.id}`, { ativo: true })
       } else {
-        onUpdated({ ...cliente, status: proximoEstado })
+        const porAprovar = await pedido<UtilizadorApi[]>(
+          'GET',
+          '/utilizadores?por_aprovar=true',
+        )
+        for (const conta of porAprovar.filter(
+          (u) => String(u.cliente_id) === cliente.id,
+        )) {
+          await pedido('POST', `/utilizadores/${conta.id}/aprovar`)
+        }
       }
+      onUpdated(
+        paraCliente(await pedido<ClienteApi>('GET', `/clientes/${cliente.id}`)),
+      )
       setAction(null)
       show('Estado do cliente atualizado')
     } catch (error) {

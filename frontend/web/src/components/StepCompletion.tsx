@@ -61,7 +61,12 @@ export function StepCompletionForm({
       setError('A justificação é obrigatória para standby.')
       return
     }
-    if (action !== 'standby' && next && assignment === 'other' && !collaboratorId) {
+    if (
+      action !== 'standby' &&
+      next &&
+      assignment === 'other' &&
+      !collaboratorId
+    ) {
       setError('Selecione o colaborador que receberá a próxima etapa.')
       return
     }
@@ -70,13 +75,17 @@ export function StepCompletionForm({
     setError('')
     try {
       if (action === 'standby') {
-        const ordemAlvo = work.ordemId || work.id
-        await pedido('POST', `/ordens/${ordemAlvo}/espera`, {
-          motivo_espera: reason.trim(),
+        await pedido('POST', `/ordens/${work.ordemId}/estado`, {
+          estado: 'Em espera',
+          motivo: reason.trim(),
         })
       } else {
         const atribuicaoApi =
-          assignment === 'self' ? 'eu' : assignment === 'other' ? 'outro' : 'livre'
+          assignment === 'self'
+            ? 'eu'
+            : assignment === 'other'
+              ? 'outro'
+              : 'livre'
         const destinoApi = action === 'clinic' ? 'prova' : 'avancar'
         await pedido('POST', `/etapas-trabalho/${current.id}/concluir`, {
           atribuicao: atribuicaoApi,

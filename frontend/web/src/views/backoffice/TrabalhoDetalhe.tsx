@@ -9,7 +9,7 @@ import {
 import { guardarEdicao } from '../../guardarEdicao'
 import { AppIcon, fileIconName, type IconName } from '../../components/icons'
 import OrderTimeline from '../../components/OrderTimeline'
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   WORK_ORDERS,
   TIMELINE_EVENTS,
@@ -489,6 +489,8 @@ function AssumeStepModal({
     try {
       await onAssume(selectedStep)
       onClose()
+    } catch {
+      // a mensagem já aparece no aviso; o modal fica aberto
     } finally {
       setSubmitting(false)
     }
@@ -596,38 +598,39 @@ function NotesSection({
   useMockWorkState()
   const mockNotes = NOTES.filter((n) => n.workId === workId)
   const [apiNotes, setApiNotes] = useState<InternalNote[]>([])
+  const [versao, setVersao] = useState(0)
+  const recarregar = () => setVersao((v) => v + 1)
   const [content, setContent] = useState('')
   const [visibility, setVisibility] = useState<'interna' | 'cliente'>('interna')
   const [tab, setTab] = useState<'all' | 'interna' | 'cliente'>('all')
   const [saving, setSaving] = useState(false)
   const { show } = useToast()
 
-  const carregarNotas = useCallback(async () => {
-    if (!isRealWork) return
-    try {
-      const lista = await pedido<ComentarioApi[]>(
-        'GET',
-        `/trabalhos/${workId}/notas`,
-      )
-      setApiNotes(
-        lista.map((item) => ({
-          id: String(item.id),
-          workId,
-          content: item.conteudo,
-          author: item.autor,
-          authorRole: item.da_clinica ? 'clinica' : 'laboratorio',
-          date: item.data_criacao,
-          visibility: item.da_clinica ? 'cliente' : 'interna',
-        })),
-      )
-    } catch {
-      // Mantém lista atual se falhar
-    }
-  }, [isRealWork, workId])
-
   useEffect(() => {
-    void carregarNotas()
-  }, [carregarNotas])
+    if (!isRealWork) return
+    let atual = true
+    pedido<ComentarioApi[]>('GET', `/trabalhos/${workId}/notas`)
+      .then((lista) => {
+        if (!atual) return
+        setApiNotes(
+          lista.map((item) => ({
+            id: String(item.id),
+            workId,
+            content: item.conteudo,
+            author: item.autor,
+            authorRole: item.da_clinica ? 'clinica' : 'laboratorio',
+            date: item.data_criacao,
+            visibility: item.da_clinica ? 'cliente' : 'interna',
+          })),
+        )
+      })
+      .catch(() => {
+        // Mantém lista atual se falhar
+      })
+    return () => {
+      atual = false
+    }
+  }, [isRealWork, workId, versao])
 
   const notes = isRealWork ? apiNotes : mockNotes
 
@@ -641,7 +644,7 @@ function NotesSection({
           conteudo: texto,
         })
         setContent('')
-        await carregarNotas()
+        recarregar()
       } catch (error) {
         show(
           error instanceof Error
@@ -744,16 +747,20 @@ function NotesSection({
               <VisibilityBadge
                 visibility={n.visibility}
                 onChange={
-                  !isRealWork && userRole === 'admin' && n.authorRole !== 'clinica'
+                  !isRealWork &&
+                  userRole === 'admin' &&
+                  n.authorRole !== 'clinica'
                     ? () => toggleNoteVisibility(n.id)
                     : undefined
                 }
               />
-              {!isRealWork && userRole === 'admin' && n.authorRole !== 'clinica' && (
-                <span className="text-[9px] text-[#9CA3AF] font-mono">
-                  clique para alterar
-                </span>
-              )}
+              {!isRealWork &&
+                userRole === 'admin' &&
+                n.authorRole !== 'clinica' && (
+                  <span className="text-[9px] text-[#9CA3AF] font-mono">
+                    clique para alterar
+                  </span>
+                )}
             </div>
             <p className="text-[12px] text-[#1F2937] leading-relaxed">
               {n.content}
@@ -786,28 +793,29 @@ function NotesSection({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
               <span className="text-[10px] text-[#6B7280]">Visibilidade:</span>
-              {(isRealWork ? (['interna'] as const) : (['interna', 'cliente'] as const)).map(
-                (v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => setVisibility(v)}
-                    className={`text-[10px] font-mono px-2 py-1 rounded-sm border transition-all ${
-                      visibility === v
-                        ? v === 'cliente'
-                          ? 'border-emerald-500/40 text-emerald-700 bg-emerald-400/10'
-                          : 'border-zinc-500/40 text-slate-700 bg-zinc-500/10'
-                        : 'border-[#E5E7EB] text-[#64748B] hover:text-[#1F2937]'
-                    }`}
-                  >
-                    <AppIcon
-                      name={v === 'interna' ? 'lock' : 'eye'}
-                      className="inline-block align-middle mr-1 h-3.5 w-3.5"
-                    />
-                    {v === 'interna' ? 'Interna' : 'Visível ao cliente'}
-                  </button>
-                ),
-              )}
+              {(isRealWork
+                ? (['interna'] as const)
+                : (['interna', 'cliente'] as const)
+              ).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setVisibility(v)}
+                  className={`text-[10px] font-mono px-2 py-1 rounded-sm border transition-all ${
+                    visibility === v
+                      ? v === 'cliente'
+                        ? 'border-emerald-500/40 text-emerald-700 bg-emerald-400/10'
+                        : 'border-zinc-500/40 text-slate-700 bg-zinc-500/10'
+                      : 'border-[#E5E7EB] text-[#64748B] hover:text-[#1F2937]'
+                  }`}
+                >
+                  <AppIcon
+                    name={v === 'interna' ? 'lock' : 'eye'}
+                    className="inline-block align-middle mr-1 h-3.5 w-3.5"
+                  />
+                  {v === 'interna' ? 'Interna' : 'Visível ao cliente'}
+                </button>
+              ))}
             </div>
             <Btn
               size="sm"
@@ -1108,35 +1116,40 @@ export default function TrabalhoDetalhe({
   const [real, setReal] = useState<WorkOrder>()
   const [erroReal, setErroReal] = useState('')
   const [apiEvents, setApiEvents] = useState<TimelineEvent[]>([])
+  const [versao, setVersao] = useState(0)
+  const recarregar = () => setVersao((v) => v + 1)
 
-  const carregarTrabalho = useCallback(async () => {
+  useEffect(() => {
     if (!isNumericId) return
-    try {
-      const trabalho = await pedido<TrabalhoApi>('GET', `/trabalhos/${workId}`)
-      const convertido = paraWorkOrder(trabalho)
-      setReal(convertido)
-      setErroReal('')
-      if (convertido.ordemId) {
+    let atual = true
+    pedido<TrabalhoApi>('GET', `/trabalhos/${workId}`)
+      .then(async (trabalho) => {
+        const convertido = paraWorkOrder(trabalho)
+        let eventos: TimelineEvent[] = []
         try {
           const ordem = await pedido<OrdemApi>(
             'GET',
             `/ordens/${convertido.ordemId}`,
           )
-          setApiEvents(paraHistorico(ordem))
+          eventos = paraHistorico(ordem)
         } catch {
-          setApiEvents([])
+          // sem histórico, o resto do trabalho mostra-se na mesma
         }
-      }
-    } catch (erro) {
-      setErroReal(
-        erro instanceof Error ? erro.message : 'Erro ao carregar trabalho.',
-      )
+        if (!atual) return
+        setReal(convertido)
+        setApiEvents(eventos)
+        setErroReal('')
+      })
+      .catch((erro) => {
+        if (atual)
+          setErroReal(
+            erro instanceof Error ? erro.message : 'Erro ao carregar trabalho.',
+          )
+      })
+    return () => {
+      atual = false
     }
-  }, [isNumericId, workId])
-
-  useEffect(() => {
-    void carregarTrabalho()
-  }, [carregarTrabalho])
+  }, [isNumericId, workId, versao])
 
   const work = isNumericId
     ? real?.id === workId
@@ -1177,9 +1190,7 @@ export default function TrabalhoDetalhe({
   ]
 
   const events = (
-    isNumericId
-      ? apiEvents
-      : TIMELINE_EVENTS.filter((e) => e.workId === workId)
+    isNumericId ? apiEvents : TIMELINE_EVENTS.filter((e) => e.workId === workId)
   ).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
 
   return (
@@ -1487,7 +1498,7 @@ export default function TrabalhoDetalhe({
             try {
               if (isNumericId) {
                 await pedido('POST', `/etapas-trabalho/${stepId}/assumir`)
-                await carregarTrabalho()
+                recarregar()
               } else {
                 claimMockStep(work.id, currentUser, stepId)
               }
@@ -1511,7 +1522,7 @@ export default function TrabalhoDetalhe({
           onClose={() => setModal(null)}
           onDone={() => {
             setModal(null)
-            void carregarTrabalho()
+            recarregar()
             show('Etapa atualizada com sucesso')
           }}
         />
@@ -1555,7 +1566,7 @@ export default function TrabalhoDetalhe({
           onClose={() => setModal(null)}
           onSave={async (metadata) => {
             await guardarEdicao(work, metadata)
-            await carregarTrabalho()
+            recarregar()
             setModal(null)
             show('Dados do trabalho atualizados')
           }}
