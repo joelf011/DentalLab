@@ -42,14 +42,15 @@ export async function guardarEdicao(
     ordem.data_proxima_consulta = dados.proximaConsulta
   }
   if (instrucoes !== work.descricao) ordem.observacoes = instrucoes
+  // a natureza é da encomenda: muda a de todos os seus trabalhos
+  if (dados.natureza !== work.natureza) {
+    ordem.natureza = dados.natureza.toUpperCase()
+  }
 
   if (Object.keys(ordem).length > 0) {
     await pedido('PATCH', `/ordens/${work.ordemId}`, ordem)
   }
-  if (cor !== work.cor || dados.natureza !== work.natureza) {
-    await pedido('PATCH', `/trabalhos/${work.id}`, {
-      cor,
-      natureza: dados.natureza.toUpperCase(),
-    })
+  if (cor !== work.cor) {
+    await pedido('PATCH', `/trabalhos/${work.id}`, { cor })
   }
 }

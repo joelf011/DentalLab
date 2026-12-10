@@ -23,7 +23,6 @@ import {
 
 // O que o Administrador pode mudar num trabalho
 interface DadosTrabalho {
-  natureza?: string;
   cor?: string;
   dentes?: number[];
 }
@@ -87,11 +86,10 @@ export async function rotasTrabalhos(app: FastifyInstance) {
       `SELECT fn_trabalho_crud(
          p_operacao => 'UPDATE',
          p_id       => $1,
-         p_natureza => $2,
-         p_cor      => $3,
-         p_dentes   => $4
+         p_cor      => $2,
+         p_dentes   => $3
        ) AS id`,
-      [id, dados.natureza, dados.cor, dados.dentes],
+      [id, dados.cor, dados.dentes],
     );
     return resultado.rows[0];
   });

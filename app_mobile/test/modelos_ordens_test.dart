@@ -39,18 +39,17 @@ Map<String, dynamic> ordemDaApi() => {
     {
       'id': 30,
       'tipo_trabalho': 'Coroa em zircónia',
-      'natureza': 'FISICO',
       'cor': 'A2',
       'dentes': [11, 12],
     },
     {
       'id': 31,
       'tipo_trabalho': 'Goteira',
-      'natureza': 'DIGITAL',
       'cor': null,
       'dentes': [21],
     },
   ],
+  'natureza': 'FISICO',
 };
 
 // Um comentário como vem do GET /ordens/:id/comentarios (esquema "Comentario").
@@ -76,6 +75,7 @@ void main() {
       expect(encomenda.clienteId, 3);
       expect(encomenda.estado, 'Em prova');
       expect(encomenda.medico, 'Dr. João Pereira');
+      expect(encomenda.natureza, 'FISICO');
       expect(encomenda.paciente, 'Maria Silva');
       expect(encomenda.sexoPaciente, 'F');
       expect(encomenda.idadePaciente, 54);
@@ -147,10 +147,8 @@ void main() {
       expect(encomenda.trabalhos, hasLength(2));
       expect(coroa.id, 30);
       expect(coroa.tipoTrabalho, 'Coroa em zircónia');
-      expect(coroa.natureza, 'FISICO');
       expect(coroa.cor, 'A2');
       expect(coroa.dentes, [11, 12]);
-      expect(goteira.natureza, 'DIGITAL');
       expect(goteira.cor, isNull);
       expect(goteira.dentes, [21]);
       expect(encomenda.resumoTrabalhos, 'Coroa em zircónia + 1');

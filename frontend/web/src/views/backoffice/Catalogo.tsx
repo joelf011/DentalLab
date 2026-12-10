@@ -21,11 +21,9 @@ export default function Catalogo({ etapas }: { etapas: boolean }) {
   const [id, setId] = useState<number | null>(null)
   const [nome, setNome] = useState('')
   const [descricao, setDescricao] = useState('')
-  const [natureza, setNatureza] = useState('FISICO')
   const [ordem, setOrdem] = useState<number[]>([])
   const [aviso, setAviso] = useState('')
   const { erros, setErros, executar, ocupado, falha } = useFormulario()
-  const suportaNatureza = lista.some((item) => 'natureza' in item)
   useEffect(() => {
     let atual = true
     Promise.all([
@@ -59,9 +57,6 @@ export default function Catalogo({ etapas }: { etapas: boolean }) {
       setId(item?.id ?? 0)
       setNome(item?.nome ?? '')
       setDescricao(item?.descricao ?? '')
-      setNatureza(
-        item && 'natureza' in item ? (item.natureza ?? 'FISICO') : 'FISICO',
-      )
       setAviso('')
     })
   }
@@ -91,7 +86,6 @@ export default function Catalogo({ etapas }: { etapas: boolean }) {
       const dados = {
         nome: nome.trim(),
         descricao: descricao.trim(),
-        ...(!etapas && suportaNatureza ? { natureza } : {}),
       }
       let alvo = id
       if (alvo) await pedido('PATCH', rota + '/' + alvo, dados)
@@ -116,12 +110,6 @@ export default function Catalogo({ etapas }: { etapas: boolean }) {
       </div>
       <Erro texto={erros.geral} />
       {aviso && <p role="status">{aviso}</p>}
-      {!etapas && !suportaNatureza && (
-        <p className="text-sm text-amber-800">
-          A natureza do catálogo ficará disponível após a atualização do
-          serviço.
-        </p>
-      )}
       {id !== null && (
         <fieldset
           disabled={ocupado}
@@ -147,19 +135,6 @@ export default function Catalogo({ etapas }: { etapas: boolean }) {
           </label>
           {!etapas && (
             <>
-              <label className="block">
-                Natureza
-                <select
-                  disabled={!suportaNatureza}
-                  className={campo}
-                  value={natureza}
-                  onChange={(event) => setNatureza(event.target.value)}
-                >
-                  <option value="FISICO">Físico</option>
-                  <option value="DIGITAL">Digital</option>
-                </select>
-                <Erro texto={erros.natureza} />
-              </label>
               <label className="block">
                 Etapas de produção
                 <select
@@ -242,9 +217,6 @@ export default function Catalogo({ etapas }: { etapas: boolean }) {
               <strong>{item.nome}</strong>
               <p>{item.descricao}</p>
             </div>
-            {'natureza' in item && (
-              <span>{item.natureza === 'DIGITAL' ? 'Digital' : 'Físico'}</span>
-            )}
             <span>{ativo(item) ? 'Ativo' : 'Inativo'}</span>
             <button disabled={ocupado} onClick={() => abrir(item)}>
               Editar

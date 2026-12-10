@@ -93,7 +93,6 @@ export interface PaginaAtividadesApi {
 
 // Um tipo de trabalho (GET /tipos-trabalho)
 export interface TipoTrabalhoApi {
-  natureza?: 'FISICO' | 'DIGITAL'
   id: number
   nome: string
   descricao: string | null
@@ -124,7 +123,7 @@ export interface TrabalhoApi {
   id: number
   ordem_trabalho_id: number
   tipo_trabalho: string
-  natureza: 'FISICO' | 'DIGITAL'
+  natureza: 'FISICO' | 'DIGITAL' // a da sua ordem
   cor: string | null
   dentes: number[]
   etapa_atual: string | null
@@ -153,7 +152,6 @@ export interface TrabalhoApi {
 export interface TrabalhoDaOrdemApi {
   id: number
   tipo_trabalho: string
-  natureza: 'FISICO' | 'DIGITAL'
   cor: string | null
   dentes: number[]
 }
@@ -186,6 +184,7 @@ export interface OrdemApi {
   dias_para_prazo: number | null
   situacao_prazo: SituacaoPrazo
   trabalhos: TrabalhoDaOrdemApi[]
+  natureza: 'FISICO' | 'DIGITAL' // a encomenda é física ou digital (vale para todos os trabalhos)
 }
 
 // Um comentário da conversa de uma ordem (GET /ordens/:id/comentarios)
@@ -326,7 +325,7 @@ export function paraWorkOrders(ordem: OrdemApi): WorkOrder[] {
     idade: ordem.idade_paciente,
     tipoId: '',
     tipoName: trabalho.tipo_trabalho,
-    natureza: trabalho.natureza === 'DIGITAL' ? 'digital' : 'fisico',
+    natureza: ordem.natureza === 'DIGITAL' ? 'digital' : 'fisico',
     material: '',
     cor: trabalho.cor ?? '',
     proximaConsulta: ordem.data_proxima_consulta ?? '',
@@ -386,12 +385,11 @@ export function paraColaborador(utilizador: UtilizadorApi): Colaborador {
   }
 }
 
-// Um tipo de trabalho. A natureza do tipo ainda não vem da API: fica "físico".
+// Um tipo de trabalho (a natureza não é do tipo: é da encomenda)
 export function paraWorkType(tipo: TipoTrabalhoApi): WorkType {
   return {
     id: String(tipo.id),
     name: tipo.nome,
-    nature: tipo.natureza === 'DIGITAL' ? 'digital' : 'fisico',
   }
 }
 

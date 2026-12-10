@@ -342,8 +342,8 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `PATCH /api/v1/utilizadores/:id` | Altera uma conta (só os campos que vierem); com `"password"`, define uma nova palavra-passe temporária; `"ausente"` marca uma pessoa do laboratório como ausente: não assume etapas nem lhe atribuem etapas (Administrador) |
 | `DELETE /api/v1/utilizadores/:id` | Desativa uma conta ou recusa um registo; não pode ser a própria (Administrador) |
 | `POST /api/v1/utilizadores/:id/aprovar` | Aprova uma conta à espera (Administrador) |
-| `GET /api/v1/tipos-trabalho` | Tipos de trabalho, com a `natureza` (FISICO ou DIGITAL): o Administrador vê todos, os outros só os ativos (aberta a todos: sem login, só os ativos). `?so_ativos=true`: só os ativos para todos, com `Cache-Control: public` |
-| `POST /api/v1/tipos-trabalho` | Cria um tipo de trabalho: `{ "nome", "descricao", "natureza" }`; sem natureza, fica FISICO (Administrador) |
+| `GET /api/v1/tipos-trabalho` | Tipos de trabalho: o Administrador vê todos, os outros só os ativos (aberta a todos: sem login, só os ativos). `?so_ativos=true`: só os ativos para todos, com `Cache-Control: public` |
+| `POST /api/v1/tipos-trabalho` | Cria um tipo de trabalho: `{ "nome", "descricao" }` (Administrador) |
 | `PATCH /api/v1/tipos-trabalho/:id` | Altera um tipo; `"ativo": true` reativa-o (Administrador) |
 | `DELETE /api/v1/tipos-trabalho/:id` | Desativa um tipo de trabalho (Administrador) |
 | `GET /api/v1/tipos-trabalho/:id/etapas` | Etapas do tipo, pela ordem (Administrador e Colaborador) |
@@ -352,15 +352,15 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `POST /api/v1/etapas` | Cria uma etapa: `{ "nome", "descricao" }` (Administrador) |
 | `PATCH /api/v1/etapas/:id` | Altera uma etapa; `"ativa": true` reativa-a (Administrador) |
 | `DELETE /api/v1/etapas/:id` | Desativa uma etapa (Administrador) |
-| `GET /api/v1/ordens` | Ordens (encomendas), com os trabalhos, a `referencia`, o `estado_cliente` (o estado resumido da clínica) e a `situacao_prazo`; `?estado=...` filtra (Cliente: só as suas; laboratório: todas) |
+| `GET /api/v1/ordens` | Ordens (encomendas), com os trabalhos, a `natureza` (FISICO ou DIGITAL), a `referencia`, o `estado_cliente` (o estado resumido da clínica) e a `situacao_prazo`; `?estado=...` filtra (Cliente: só as suas; laboratório: todas) |
 | `GET /api/v1/estados-ordem` | Lista os 8 estados de uma ordem, que são fixos, pela ordem do processo (login) |
 | `GET /api/v1/ordens/resumo` | Os números do painel: por receber, em produção, em espera, concluídas no mês, perto do prazo e atrasadas (laboratório) |
 | `GET /api/v1/ordens/:id` | Uma ordem, com os trabalhos (Cliente: só as suas) |
-| `POST /api/v1/ordens` | Cria a encomenda com os trabalhos, de uma vez (`fn_criar_encomenda`): `{ "nome_medico_responsavel", ..., "trabalhos": [{ "tipo_trabalho_id", "natureza", "cor", "dentes" }] }`; sem `natureza`, o trabalho fica com a do tipo (Cliente; o Administrador indica o `cliente_id`) |
-| `PATCH /api/v1/ordens/:id` | Altera os dados da ordem: médico, paciente, consulta, observações, prazo (Administrador) |
+| `POST /api/v1/ordens` | Cria a encomenda com os trabalhos, de uma vez (`fn_criar_encomenda`): `{ "nome_medico_responsavel", "natureza", ..., "trabalhos": [{ "tipo_trabalho_id", "cor", "dentes" }] }`; a `natureza` (FISICO ou DIGITAL) é obrigatória e vale para todos os trabalhos; a `data_proxima_consulta` é obrigatória e de hoje em diante (Cliente; o Administrador indica o `cliente_id`) |
+| `PATCH /api/v1/ordens/:id` | Altera os dados da ordem: médico, paciente, consulta, observações, prazo, natureza (Administrador) |
 | `POST /api/v1/ordens/:id/aceitar` | Aceita a ordem "Em avaliação": `{ "prazo_entrega" }` (laboratório) |
 | `POST /api/v1/ordens/:id/estado` | Muda o estado: `{ "estado", "motivo" }`; "Em espera" e "Rejeitado" precisam de motivo; só as mudanças do `pr_mudar_estado_ordem` (as outras dão 409) (laboratório) |
-| `PATCH /api/v1/trabalhos/:id` | Altera um trabalho: natureza, cor, dentes (Administrador) |
+| `PATCH /api/v1/trabalhos/:id` | Altera um trabalho: cor, dentes (Administrador) |
 | `POST /api/v1/trabalhos/:id/reabrir` | Reabre um trabalho de uma ordem concluída ou entregue: `{ "motivo", "prazo_entrega", "etapas": [ids] }`; a ordem volta a "Em processamento" e as etapas repetem-se. Tudo no `pr_reabrir_trabalho` (laboratório) |
 | `GET /api/v1/trabalhos` | Trabalhos com as etapas de produção, os dados da ordem e quem tem a etapa atual; `?abertos=true` só os de ordens por acabar (laboratório) |
 | `GET /api/v1/trabalhos/:id` | Um trabalho, com as etapas (laboratório) |

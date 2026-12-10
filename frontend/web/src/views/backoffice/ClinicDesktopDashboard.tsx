@@ -71,7 +71,6 @@ function OrderCard({
   onSelect: () => void
 }) {
   const progress = getMacroProgress(order.estado)
-  const primeiro = order.trabalhos[0]
 
   return (
     <button
@@ -91,11 +90,9 @@ function OrderCard({
       </div>
 
       <div className="flex items-center gap-2 flex-wrap">
-        {primeiro && (
-          <NatureBadge
-            natureza={primeiro.natureza === 'DIGITAL' ? 'digital' : 'fisico'}
-          />
-        )}
+        <NatureBadge
+          natureza={order.natureza === 'DIGITAL' ? 'digital' : 'fisico'}
+        />
         <span className="text-[11px] text-[#475569]">
           {resumoTrabalhos(order)}
         </span>

@@ -60,17 +60,17 @@ BEGIN
     -- 5 ordens da mesma clínica, todas "Em avaliação"
     CALL pr_definir_utilizador(v_clinica);
     v_ordem_a := fn_ordem_trabalho_crud(p_operacao => 'CREATE', p_id => NULL, p_cliente_id => v_cliente,
-        p_criado_por => v_clinica, p_nome_medico_responsavel => 'Dr. A');
+        p_criado_por => v_clinica, p_nome_medico_responsavel => 'Dr. A', p_natureza => 'FISICO');
     v_ordem_b := fn_ordem_trabalho_crud(p_operacao => 'CREATE', p_id => NULL, p_cliente_id => v_cliente,
-        p_criado_por => v_clinica, p_nome_medico_responsavel => 'Dr. B');
+        p_criado_por => v_clinica, p_nome_medico_responsavel => 'Dr. B', p_natureza => 'FISICO');
     v_ordem_c := fn_ordem_trabalho_crud(p_operacao => 'CREATE', p_id => NULL, p_cliente_id => v_cliente,
-        p_criado_por => v_clinica, p_nome_medico_responsavel => 'Dr. C');
+        p_criado_por => v_clinica, p_nome_medico_responsavel => 'Dr. C', p_natureza => 'FISICO');
     v_ordem_d := fn_ordem_trabalho_crud(p_operacao => 'CREATE', p_id => NULL, p_cliente_id => v_cliente,
-        p_criado_por => v_clinica, p_nome_medico_responsavel => 'Dr. D');
+        p_criado_por => v_clinica, p_nome_medico_responsavel => 'Dr. D', p_natureza => 'FISICO');
     v_ordem_e := fn_ordem_trabalho_crud(p_operacao => 'CREATE', p_id => NULL, p_cliente_id => v_cliente,
-        p_criado_por => v_clinica, p_nome_medico_responsavel => 'Dr. E');
-    v_trab_a := fn_trabalho_crud('CREATE', NULL, v_ordem_a, v_tipo, 'FISICO', 'A2', ARRAY[11, 12]::smallint[]);
-    v_trab_e := fn_trabalho_crud('CREATE', NULL, v_ordem_e, v_tipo, 'DIGITAL', NULL, ARRAY[21]::smallint[]);
+        p_criado_por => v_clinica, p_nome_medico_responsavel => 'Dr. E', p_natureza => 'DIGITAL');
+    v_trab_a := fn_trabalho_crud('CREATE', NULL, v_ordem_a, v_tipo, 'A2', ARRAY[11, 12]::smallint[]);
+    v_trab_e := fn_trabalho_crud('CREATE', NULL, v_ordem_e, v_tipo, NULL, ARRAY[21]::smallint[]);
     RAISE NOTICE '0. Preparação feita: ordens % (A), % (B), % (C), % (D), % (E)',
         v_ordem_a, v_ordem_b, v_ordem_c, v_ordem_d, v_ordem_e;
 

@@ -40,7 +40,7 @@ export const esquemaTrabalhoEmProducao = {
     id: { type: 'integer' },
     ordem_trabalho_id: { type: 'integer' },
     tipo_trabalho: { type: 'string' },
-    natureza: { type: 'string', enum: ['FISICO', 'DIGITAL'] },
+    natureza: { type: 'string', enum: ['FISICO', 'DIGITAL'], description: 'A natureza da sua ordem (encomenda).' },
     cor: textoOuNulo,
     dentes: { type: 'array', items: { type: 'integer' } },
     etapa_atual: { ...textoOuNulo, description: 'Primeira etapa por concluir (null quando acabaram todas).' },
@@ -120,7 +120,8 @@ export const alterarTrabalho = {
   summary: 'Alterar um trabalho',
   description:
     'Só o Administrador. Muda só os campos enviados; "dentes" substitui a lista toda. ' +
-    'O tipo de trabalho não muda (as etapas já foram copiadas dele).',
+    'O tipo de trabalho não muda (as etapas já foram copiadas dele). ' +
+    'A natureza é da encomenda: muda-se com PATCH /ordens/:id.',
   params: paramId,
   body: {
     type: 'object',

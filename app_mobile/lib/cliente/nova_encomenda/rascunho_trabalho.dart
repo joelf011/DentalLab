@@ -4,7 +4,6 @@ import 'package:app_mobile/cliente/dados/encomenda_nova.dart';
 // Mantém o preenchimento ao fechar um cartão ou voltar ao primeiro passo.
 class RascunhoTrabalho {
   TipoTrabalho? tipo;
-  String natureza = 'FISICO'; // FISICO | DIGITAL
   String cor = '';
   String descricao = '';
   List<int> dentes = [];
@@ -13,16 +12,12 @@ class RascunhoTrabalho {
   final Map<String, Anexo> fotografias = {};
 
   bool get valido =>
-      tipo != null &&
-      ['FISICO', 'DIGITAL'].contains(natureza) &&
-      dentes.isNotEmpty &&
-      cor.trim().length <= 10;
+      tipo != null && dentes.isNotEmpty && cor.trim().length <= 10;
 
   TrabalhoNovo paraTrabalhoNovo() {
     final corLimpa = cor.trim();
     return TrabalhoNovo(
       tipo: tipo!,
-      natureza: natureza,
       cor: corLimpa.isEmpty ? null : corLimpa,
       dentes: List.of(dentes),
     );

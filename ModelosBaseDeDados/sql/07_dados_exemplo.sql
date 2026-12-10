@@ -30,7 +30,7 @@ BEGIN
     -- tudo o que se segue fica na auditoria como feito pelo administrador
     CALL pr_definir_utilizador(v_admin);
 
-    -- 1. Usar o catálogo inicial e a natureza de cada tipo.
+    -- 1. Usar o catálogo inicial.
     SELECT id INTO STRICT v_coroa FROM tipo_trabalho WHERE nome = 'Coroa' AND ativo;
     SELECT id INTO STRICT v_protese FROM tipo_trabalho WHERE nome = 'Prótese Parcial Removível' AND ativo;
 
@@ -63,7 +63,8 @@ BEGIN
         p_nome_medico_responsavel => 'Dr. João Silva',
         p_nome_paciente           => 'Maria Santos',
         p_sexo_paciente           => 'F',
-        p_idade_paciente          => 54::smallint);
+        p_idade_paciente          => 54::smallint,
+        p_natureza                => 'FISICO');
     PERFORM fn_trabalho_crud('CREATE', NULL, v_ordem1, v_coroa, p_cor => 'A2', p_dentes => ARRAY[11, 21]::smallint[]);
 
     v_ordem2 := fn_ordem_trabalho_crud(
@@ -74,7 +75,8 @@ BEGIN
         p_nome_medico_responsavel => 'Dra. Rita Costa',
         p_nome_paciente           => 'Carlos Pereira',
         p_sexo_paciente           => 'M',
-        p_idade_paciente          => 67::smallint);
+        p_idade_paciente          => 67::smallint,
+        p_natureza                => 'FISICO');
     PERFORM fn_trabalho_crud('CREATE', NULL, v_ordem2, v_protese, p_dentes => ARRAY[36, 37]::smallint[]);
 
     -- 5. O administrador aceita a primeira ordem (o trigger T3 avisa a clínica)

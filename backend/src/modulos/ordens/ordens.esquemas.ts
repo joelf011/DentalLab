@@ -20,6 +20,13 @@ const textoOuNulo = { type: ['string', 'null'] };
 const dataOuNula = { type: ['string', 'null'], format: 'date' };
 const momentoOuNulo = { type: ['string', 'null'], format: 'date-time' };
 
+// A natureza é da encomenda (ordem): vale para todos os seus trabalhos
+const natureza = {
+  type: 'string',
+  enum: ['FISICO', 'DIGITAL'],
+  description: 'A encomenda é física ou digital (vale para todos os seus trabalhos).',
+};
+
 // Um trabalho de uma ordem (coluna trabalhos da vista vw_ordem_trabalho).
 // Não tem as etapas de produção: são internas do laboratório (ver GET /trabalhos).
 export const esquemaTrabalho = {
@@ -28,11 +35,10 @@ export const esquemaTrabalho = {
   properties: {
     id: { type: 'integer' },
     tipo_trabalho: { type: 'string', examples: ['Coroa em zircónia'] },
-    natureza: { type: 'string', enum: ['FISICO', 'DIGITAL'] },
     cor: textoOuNulo,
     dentes: { type: 'array', items: { type: 'integer' }, description: 'Numeração FDI.' },
   },
-  required: ['id', 'tipo_trabalho', 'natureza', 'cor', 'dentes'],
+  required: ['id', 'tipo_trabalho', 'cor', 'dentes'],
 };
 
 // O estado resumido que a clínica vê (coluna estado_cliente)
@@ -81,13 +87,14 @@ export const esquemaOrdem = {
       description: 'Urgente: até 2 dias. Próximo: até 7 dias. null: sem prazo, ou a ordem já acabou.',
     },
     trabalhos: { type: 'array', items: { $ref: 'Trabalho#' } },
+    natureza,
   },
   required: [
     'id', 'cliente_id', 'cliente', 'criado_por', 'aceite_por', 'estado_ordem_id', 'estado',
     'nome_medico_responsavel', 'nome_paciente', 'sexo_paciente', 'idade_paciente',
     'data_proxima_consulta', 'observacoes', 'prazo_entrega', 'data_criacao', 'data_aceitacao',
     'data_inicio', 'data_conclusao', 'data_entrega', 'motivo_espera', 'motivo_rejeicao',
-    'referencia', 'estado_cliente', 'dias_para_prazo', 'situacao_prazo', 'trabalhos',
+    'referencia', 'estado_cliente', 'dias_para_prazo', 'situacao_prazo', 'trabalhos', 'natureza',
   ],
 };
 
@@ -97,13 +104,18 @@ const camposOrdem = {
   nome_paciente: { type: 'string', maxLength: 150 },
   sexo_paciente: { type: 'string', enum: ['M', 'F'] },
   idade_paciente: { type: 'integer', minimum: 0, maximum: 130 },
-  data_proxima_consulta: { type: 'string', format: 'date', examples: ['2026-12-15'] },
+  data_proxima_consulta: {
+    type: 'string',
+    format: 'date',
+    description: 'Na encomenda nova é obrigatória e tem de ser de hoje em diante (dia de Portugal).',
+    examples: ['2026-12-15'],
+  },
   observacoes: { type: 'string', description: 'Instruções clínicas.' },
+  natureza,
 };
 
 // Os campos de um trabalho que se podem enviar
 export const camposTrabalho = {
-  natureza: { type: 'string', enum: ['FISICO', 'DIGITAL'] },
   cor: { type: 'string', maxLength: 10, examples: ['A2'] },
   dentes: {
     type: 'array',
@@ -183,7 +195,8 @@ export const criarOrdem = {
   description:
     'A clínica cria para si; o Administrador indica o cliente_id. A ordem e os trabalhos são gravados de uma vez ' +
     '(se um trabalho tiver um erro, não fica nada gravado). A ordem começa "Em avaliação" e cada trabalho recebe ' +
-    'as etapas do seu tipo. A natureza de cada trabalho é opcional: sem ela, fica a do tipo de trabalho.',
+    'as etapas do seu tipo. A natureza (FISICO ou DIGITAL) é obrigatória e é da encomenda: vale para todos os trabalhos. ' +
+    'A data da próxima consulta também é obrigatória e não pode já ter passado.',
   body: {
     type: 'object',
     properties: {
@@ -203,7 +216,7 @@ export const criarOrdem = {
         },
       },
     },
-    required: ['nome_medico_responsavel', 'trabalhos'],
+    required: ['nome_medico_responsavel', 'natureza', 'data_proxima_consulta', 'trabalhos'],
     additionalProperties: false,
   },
   response: {

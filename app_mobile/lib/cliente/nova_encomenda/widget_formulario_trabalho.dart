@@ -66,14 +66,8 @@ class _FormularioTrabalhoState extends State<FormularioTrabalho> {
     if (id == null) return;
     setState(() {
       widget.trabalho.tipo = widget.tipos.firstWhere((tipo) => tipo.id == id);
-      widget.trabalho.natureza = widget.trabalho.tipo!.natureza;
     });
     widget.aoMudar();
-  }
-
-  void _mudarNatureza(String? natureza) {
-    if (natureza == null) return;
-    setState(() => widget.trabalho.natureza = natureza);
   }
 
   void _mudarDentes(List<int> dentes) {
@@ -186,34 +180,6 @@ class _FormularioTrabalhoState extends State<FormularioTrabalho> {
                         ),
                     ],
                     onChanged: _mudarTipo,
-                  ),
-                  // A natureza é de cada trabalho (trabalho.natureza).
-                  DropdownButtonFormField<String>(
-                    key: ValueKey(widget.trabalho.tipo?.id),
-                    initialValue:
-                        ['FISICO', 'DIGITAL'].contains(widget.trabalho.natureza)
-                        ? widget.trabalho.natureza
-                        : null,
-                    decoration: InputDecoration(
-                      labelText: 'Natureza',
-                      errorText:
-                          widget.validar &&
-                              ![
-                                'FISICO',
-                                'DIGITAL',
-                              ].contains(widget.trabalho.natureza)
-                          ? 'Selecione a natureza.'
-                          : null,
-                    ),
-                    isExpanded: true,
-                    items: const [
-                      DropdownMenuItem(value: 'FISICO', child: Text('Físico')),
-                      DropdownMenuItem(
-                        value: 'DIGITAL',
-                        child: Text('Digital'),
-                      ),
-                    ],
-                    onChanged: _mudarNatureza,
                   ),
                   OutlinedButton(
                     onPressed: _alternarOdontograma,

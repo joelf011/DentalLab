@@ -46,7 +46,6 @@ export interface WorkType {
   id: string
   name: string
   processId?: string
-  nature: WorkNature
 }
 
 export interface WorkOrderStep {

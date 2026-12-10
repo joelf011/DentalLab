@@ -58,7 +58,6 @@ const mensagensRegras: Record<string, string> = {
   // catálogo
   estado_ordem_designacao_key: 'Já existe um estado com esta designação.',
   tipo_trabalho_nome_key: 'Já existe um tipo de trabalho com este nome.',
-  ck_tipo_trabalho_natureza: 'A natureza do tipo de trabalho tem de ser FISICO ou DIGITAL.',
   etapa_nome_key: 'Já existe uma etapa com este nome.',
   tipo_ficheiro_designacao_key: 'Já existe um tipo de ficheiro com esta designação.',
   pk_etapa_tipo_trabalho: 'Este tipo de trabalho já tem uma etapa nessa posição.',
@@ -67,7 +66,7 @@ const mensagensRegras: Record<string, string> = {
   ck_ordem_idade: 'A idade do paciente tem de estar entre 0 e 130.',
   ck_ordem_sexo: 'O sexo do paciente tem de ser M ou F.',
   ck_ordem_aceitacao: 'Para aceitar a ordem é preciso indicar o prazo de entrega.',
-  ck_trabalho_natureza: 'A natureza do trabalho tem de ser FISICO ou DIGITAL.',
+  ck_ordem_natureza: 'A natureza da encomenda tem de ser FISICO ou DIGITAL.',
   ck_trabalho_dente_fdi: 'Número de dente inválido (numeração FDI: 11 a 48, ou 51 a 85 nos dentes de leite).',
   // produção
   uq_etapa_trabalho_ordem: 'Este trabalho já tem uma etapa nessa posição.',
@@ -199,7 +198,7 @@ const mensagensFormatos: Record<string, string> = {
 export function traduzirValidacao(problemas: FastifySchemaValidationError[]): DetalheErro[] {
   return problemas.map((erro) => {
     const valores = erro.params;
-    // O caminho vem como "/email" ou "/trabalhos/0/natureza"; passa a "email" ou "trabalhos[0].natureza".
+    // O caminho vem como "/email" ou "/trabalhos/0/cor"; passa a "email" ou "trabalhos[0].cor".
     const caminho = erro.instancePath.slice(1).replace(/\/(\d+)/g, '[$1]').replace(/\//g, '.');
     // Junta ao caminho o nome de um campo (ex.: o que falta dentro de trabalhos[1])
     const dentroDe = (nome: unknown) => (caminho ? `${caminho}.${nome}` : String(nome));

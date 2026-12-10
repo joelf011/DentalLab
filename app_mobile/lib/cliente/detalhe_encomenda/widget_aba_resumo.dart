@@ -7,7 +7,7 @@ import 'package:app_mobile/comum/widgets/widget_etiqueta_natureza.dart';
 import 'package:app_mobile/comum/widgets/widget_linha_informacao.dart';
 import 'package:app_mobile/comum/widgets/widget_odontograma.dart';
 
-// Aba "Resumo": dados da encomenda (paciente e médico) e os seus trabalhos.
+// Aba "Resumo": dados da encomenda (natureza, paciente e médico) e os seus trabalhos.
 class AbaResumo extends StatelessWidget {
   const AbaResumo({super.key, required this.encomenda});
 
@@ -39,6 +39,10 @@ class AbaResumo extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Column(
               children: [
+                LinhaInformacao(
+                  etiqueta: 'Natureza',
+                  valor: textoDaNatureza(encomenda.natureza),
+                ),
                 LinhaInformacao(etiqueta: 'Médico', valor: encomenda.medico),
                 LinhaInformacao(
                   etiqueta: 'Paciente',
@@ -90,7 +94,7 @@ class AbaResumo extends StatelessWidget {
   }
 }
 
-// Um trabalho da encomenda: tipo, natureza, cor e odontograma.
+// Um trabalho da encomenda: tipo, cor e odontograma.
 class _CartaoTrabalho extends StatelessWidget {
   const _CartaoTrabalho({required this.trabalho});
 
@@ -103,15 +107,7 @@ class _CartaoTrabalho extends StatelessWidget {
     return Card(
       child: ExpansionTile(
         title: Text(trabalho.tipoTrabalho),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Row(
-            children: [
-              EtiquetaNatureza(natureza: trabalho.natureza),
-              if (cor != null) ...[const SizedBox(width: 8), Text('Cor $cor')],
-            ],
-          ),
-        ),
+        subtitle: cor == null ? null : Text('Cor $cor'),
         childrenPadding: const EdgeInsets.all(16),
         children: [
           if (trabalho.dentes.isEmpty)

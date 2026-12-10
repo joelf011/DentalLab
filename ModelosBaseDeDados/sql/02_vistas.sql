@@ -127,14 +127,16 @@ FROM estado_ordem e;
 
 -- Mostra os dentes (trabalho_dente) e a etapa atual (vista vw_trabalho_etapa_atual
 -- do modelo físico). Não mostra trabalhos eliminados.
+-- A natureza (física ou digital) é a da ordem: todos os trabalhos de uma ordem têm a mesma.
 CREATE OR REPLACE VIEW vw_trabalho AS
 SELECT t.id, t.ordem_trabalho_id,
        tt.nome AS tipo_trabalho,
-       t.natureza, t.cor,
+       o.natureza, t.cor,
        ARRAY(SELECT d.numero_fdi FROM trabalho_dente d
              WHERE d.trabalho_id = t.id ORDER BY d.numero_fdi) AS dentes,
        ea.nome AS etapa_atual
 FROM trabalho t
+JOIN ordem_trabalho o ON o.id = t.ordem_trabalho_id
 JOIN tipo_trabalho tt ON tt.id = t.tipo_trabalho_id
 LEFT JOIN vw_trabalho_etapa_atual ea ON ea.trabalho_id = t.id
 WHERE t.eliminado_em IS NULL;
@@ -151,6 +153,7 @@ WHERE t.eliminado_em IS NULL;
 --   situacao_prazo   Atrasado, Urgente (até 2 dias), Próximo (até 7 dias) ou No prazo;
 --                    NULL quando ainda não tem prazo ou já acabou
 --   trabalhos        os trabalhos da ordem, em JSON, sem a etapa de produção (é interna do laboratório)
+--   natureza         a encomenda é FISICO ou DIGITAL
 CREATE OR REPLACE VIEW vw_ordem_trabalho AS
 SELECT o.id,
        c.nome  AS cliente,
@@ -181,10 +184,11 @@ SELECT o.id,
            ELSE 'No prazo'
        END AS situacao_prazo,
        (SELECT COALESCE(jsonb_agg(jsonb_build_object(
-                   'id', t.id, 'tipo_trabalho', t.tipo_trabalho, 'natureza', t.natureza,
+                   'id', t.id, 'tipo_trabalho', t.tipo_trabalho,
                    'cor', t.cor, 'dentes', t.dentes) ORDER BY t.id), '[]'::jsonb)
         FROM vw_trabalho t
-        WHERE t.ordem_trabalho_id = o.id) AS trabalhos
+        WHERE t.ordem_trabalho_id = o.id) AS trabalhos,
+       o.natureza
 FROM ordem_trabalho o
 JOIN cliente c          ON c.id = o.cliente_id
 JOIN utilizador uc      ON uc.id = o.criado_por
@@ -240,7 +244,7 @@ LEFT JOIN utilizador u               ON u.id = ea.responsavel_id;
 -- tipo_trabalho
 
 CREATE OR REPLACE VIEW vw_tipo_trabalho AS
-SELECT t.id, t.nome, t.descricao, t.ativo, t.natureza
+SELECT t.id, t.nome, t.descricao, t.ativo
 FROM tipo_trabalho t;
 
 

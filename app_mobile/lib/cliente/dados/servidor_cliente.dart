@@ -162,9 +162,11 @@ class ServidorCliente {
         clienteId: _clienteId,
         estado: 'Em avaliação',
         medico: nova.medico,
+        natureza: nova.natureza,
         paciente: nova.paciente,
         sexoPaciente: nova.sexoPaciente,
         idadePaciente: nova.idadePaciente,
+        dataProximaConsulta: nova.dataProximaConsulta,
         observacoes: nova.observacoes,
         dataCriacao: DateTime.now(),
         trabalhos: [
@@ -172,7 +174,6 @@ class ServidorCliente {
             TrabalhoEncomenda(
               id: 0,
               tipoTrabalho: trabalho.tipo.nome,
-              natureza: trabalho.natureza,
               cor: trabalho.cor,
               dentes: trabalho.dentes,
             ),

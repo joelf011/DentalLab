@@ -51,12 +51,13 @@ BEGIN
     CALL pr_definir_utilizador(v_clinica);
     v_ordem := fn_ordem_trabalho_crud(p_operacao => 'CREATE', p_id => NULL,
         p_cliente_id => v_cliente, p_criado_por => v_clinica,
-        p_nome_medico_responsavel => 'Dr. Teste', p_nome_paciente => 'Paciente Teste');
+        p_nome_medico_responsavel => 'Dr. Teste', p_nome_paciente => 'Paciente Teste',
+        p_natureza => 'FISICO');
     SELECT count(*) INTO n FROM notificacao WHERE ordem_trabalho_id = v_ordem AND utilizador_id = v_admin;
     RAISE NOTICE '1. [T4] Ordem % criada. Notificações para o admin: % (esperado: 1)', v_ordem, n;
 
     -- 2. Trabalho na ordem: as 3 etapas do tipo são copiadas
-    v_trabalho := fn_trabalho_crud('CREATE', NULL, v_ordem, v_tipo, 'FISICO', 'A2', ARRAY[11]::smallint[]);
+    v_trabalho := fn_trabalho_crud('CREATE', NULL, v_ordem, v_tipo, 'A2', ARRAY[11]::smallint[]);
     SELECT count(*) INTO n FROM etapa_trabalho WHERE trabalho_id = v_trabalho;
     RAISE NOTICE '2. Trabalho % criado com % etapas (esperado: 3)', v_trabalho, n;
 
@@ -119,7 +120,7 @@ BEGIN
 
     -- 9. [T5] Juntar um trabalho a uma ordem concluída: tem de dar erro
     BEGIN
-        PERFORM fn_trabalho_crud('CREATE', NULL, v_ordem, v_tipo, 'FISICO', NULL, ARRAY[21]::smallint[]);
+        PERFORM fn_trabalho_crud('CREATE', NULL, v_ordem, v_tipo, NULL, ARRAY[21]::smallint[]);
         RAISE NOTICE '9. FALHOU: devia ter dado erro';
     EXCEPTION WHEN OTHERS THEN
         RAISE NOTICE '9. [T5] Erro esperado: %', SQLERRM;

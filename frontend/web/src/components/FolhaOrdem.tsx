@@ -159,13 +159,15 @@ export function FolhaOrdem({
       </section>
 
       <section className="folha-seccao">
-        <h2 className="folha-titulo">Trabalhos ({ordem.trabalhos.length})</h2>
+        <h2 className="folha-titulo">
+          Trabalhos ({ordem.trabalhos.length}) ·{' '}
+          {ordem.natureza === 'DIGITAL' ? 'Digital' : 'Físico'}
+        </h2>
         <table className="folha-trabalhos">
           <thead>
             <tr>
               <th>#</th>
               <th>Tipo de trabalho</th>
-              <th>Natureza</th>
               <th>Cor</th>
               <th>Dentes (FDI)</th>
             </tr>
@@ -175,9 +177,6 @@ export function FolhaOrdem({
               <tr key={trabalho.id}>
                 <td>{indice + 1}</td>
                 <td>{trabalho.tipo_trabalho}</td>
-                <td>
-                  {trabalho.natureza === 'DIGITAL' ? 'Digital' : 'Físico'}
-                </td>
                 <td>{trabalho.cor || '—'}</td>
                 <td>
                   {[...trabalho.dentes].sort((a, b) => a - b).join(', ') || '—'}

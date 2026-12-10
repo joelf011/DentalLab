@@ -10,6 +10,7 @@ import 'package:app_mobile/autenticacao/dados/sessao.dart';
 import 'package:app_mobile/cliente/dados/dados_demo_cliente.dart';
 import 'package:app_mobile/cliente/nova_encomenda/rascunho_trabalho.dart';
 import 'package:app_mobile/cliente/nova_encomenda/widget_formulario_trabalho.dart';
+import 'package:app_mobile/comum/formatar_datas.dart';
 import 'package:app_mobile/comum/widgets/widget_odontograma.dart';
 
 void main() {
@@ -51,10 +52,33 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // A natureza da encomenda é o primeiro campo de escolha do passo 1.
+  Future<void> escolherNatureza(WidgetTester tester, String texto) async {
+    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(texto).last);
+    await tester.pumpAndSettle();
+  }
+
+  // A próxima consulta escolhe-se no calendário, que abre no dia de hoje.
+  Future<void> escolherProximaConsulta(WidgetTester tester) async {
+    final campo = find.byType(FormField<DateTime>);
+    await tester.ensureVisible(campo);
+    await tester.tap(campo);
+    await tester.pumpAndSettle();
+    expect(find.text('Próxima consulta'), findsOneWidget);
+    // O calendário está em português (em inglês seria "Cancel").
+    expect(find.text('Cancelar'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+  }
+
   Future<void> preencherEncomenda(WidgetTester tester) async {
+    await escolherNatureza(tester, 'Digital');
     await tester.enterText(find.byType(TextFormField).at(0), 'Dra. Sofia');
     await tester.enterText(find.byType(TextFormField).at(1), 'PAC-TESTE');
     await tester.enterText(find.byType(TextFormField).at(2), '0');
+    await escolherProximaConsulta(tester);
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
   }
@@ -90,15 +114,40 @@ void main() {
     expect(validarSexo('X'), isNotNull);
   });
   test('uma encomenda exige pelo menos um trabalho', () {
-    const encomenda = EncomendaNova(medico: 'Médico', trabalhos: []);
+    final encomenda = EncomendaNova(
+      natureza: 'FISICO',
+      medico: 'Médico',
+      dataProximaConsulta: DateTime(2027, 1, 5),
+      trabalhos: [],
+    );
     expect(encomenda.paraJson, throwsArgumentError);
   });
-  test('natureza válida obrigatória', () {
-    final t = RascunhoTrabalho()
-      ..tipo = tiposTrabalhoDemo.first
-      ..dentes = [11]
-      ..natureza = '';
-    expect(t.valido, isFalse);
+  test('natureza da encomenda obrigatória, FISICO ou DIGITAL', () {
+    for (final natureza in [null, '', 'X']) {
+      expect(validarNatureza(natureza), isNotNull);
+    }
+    expect(validarNatureza('FISICO'), isNull);
+    expect(validarNatureza('DIGITAL'), isNull);
+    final semNatureza = EncomendaNova(
+      natureza: '',
+      medico: 'Médico',
+      dataProximaConsulta: DateTime(2027, 1, 5),
+      trabalhos: [
+        TrabalhoNovo(tipo: tiposTrabalhoDemo.first, dentes: [11]),
+      ],
+    );
+    expect(semNatureza.paraJson, throwsArgumentError);
+  });
+  test('próxima consulta obrigatória, de hoje em diante', () {
+    final hoje = hojeSemHoras();
+    expect(validarProximaConsulta(null), 'Indique a data da próxima consulta.');
+    expect(
+      validarProximaConsulta(hoje.subtract(const Duration(days: 1))),
+      'Use uma data de hoje em diante.',
+    );
+    expect(validarProximaConsulta(hoje), isNull);
+    expect(validarProximaConsulta(DateTime.now()), isNull);
+    expect(validarProximaConsulta(DateTime(hoje.year + 1, 1, 5)), isNull);
   });
   test('formatos dos anexos', () {
     for (final ext in [
@@ -123,8 +172,10 @@ void main() {
   });
   testWidgets('idade de 130 e identificação opcional', (tester) async {
     await abrirNova(tester);
+    await escolherNatureza(tester, 'Físico');
     await tester.enterText(find.byType(TextFormField).first, 'Dra. Teste');
     await tester.enterText(find.byType(TextFormField).at(2), '130');
+    await escolherProximaConsulta(tester);
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
     expect(find.byType(FormularioTrabalho), findsOneWidget);
@@ -134,6 +185,8 @@ void main() {
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
     expect(find.text('Preencha este campo.'), findsOneWidget);
+    expect(find.text('Selecione a natureza da encomenda.'), findsOneWidget);
+    expect(find.text('Indique a data da próxima consulta.'), findsOneWidget);
     await tester.enterText(find.byType(TextFormField).at(0), 'Dra. Sofia');
     await tester.enterText(find.byType(TextFormField).at(1), 'PAC-TESTE');
     for (final idade in ['-1', '131', '2.5', 'abc']) {
@@ -143,6 +196,10 @@ void main() {
       expect(find.text('Use uma idade de 0 a 130.'), findsOneWidget);
       expect(find.text('PASSO 1 DE 2'), findsOneWidget);
     }
+    // Escolher a data tira logo o erro e mostra-a no campo.
+    await escolherProximaConsulta(tester);
+    expect(find.text('Indique a data da próxima consulta.'), findsNothing);
+    expect(find.text(dataCompleta(hojeSemHoras())), findsOneWidget);
   });
 
   testWidgets('cria encomenda com dois trabalhos e mostra-a nos Pedidos', (
@@ -172,7 +229,15 @@ void main() {
     await tester.tap(find.text('Enviar Encomenda · 2 trabalhos'));
     await tester.pumpAndSettle();
     expect(find.text('Encomenda enviada'), findsOneWidget);
+    expect(find.text('Digital'), findsOneWidget);
+    expect(
+      encomendasDemo.last.natureza,
+      'DIGITAL',
+      reason: 'a natureza fica na encomenda',
+    );
     expect(find.text('0 anos'), findsOneWidget);
+    expect(find.text(dataCompleta(hojeSemHoras())), findsOneWidget);
+    expect(encomendasDemo.last.dataProximaConsulta, hojeSemHoras());
     expect(find.text('1. Coroa — 1 dente'), findsOneWidget);
     expect(find.text('2. Ponte — 1 dente'), findsOneWidget);
     expect(encomendasDemo.length, numeroEncomendas + 1);
@@ -223,6 +288,7 @@ void main() {
       await tester.tap(find.byTooltip('Voltar'));
       await tester.pumpAndSettle();
       expect(find.text('Dra. Sofia'), findsOneWidget);
+      expect(find.text(dataCompleta(hojeSemHoras())), findsOneWidget);
       await tester.tap(find.text('Continuar'));
       await tester.pumpAndSettle();
       expect(find.text('A2'), findsOneWidget);
@@ -263,6 +329,7 @@ void main() {
     )) {
       expect(campo.controller!.text, isEmpty);
     }
+    expect(find.text(dataCompleta(hojeSemHoras())), findsNothing);
     expect(encomendasDemo.length, numeroEncomendas + 1);
   });
 
@@ -307,14 +374,12 @@ void main() {
   test('rascunho entrega os dados do trabalho e da encomenda', () {
     final trabalho = RascunhoTrabalho()
       ..tipo = tiposTrabalhoDemo.first
-      ..natureza = 'DIGITAL'
       ..cor = ' A2 '
       ..descricao = ' Indicações clínicas '
       ..dentes = [11, 21];
     trabalho.ficheiros['blob:stl'] = Anexo('digital.stl', Uint8List(1));
     trabalho.fotografias['blob:foto'] = Anexo('clinica.jpg', Uint8List(1));
     final novo = trabalho.paraTrabalhoNovo();
-    expect(novo.natureza, 'DIGITAL');
     expect(novo.cor, 'A2');
     expect(novo.dentes, [11, 21]);
     trabalho.dentes.clear();

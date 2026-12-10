@@ -28,16 +28,17 @@ void main() {
       addTearDown(() => Sessao.atual = null);
       const cliente = ServidorCliente();
       final tipos = await cliente.obterTiposTrabalho();
+      // A próxima consulta tem de ser de hoje em diante: daqui a uma semana.
+      final agora = DateTime.now();
+      final consulta = DateTime(agora.year, agora.month, agora.day + 7);
       final encomenda = EncomendaNova(
+        natureza: 'DIGITAL',
         medico: 'Médico de teste',
         paciente: 'Teste local API Rodrigo',
+        dataProximaConsulta: consulta,
         trabalhos: [
-          TrabalhoNovo(
-            tipo: tipos.first,
-            natureza: 'DIGITAL',
-            dentes: [11, 12],
-          ),
-          TrabalhoNovo(tipo: tipos.last, natureza: 'FISICO', dentes: [21]),
+          TrabalhoNovo(tipo: tipos.first, dentes: [11, 12]),
+          TrabalhoNovo(tipo: tipos.last, dentes: [21]),
         ],
         ficheiros: [
           Anexo(
@@ -56,6 +57,8 @@ void main() {
       final gravada = (await cliente.obterEncomendas()).singleWhere(
         (ordem) => ordem.id == id,
       );
+      expect(gravada.natureza, 'DIGITAL');
+      expect(gravada.dataProximaConsulta, consulta);
       expect(
         gravada.trabalhos.map((trabalho) => trabalho.dentes),
         containsAll([

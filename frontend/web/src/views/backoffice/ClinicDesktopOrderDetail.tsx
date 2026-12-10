@@ -344,6 +344,16 @@ export default function ClinicDesktopOrderDetail({
               <div className="space-y-5 min-w-0">
                 <SummaryCard title="Detalhes Médicos">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6">
+                    <div className="space-y-1 sm:col-span-2">
+                      <p className="text-[10px] font-mono text-[#6B7280] uppercase tracking-wider">
+                        Natureza da encomenda
+                      </p>
+                      <NatureBadge
+                        natureza={
+                          order.natureza === 'DIGITAL' ? 'digital' : 'fisico'
+                        }
+                      />
+                    </div>
                     <DataField
                       label="Médico"
                       value={order.nome_medico_responsavel}
@@ -459,11 +469,6 @@ export default function ClinicDesktopOrderDetail({
                     }
                   >
                     <div className="flex items-center gap-2 mb-5 flex-wrap">
-                      <NatureBadge
-                        natureza={
-                          trabalho.natureza === 'DIGITAL' ? 'digital' : 'fisico'
-                        }
-                      />
                       <span className="text-[12px] text-[#475569]">
                         {trabalho.tipo_trabalho}
                       </span>

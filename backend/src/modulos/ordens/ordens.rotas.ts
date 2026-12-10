@@ -32,12 +32,12 @@ interface DadosOrdem {
   data_proxima_consulta?: string;
   observacoes?: string;
   prazo_entrega?: string;
+  natureza?: string;
 }
 
 // Um trabalho da encomenda nova
 interface TrabalhoNovo {
   tipo_trabalho_id: number;
-  natureza?: string;
   cor?: string;
   dentes: number[];
 }
@@ -110,8 +110,8 @@ export async function rotasOrdens(app: FastifyInstance) {
     }
 
     // A ordem e os trabalhos gravam-se de uma vez, na função fn_criar_encomenda: se um trabalho tiver
-    // um erro, não fica nada gravado. Cada trabalho recebe as etapas do seu tipo e, se não vier a
-    // natureza, fica a do tipo de trabalho. Os trabalhos vão como uma lista JSON (jsonb).
+    // um erro, não fica nada gravado. Cada trabalho recebe as etapas do seu tipo. A natureza é da
+    // encomenda (vale para todos os trabalhos). Os trabalhos vão como uma lista JSON (jsonb).
     const resultado = await escreverComo(
       request.user.id,
       `SELECT fn_criar_encomenda(
@@ -123,7 +123,8 @@ export async function rotasOrdens(app: FastifyInstance) {
          p_idade_paciente          => $6,
          p_data_proxima_consulta   => $7,
          p_observacoes             => $8,
-         p_trabalhos               => $9::jsonb
+         p_trabalhos               => $9::jsonb,
+         p_natureza                => $10
        ) AS id`,
       [
         clienteId,
@@ -135,6 +136,7 @@ export async function rotasOrdens(app: FastifyInstance) {
         dados.data_proxima_consulta,
         dados.observacoes,
         JSON.stringify(dados.trabalhos),
+        dados.natureza,
       ],
     );
     return enviarCriado(reply, 'ordens', resultado.rows[0].id);
@@ -155,7 +157,8 @@ export async function rotasOrdens(app: FastifyInstance) {
          p_idade_paciente          => $5,
          p_data_proxima_consulta   => $6,
          p_observacoes             => $7,
-         p_prazo_entrega           => $8
+         p_prazo_entrega           => $8,
+         p_natureza                => $9
        ) AS id`,
       [
         id,
@@ -166,6 +169,7 @@ export async function rotasOrdens(app: FastifyInstance) {
         dados.data_proxima_consulta,
         dados.observacoes,
         dados.prazo_entrega,
+        dados.natureza,
       ],
     );
     return resultado.rows[0];
