@@ -419,7 +419,6 @@ function TopBar({
   onHamburger: () => void
   showHamburger: boolean
 }) {
-  const [search, setSearch] = useState('')
   return (
     <header className="flex h-[76px] items-center justify-between px-4 md:px-[35px] border-b border-[#E5E7EB] bg-[#FFFFFF] flex-shrink-0">
       <div className="flex items-center gap-3">
@@ -447,17 +446,6 @@ function TopBar({
         </div>
       </div>
       <div className="flex items-center gap-2 md:gap-3">
-        <div className="relative hidden lg:block">
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6B7280] text-xs">
-            ⌕
-          </span>
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Pesquisa rápida..."
-            className="w-48 xl:w-52 pl-8 pr-3 py-2 bg-[#FFFFFF] border border-[#E5E7EB] rounded-sm text-[12px] text-[#1F2937] placeholder-[#9CA3AF] focus:border-[#C9A227]/50 focus:outline-none transition-colors"
-          />
-        </div>
         <DesktopNotifications key={`${user.role}:${user.id}`} />
         <ThemeToggle />
       </div>
