@@ -339,7 +339,7 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `GET /api/v1/utilizadores` | Lista as contas, com a carga de cada pessoa do laboratório (`etapas_em_curso`, `trabalhos_por_acabar`, `etapas_concluidas_mes`, `disponibilidade`; `null` nas clínicas); `?por_aprovar=true` só as que estão à espera de aprovação (Administrador) |
 | `GET /api/v1/utilizadores/:id` | Mostra uma conta (Administrador) |
 | `POST /api/v1/utilizadores` | Cria uma conta já aprovada: `{ "nome", "email", "cargo_id", "cliente_id", "password" }`; a palavra-passe é temporária (Administrador) |
-| `PATCH /api/v1/utilizadores/:id` | Altera uma conta (só os campos que vierem); com `"password"`, define uma nova palavra-passe temporária; `"ausente"` marca uma pessoa do laboratório como ausente (Administrador) |
+| `PATCH /api/v1/utilizadores/:id` | Altera uma conta (só os campos que vierem); com `"password"`, define uma nova palavra-passe temporária; `"ausente"` marca uma pessoa do laboratório como ausente: não assume etapas nem lhe atribuem etapas (Administrador) |
 | `DELETE /api/v1/utilizadores/:id` | Desativa uma conta ou recusa um registo; não pode ser a própria (Administrador) |
 | `POST /api/v1/utilizadores/:id/aprovar` | Aprova uma conta à espera (Administrador) |
 | `GET /api/v1/tipos-trabalho` | Tipos de trabalho, com a `natureza` (FISICO ou DIGITAL): o Administrador vê todos, os outros só os ativos (aberta a todos: sem login, só os ativos). `?so_ativos=true`: só os ativos para todos, com `Cache-Control: public` |
@@ -364,7 +364,7 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `POST /api/v1/trabalhos/:id/reabrir` | Reabre um trabalho de uma ordem concluída ou entregue: `{ "motivo", "prazo_entrega", "etapas": [ids] }`; a ordem volta a "Em processamento" e as etapas repetem-se. Tudo no `pr_reabrir_trabalho` (laboratório) |
 | `GET /api/v1/trabalhos` | Trabalhos com as etapas de produção, os dados da ordem e quem tem a etapa atual; `?abertos=true` só os de ordens por acabar (laboratório) |
 | `GET /api/v1/trabalhos/:id` | Um trabalho, com as etapas (laboratório) |
-| `POST /api/v1/etapas-trabalho/:id/assumir` | Assume e começa a etapa (laboratório; uma etapa atribuída a outra pessoa só ela a assume) |
+| `POST /api/v1/etapas-trabalho/:id/assumir` | Assume e começa a etapa (laboratório; uma etapa atribuída a outra pessoa só ela a assume; quem está ausente não assume) |
 | `POST /api/v1/etapas-trabalho/:id/concluir` | Conclui a etapa: `{ "atribuicao": "livre" \| "eu" \| "outro", "colaborador_id", "destino": "avancar" \| "prova" }` (quem a assumiu, ou o Administrador). Tudo no `pr_concluir_etapa` |
 | `GET /api/v1/ordens/:id/comentarios` | Mensagens da ordem, entre a clínica e o laboratório (Cliente: só as suas ordens) |
 | `POST /api/v1/ordens/:id/comentarios` | Escreve uma mensagem na ordem: `{ "conteudo" }`. Responde 201 com a mensagem |

@@ -142,7 +142,7 @@ export const assumirEtapa = {
   description:
     'O laboratório. Quem assume fica responsável e a etapa começa agora. Uma etapa atribuída a outra pessoa ' +
     'só pode ser assumida por ela ou pelo Administrador (senão, 409). Também dá 409 se a etapa anterior ainda ' +
-    'não acabou, se esta já começou, ou se a ordem não está em produção.',
+    'não acabou, se esta já começou, se a ordem não está em produção, ou se quem pede está marcado como ausente.',
   params: paramId,
   response: {
     200: respostaId,
@@ -158,6 +158,7 @@ export const concluirEtapa = {
   description:
     'Só quem a assumiu, ou o Administrador. Escolhe quem fica com a etapa seguinte (ninguém, eu ou outro ' +
     'colaborador) e se o trabalho avança ou vai para prova na clínica (a ordem passa a "Em prova"). ' +
+    'Quem está marcado como ausente não pode ficar com a etapa seguinte (409). ' +
     'Para pôr a ordem em espera usa-se POST /ordens/:id/estado.',
   params: paramId,
   body: {
