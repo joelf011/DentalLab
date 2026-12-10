@@ -417,6 +417,8 @@ $BODY$;
 -- sem p_ordem, coloca a etapa a seguir à última do trabalho.
 -- A tabela não tem eliminação lógica: DELETE apaga a etapa, mas só se ainda
 -- não tiver sido iniciada.
+-- O responsável tem de ser do laboratório, ter a conta ativa e não estar ausente
+-- (quem está ausente não assume etapas nem lhe atribuem etapas).
 CREATE OR REPLACE FUNCTION public.fn_etapa_trabalho_crud(
     p_operacao       character varying,
     p_id             bigint,
@@ -437,6 +439,7 @@ DECLARE
     v_ordem    smallint;
     v_inicio   timestamptz;
     v_fim      timestamptz;
+    v_nome_ausente character varying;
     n          integer;
 BEGIN
     IF v_operacao IN ('UPDATE', 'DELETE') THEN
@@ -452,6 +455,14 @@ BEGIN
         WHERE id = p_responsavel_id AND ativo AND cliente_id IS NULL;
         IF n = 0 THEN
             RAISE EXCEPTION 'O responsável tem de ser um utilizador ativo do laboratório';
+        END IF;
+
+        -- o nome do responsável, só se estiver ausente
+        SELECT nome INTO v_nome_ausente FROM utilizador
+        WHERE id = p_responsavel_id AND ausente;
+        IF v_nome_ausente IS NOT NULL THEN
+            RAISE EXCEPTION '% está ausente e não pode receber etapas novas', v_nome_ausente
+                USING ERRCODE = 'object_not_in_prerequisite_state';
         END IF;
     END IF;
 
