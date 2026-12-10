@@ -21,13 +21,8 @@ export const esquemaTipoTrabalho = {
     nome: { type: 'string', examples: ['Coroa em zircónia'] },
     descricao: { type: ['string', 'null'] },
     ativo: { type: 'boolean' },
-    natureza: {
-      type: 'string',
-      enum: ['FISICO', 'DIGITAL'],
-      description: 'A natureza por omissão dos trabalhos deste tipo (a clínica pode mudá-la em cada trabalho).',
-    },
   },
-  required: ['id', 'nome', 'descricao', 'ativo', 'natureza'],
+  required: ['id', 'nome', 'descricao', 'ativo'],
 };
 
 // Uma etapa da lista de um tipo de trabalho (vista vw_etapa_tipo_trabalho)
@@ -45,7 +40,6 @@ const esquemaEtapaDoTipo = {
 const camposTipoTrabalho = {
   nome: { type: 'string', minLength: 1, maxLength: 100 },
   descricao: { type: 'string' },
-  natureza: { type: 'string', enum: ['FISICO', 'DIGITAL'] },
 };
 
 // GET /api/v1/tipos-trabalho
@@ -88,8 +82,7 @@ export const criarTipoTrabalho = {
   tags: etiqueta,
   operationId: 'criarTipoTrabalho',
   summary: 'Criar um tipo de trabalho',
-  description:
-    'Só o Administrador. Sem natureza, fica FISICO. Depois, as etapas definem-se com PUT /tipos-trabalho/:id/etapas.',
+  description: 'Só o Administrador. Depois, as etapas definem-se com PUT /tipos-trabalho/:id/etapas.',
   body: {
     type: 'object',
     properties: camposTipoTrabalho,
