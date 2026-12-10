@@ -22,6 +22,7 @@ class Encomenda {
     required this.estado,
     required this.medico,
     required this.dataCriacao,
+    required this.natureza,
     this.paciente,
     this.sexoPaciente,
     this.idadePaciente,
@@ -43,6 +44,7 @@ class Encomenda {
   final String estado; // um de estadosOrdem
   final String medico; // nome_medico_responsavel
   final DateTime dataCriacao;
+  final String natureza; // FISICO | DIGITAL (vale para todos os trabalhos)
   final String? paciente; // nome_paciente
   final String? sexoPaciente; // M | F
   final int? idadePaciente;
@@ -70,6 +72,7 @@ class Encomenda {
       estado: json['estado'] as String,
       medico: json['nome_medico_responsavel'] as String,
       dataCriacao: _data(json['data_criacao'])!,
+      natureza: json['natureza'] as String,
       paciente: json['nome_paciente'] as String?,
       sexoPaciente: json['sexo_paciente'] as String?,
       idadePaciente: json['idade_paciente'] as int?,
@@ -129,19 +132,17 @@ class Encomenda {
   }
 }
 
-// Um trabalho dentro da encomenda.
+// Um trabalho dentro da encomenda (a natureza é a da encomenda).
 class TrabalhoEncomenda {
   const TrabalhoEncomenda({
     required this.id,
     required this.tipoTrabalho,
-    required this.natureza,
     this.cor,
     this.dentes = const [],
   });
 
   final int id;
   final String tipoTrabalho;
-  final String natureza; // FISICO | DIGITAL
   final String? cor; // escala VITA, ex.: A2
   final List<int> dentes; // numeração FDI
 
@@ -150,7 +151,6 @@ class TrabalhoEncomenda {
     return TrabalhoEncomenda(
       id: json['id'] as int,
       tipoTrabalho: json['tipo_trabalho'] as String,
-      natureza: json['natureza'] as String,
       cor: json['cor'] as String?,
       dentes: [
         for (final dente in (json['dentes'] as List? ?? const [])) dente as int,

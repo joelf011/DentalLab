@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'package:app_mobile/cliente/dados/encomenda_nova.dart';
+import 'package:app_mobile/comum/formatar_datas.dart';
 import 'package:app_mobile/comum/tema/cores_app.dart';
+import 'package:app_mobile/comum/widgets/widget_etiqueta_natureza.dart';
 import 'package:app_mobile/comum/widgets/widget_linha_informacao.dart';
 
 class EncomendaEnviada extends StatelessWidget {
@@ -71,6 +73,10 @@ class EncomendaEnviada extends StatelessWidget {
                         valor: 'n.º $numero',
                       ),
                       LinhaInformacao(
+                        etiqueta: 'Natureza',
+                        valor: textoDaNatureza(encomenda.natureza),
+                      ),
+                      LinhaInformacao(
                         etiqueta: 'Identificação',
                         valor: encomenda.paciente,
                       ),
@@ -84,6 +90,10 @@ class EncomendaEnviada extends StatelessWidget {
                       LinhaInformacao(
                         etiqueta: 'Médico responsável',
                         valor: encomenda.medico,
+                      ),
+                      LinhaInformacao(
+                        etiqueta: 'Próxima consulta',
+                        valor: dataCompleta(encomenda.dataProximaConsulta),
                       ),
                       LinhaInformacao(
                         etiqueta: 'Trabalhos',

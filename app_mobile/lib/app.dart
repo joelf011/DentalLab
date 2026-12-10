@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'package:app_mobile/app_go_router.dart';
 import 'package:app_mobile/comum/tema/tema_app.dart';
 
-// Configuração geral da aplicação: título, tema e rotas.
+// Configuração geral da aplicação: título, tema, língua e rotas.
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -13,6 +14,10 @@ class MyApp extends StatelessWidget {
       title: 'Laboratório Catarina Domingos',
       debugShowCheckedModeBanner: false,
       theme: TemaApp.claro,
+      // Os textos do próprio Flutter (por exemplo, o calendário) em português de Portugal.
+      locale: const Locale('pt', 'PT'),
+      supportedLocales: const [Locale('pt', 'PT')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: rotas,
     );
   }

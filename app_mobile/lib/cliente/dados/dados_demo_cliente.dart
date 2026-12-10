@@ -43,6 +43,7 @@ final encomendasDemo = [
     clienteId: 1,
     estado: 'Em processamento',
     medico: 'Dr. Rui Figueiredo',
+    natureza: 'FISICO',
     paciente: 'PAC-0847',
     sexoPaciente: 'F',
     idadePaciente: 54,
@@ -52,13 +53,7 @@ final encomendasDemo = [
     dataInicio: _daquiA(-6),
     prazoEntrega: _daquiA(3),
     trabalhos: const [
-      TrabalhoEncomenda(
-        id: 21,
-        tipoTrabalho: 'Coroa',
-        natureza: 'FISICO',
-        cor: 'A2',
-        dentes: [15],
-      ),
+      TrabalhoEncomenda(id: 21, tipoTrabalho: 'Coroa', cor: 'A2', dentes: [15]),
     ],
     comentarios: [
       Comentario(
@@ -74,6 +69,7 @@ final encomendasDemo = [
     clienteId: 2,
     estado: 'Em espera',
     medico: 'Dr. Sérgio Lopes',
+    natureza: 'FISICO',
     paciente: 'PAC-0914',
     sexoPaciente: 'M',
     idadePaciente: 67,
@@ -87,7 +83,6 @@ final encomendasDemo = [
       TrabalhoEncomenda(
         id: 22,
         tipoTrabalho: 'Prótese Parcial Removível',
-        natureza: 'FISICO',
         cor: 'A3',
         dentes: [14, 15, 16, 17, 24, 25, 26],
       ),
@@ -98,6 +93,7 @@ final encomendasDemo = [
     clienteId: 1,
     estado: 'Concluído',
     medico: 'Dr. Rui Figueiredo',
+    natureza: 'FISICO',
     paciente: 'PAC-0765',
     observacoes: 'Trabalho cerâmico para melhoramento estético.',
     dataCriacao: _daquiA(-20),
@@ -109,17 +105,10 @@ final encomendasDemo = [
       TrabalhoEncomenda(
         id: 23,
         tipoTrabalho: 'Faceta',
-        natureza: 'FISICO',
         cor: 'B1',
         dentes: [11, 12, 21, 22],
       ),
-      TrabalhoEncomenda(
-        id: 24,
-        tipoTrabalho: 'Coroa',
-        natureza: 'DIGITAL',
-        cor: 'B1',
-        dentes: [13],
-      ),
+      TrabalhoEncomenda(id: 24, tipoTrabalho: 'Coroa', cor: 'B1', dentes: [13]),
     ],
   ),
   Encomenda(
@@ -127,17 +116,17 @@ final encomendasDemo = [
     clienteId: 1,
     estado: 'Em avaliação',
     medico: 'Dra. Maria Costa',
+    natureza: 'FISICO',
     paciente: 'PAC-0851',
     dataCriacao: _daquiA(-1),
-    trabalhos: const [
-      TrabalhoEncomenda(id: 25, tipoTrabalho: 'Goteira', natureza: 'FISICO'),
-    ],
+    trabalhos: const [TrabalhoEncomenda(id: 25, tipoTrabalho: 'Goteira')],
   ),
   Encomenda(
     id: 16,
     clienteId: 1,
     estado: 'Por iniciar',
     medico: 'Dr. Rui Figueiredo',
+    natureza: 'DIGITAL',
     paciente: 'PAC-0852',
     dataCriacao: _daquiA(-2),
     dataAceitacao: _daquiA(-1),
@@ -146,7 +135,6 @@ final encomendasDemo = [
       TrabalhoEncomenda(
         id: 26,
         tipoTrabalho: 'Coroa sobre implante',
-        natureza: 'DIGITAL',
         cor: 'A1',
         dentes: [36],
       ),
@@ -157,12 +145,11 @@ final encomendasDemo = [
     clienteId: 1,
     estado: 'Rejeitado',
     medico: 'Dra. Maria Costa',
+    natureza: 'FISICO',
     paciente: 'PAC-0853',
     motivoRejeicao: 'A impressão enviada não tem qualidade suficiente.',
     dataCriacao: _daquiA(-4),
-    trabalhos: const [
-      TrabalhoEncomenda(id: 27, tipoTrabalho: 'Ponte', natureza: 'FISICO'),
-    ],
+    trabalhos: const [TrabalhoEncomenda(id: 27, tipoTrabalho: 'Ponte')],
   ),
 ];
 

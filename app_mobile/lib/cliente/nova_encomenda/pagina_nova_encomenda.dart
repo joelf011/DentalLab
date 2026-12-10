@@ -30,7 +30,9 @@ class _PaginaNovaEncomendaState extends State<PaginaNovaEncomenda> {
   late TextEditingController _idade;
   late Future<List<TipoTrabalho>> _futuroTipos;
   final List<RascunhoTrabalho> _trabalhos = [];
+  String? _natureza; // FISICO | DIGITAL (a clínica tem de escolher)
   String? _sexo;
+  DateTime? _proximaConsulta; // obrigatória, de hoje em diante
   int _passo = 1;
   bool _aEnviar = false;
   bool _validar = false;
@@ -83,7 +85,10 @@ class _PaginaNovaEncomendaState extends State<PaginaNovaEncomenda> {
     setState(() => _passo = 2);
   }
 
+  void _mudarNatureza(String? natureza) => setState(() => _natureza = natureza);
   void _mudarSexo(String? sexo) => setState(() => _sexo = sexo);
+  void _mudarProximaConsulta(DateTime data) =>
+      setState(() => _proximaConsulta = data);
   void _atualizarTrabalhos() => setState(() {});
 
   void _adicionarTrabalho() {
@@ -111,10 +116,12 @@ class _PaginaNovaEncomendaState extends State<PaginaNovaEncomenda> {
     FocusScope.of(context).unfocus();
     // A clínica é a de quem tem sessão: o servidor sabe quem é.
     final encomenda = EncomendaNova(
+      natureza: _natureza!,
       medico: _medico.text.trim(),
       paciente: _identificacao.text.trim(),
       idadePaciente: int.tryParse(_idade.text.trim()),
       sexoPaciente: _sexo,
+      dataProximaConsulta: _proximaConsulta!,
       observacoes: juntarDescricoes(_trabalhos),
       trabalhos: _trabalhos
           .map((trabalho) => trabalho.paraTrabalhoNovo())
@@ -143,7 +150,9 @@ class _PaginaNovaEncomendaState extends State<PaginaNovaEncomenda> {
     _identificacao.clear();
     _idade.clear();
     setState(() {
+      _natureza = null;
       _sexo = null;
+      _proximaConsulta = null;
       _passo = 1;
       _numero = null;
       _validar = false;
@@ -283,11 +292,15 @@ class _PaginaNovaEncomendaState extends State<PaginaNovaEncomenda> {
                           child: _passo == 1
                               ? PassoEncomenda(
                                   chaveFormulario: _chaveFormulario,
+                                  natureza: _natureza,
+                                  aoMudarNatureza: _mudarNatureza,
                                   medico: _medico,
                                   identificacao: _identificacao,
                                   idade: _idade,
                                   sexo: _sexo,
                                   aoMudarSexo: _mudarSexo,
+                                  proximaConsulta: _proximaConsulta,
+                                  aoMudarProximaConsulta: _mudarProximaConsulta,
                                 )
                               : _passoTrabalhos(),
                         ),

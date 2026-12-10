@@ -11,6 +11,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations: # textos do Flutter em português (ex.: o calendário)
+    sdk: flutter
   go_router: ^17.5.0 # navegação entre ecrãs
   http: ^1.6.0 # pedidos à API
   image_picker: ^1.2.3 # fotografias: câmara e galeria
