@@ -1,6 +1,7 @@
 export type IconName =
   | 'layout'
   | 'clipboard'
+  | 'chevron-right'
   | 'package'
   | 'users'
   | 'building'
@@ -90,6 +91,8 @@ const paths: Record<IconName, React.ReactNode> = {
       <path d="M9 4V2h6v2M8 10h8M8 14h8M8 18h5" />
     </>
   ),
+  // seta para a direita; com a classe rotate-90 fica para baixo (lista aberta)
+  'chevron-right': <path d="m9 6 6 6-6 6" />,
   package: (
     <>
       <path d="m3 7 9-4 9 4-9 4-9-4Z" />

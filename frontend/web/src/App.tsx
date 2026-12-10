@@ -58,7 +58,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     id: 'trabalhos',
-    label: 'Trabalhos',
+    label: 'Encomendas',
     icon: 'clipboard',
     roles: ['admin', 'colaborador'],
     group: 'operacional',
@@ -138,7 +138,10 @@ const CLINIC_NAV_ITEMS: NavItem[] = [
 
 const PAGE_TITLES: Record<NavSection, { title: string; subtitle: string }> = {
   dashboard: { title: 'Dashboard', subtitle: 'Visão geral do laboratório' },
-  trabalhos: { title: 'Trabalhos', subtitle: 'Gestão de ordens de trabalho' },
+  trabalhos: {
+    title: 'Encomendas',
+    subtitle: 'Encomendas das clínicas e os seus trabalhos',
+  },
   clientes: { title: 'Clientes', subtitle: 'Clínicas e consultórios' },
   colaboradores: { title: 'Colaboradores', subtitle: 'Equipa e permissões' },
   processos: {
@@ -667,7 +670,7 @@ export default function App() {
     ? (activeSection as ClinicDesktopView)
     : 'inicio'
   const { title, subtitle } = selectedWorkId
-    ? { title: 'Trabalhos', subtitle: 'Detalhe do trabalho' }
+    ? { title: 'Encomendas', subtitle: 'Detalhe do trabalho' }
     : user.role === 'colaborador'
       ? { title: collaboratorTitles[collaboratorSection], subtitle: undefined }
       : user.role === 'clinica'

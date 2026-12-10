@@ -21,6 +21,7 @@ import {
   Textarea,
 } from '../../components/ui'
 import { pedido } from '../../api'
+import { AppIcon } from '../../components/icons'
 import EstadoOrdemBadge from '../../components/EstadoOrdemBadge'
 import ImprimirOrdem from '../../components/FolhaOrdem'
 import {
@@ -74,6 +75,43 @@ const NAT_OPTS: { value: string; label: string }[] = [
   { value: 'digital', label: 'Digital' },
 ]
 
+// Uma encomenda (ordem de trabalho) com os seus trabalhos.
+// GET /trabalhos devolve um trabalho de cada vez, cada um com os dados da sua ordem.
+// Os dados da encomenda (número, clínica, paciente, prazo, estado) são iguais em todos
+// os trabalhos dela, por isso lêem-se do primeiro (dados).
+interface Encomenda {
+  id: string
+  dados: WorkOrder
+  trabalhos: WorkOrder[]
+}
+
+// Junta os trabalhos da mesma ordem numa só encomenda
+function agruparPorEncomenda(trabalhos: WorkOrder[]): Encomenda[] {
+  const porOrdem = new Map<string, Encomenda>()
+  for (const trabalho of trabalhos) {
+    const id = trabalho.ordemId ?? trabalho.ref
+    const encomenda = porOrdem.get(id)
+    if (encomenda) encomenda.trabalhos.push(trabalho)
+    else porOrdem.set(id, { id, dados: trabalho, trabalhos: [trabalho] })
+  }
+  return [...porOrdem.values()]
+}
+
+// "3 trabalhos: Coroa, Ponte, Goteira"
+function resumoTrabalhos(encomenda: Encomenda) {
+  const total = encomenda.trabalhos.length
+  const tipos = encomenda.trabalhos.map((w) => w.tipoName).join(', ')
+  return `${total} ${total === 1 ? 'trabalho' : 'trabalhos'}: ${tipos}`
+}
+
+// "Dentes 11, 12 · Cor A2"
+function dentesECor(work: WorkOrder) {
+  const dentes = [...work.dentes].sort((a, b) => a - b).join(', ')
+  return [dentes ? `Dentes ${dentes}` : '', work.cor ? `Cor ${work.cor}` : '']
+    .filter(Boolean)
+    .join(' · ')
+}
+
 function ColHeader({
   label,
   sortKey,
@@ -125,6 +163,17 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
   const [showFilters, setShowFilters] = useState(false)
   const [newOrderOpen, setNewOrderOpen] = useState(false)
   const [editingWork, setEditingWork] = useState<WorkOrder | null>(null)
+  // as encomendas abertas (com os trabalhos à vista), pelo id da ordem
+  const [abertas, setAbertas] = useState<Set<string>>(() => new Set())
+
+  // Abre ou fecha a lista de trabalhos de uma encomenda
+  const alternar = (id: string) =>
+    setAbertas((atuais) => {
+      const novas = new Set(atuais)
+      if (novas.has(id)) novas.delete(id)
+      else novas.add(id)
+      return novas
+    })
 
   // GET /trabalhos: todos os trabalhos, com os dados da ordem e as etapas
   const buscarTrabalhos = useCallback(() => {
@@ -170,27 +219,44 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
     setPage(1)
   }
 
+  // os trabalhos juntos por encomenda
+  const encomendas = useMemo(() => agruparPorEncomenda(trabalhos), [trabalhos])
+
+  // A pesquisa, a natureza e o tipo procuram em todos os trabalhos da encomenda;
+  // o estado, o cliente e o prazo são da própria encomenda.
   const filtered = useMemo(() => {
-    let data = trabalhos
+    let data = encomendas
     const q = search.toLowerCase()
     if (q)
-      data = data.filter(
-        (w) =>
-          w.ref.toLowerCase().includes(q) ||
-          w.identificadorPaciente.toLowerCase().includes(q) ||
-          w.clienteName.toLowerCase().includes(q) ||
-          w.medico.toLowerCase().includes(q) ||
-          w.tipoName.toLowerCase().includes(q) ||
-          w.etapaAtual.toLowerCase().includes(q),
+      data = data.filter((e) =>
+        e.trabalhos.some(
+          (w) =>
+            w.ref.toLowerCase().includes(q) ||
+            w.identificadorPaciente.toLowerCase().includes(q) ||
+            w.clienteName.toLowerCase().includes(q) ||
+            w.medico.toLowerCase().includes(q) ||
+            w.tipoName.toLowerCase().includes(q) ||
+            w.etapaAtual.toLowerCase().includes(q),
+        ),
       )
-    if (filterStatus) data = data.filter((w) => w.estadoOrdem === filterStatus)
-    if (filterNat) data = data.filter((w) => w.natureza === filterNat)
-    if (filterCliente) data = data.filter((w) => w.clienteId === filterCliente)
-    if (filterType) data = data.filter((w) => w.tipoName === filterType)
+    if (filterStatus)
+      data = data.filter((e) => e.dados.estadoOrdem === filterStatus)
+    if (filterNat)
+      data = data.filter((e) =>
+        e.trabalhos.some((w) => w.natureza === filterNat),
+      )
+    if (filterCliente)
+      data = data.filter((e) => e.dados.clienteId === filterCliente)
+    if (filterType)
+      data = data.filter((e) =>
+        e.trabalhos.some((w) => w.tipoName === filterType),
+      )
     if (filterDeadline)
-      data = data.filter((w) => matchesDeadline(w, filterDeadline))
+      data = data.filter((e) => matchesDeadline(e.dados, filterDeadline))
 
-    data = [...data].sort((a, b) => {
+    data = [...data].sort((encomendaA, encomendaB) => {
+      const a = encomendaA.dados
+      const b = encomendaB.dados
       let va: string | number = 0,
         vb: string | number = 0
       if (sortKey === 'prazo') {
@@ -224,7 +290,7 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
     filterDeadline,
     sortKey,
     sortDir,
-    trabalhos,
+    encomendas,
   ])
 
   if (newOrderOpen)
@@ -259,7 +325,7 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
               setSearch(v)
               setPage(1)
             }}
-            placeholder="Pesquisar trabalhos..."
+            placeholder="Pesquisar encomendas..."
           />
         </div>
         <button
@@ -374,7 +440,7 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
             </button>
           )}
           <span className="ml-auto text-[11px] text-[var(--muted)] font-mono">
-            {filtered.length} resultado{filtered.length !== 1 ? 's' : ''}
+            {filtered.length} encomenda{filtered.length !== 1 ? 's' : ''}
           </span>
         </div>
       )}
@@ -400,7 +466,7 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
           <>
             {/* Desktop header — hidden on narrow screens */}
             <div className="hidden lg:flex items-center gap-2 px-5 py-2.5 border-b border-[var(--line)] bg-[var(--surface)] sticky top-0 z-10">
-              <div className="w-[110px] flex-shrink-0">
+              <div className="w-[140px] flex-shrink-0 pl-8">
                 <ColHeader
                   label="Nº"
                   sortKey="ref"
@@ -414,20 +480,10 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
                   Cliente · Médico
                 </span>
                 <span className="text-[10px] font-mono text-[var(--muted)] uppercase tracking-wider">
-                  Identificador
+                  Paciente
                 </span>
                 <span className="text-[10px] font-mono text-[var(--muted)] uppercase tracking-wider">
-                  Tipo · Natureza
-                </span>
-              </div>
-              <div className="w-[130px] flex-shrink-0 hidden lg:block">
-                <span className="text-[10px] font-mono text-[var(--muted)] uppercase tracking-wider">
-                  Etapa atual
-                </span>
-              </div>
-              <div className="w-[110px] flex-shrink-0 hidden xl:block">
-                <span className="text-[10px] font-mono text-[var(--muted)] uppercase tracking-wider">
-                  Responsável
+                  Trabalhos
                 </span>
               </div>
               <div className="w-20 flex-shrink-0">
@@ -457,9 +513,7 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
                   onSort={handleSort}
                 />
               </div>
-              <div
-                className={`${canEdit ? 'w-44' : 'w-28'} flex-shrink-0 text-[10px] font-mono text-[var(--muted)] uppercase tracking-wider`}
-              >
+              <div className="w-28 flex-shrink-0 text-[10px] font-mono text-[var(--muted)] uppercase tracking-wider">
                 Ações
               </div>
             </div>
@@ -468,33 +522,37 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
               <EmptyState
                 icon="⊞"
                 title="Sem resultados"
-                description="Nenhum trabalho corresponde aos filtros actuais. Tente ajustar a pesquisa ou filtros."
+                description="Nenhuma encomenda corresponde aos filtros actuais. Tente ajustar a pesquisa ou filtros."
               />
             ) : (
               <>
                 {/* Desktop rows */}
                 <div className="hidden lg:block">
-                  {paged.map((order) => (
-                    <WorkRow
-                      key={order.id}
-                      order={order}
-                      onSelect={() => onSelectWork(order.id)}
-                      onEdit={canEdit ? () => setEditingWork(order) : undefined}
-                      onChangeStatus={() => setMudarEstado(order)}
-                      onPrint={() => imprimir(order)}
+                  {paged.map((encomenda) => (
+                    <EncomendaRow
+                      key={encomenda.id}
+                      encomenda={encomenda}
+                      aberta={abertas.has(encomenda.id)}
+                      onAlternar={() => alternar(encomenda.id)}
+                      onSelectWork={onSelectWork}
+                      onEditWork={canEdit ? setEditingWork : undefined}
+                      onChangeStatus={() => setMudarEstado(encomenda.dados)}
+                      onPrint={() => imprimir(encomenda.dados)}
                     />
                   ))}
                 </div>
                 {/* Mobile cards — shown below md */}
                 <div className="lg:hidden">
-                  {paged.map((order) => (
-                    <WorkCard
-                      key={order.id}
-                      order={order}
-                      onSelect={() => onSelectWork(order.id)}
-                      onEdit={canEdit ? () => setEditingWork(order) : undefined}
-                      onChangeStatus={() => setMudarEstado(order)}
-                      onPrint={() => imprimir(order)}
+                  {paged.map((encomenda) => (
+                    <EncomendaCard
+                      key={encomenda.id}
+                      encomenda={encomenda}
+                      aberta={abertas.has(encomenda.id)}
+                      onAlternar={() => alternar(encomenda.id)}
+                      onSelectWork={onSelectWork}
+                      onEditWork={canEdit ? setEditingWork : undefined}
+                      onChangeStatus={() => setMudarEstado(encomenda.dados)}
+                      onPrint={() => imprimir(encomenda.dados)}
                     />
                   ))}
                 </div>
@@ -546,102 +604,157 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
   )
 }
 
-function WorkCard({
-  order,
-  onSelect,
-  onEdit,
-  onChangeStatus,
-  onPrint,
-}: {
-  order: WorkOrder
-  onSelect: () => void
-  onEdit?: () => void
+interface PropsEncomenda {
+  encomenda: Encomenda
+  aberta: boolean
+  onAlternar: () => void
+  onSelectWork: (id: string) => void
+  onEditWork?: (work: WorkOrder) => void
   onChangeStatus: () => void
   onPrint: () => void
+}
+
+// Botão da seta: mostra ou esconde os trabalhos da encomenda
+function BotaoAbrir({
+  aberta,
+  referencia,
+  onAlternar,
+}: {
+  aberta: boolean
+  referencia: string
+  onAlternar: () => void
 }) {
   return (
-    <div
-      onClick={onSelect}
-      className="flex gap-3 px-4 py-3.5 cursor-pointer bg-[var(--surface)] hover:bg-[var(--soft)] transition-colors border-b border-[var(--line)] last:border-b-0"
+    <button
+      type="button"
+      aria-expanded={aberta}
+      aria-label={`${aberta ? 'Esconder' : 'Ver'} os trabalhos da encomenda ${referencia}`}
+      onClick={(event) => {
+        event.stopPropagation()
+        onAlternar()
+      }}
+      className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-sm text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--soft)]"
     >
-      <div className="flex-1 min-w-0 space-y-1.5">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-[10px] font-mono text-[var(--muted)]">
-            {order.ref}
-          </span>
-          <EstadoOrdemBadge estado={order.estadoOrdem ?? ''} />
-          <NatureBadge natureza={order.natureza} />
+      <AppIcon
+        name="chevron-right"
+        className={`h-4 w-4 transition-transform ${aberta ? 'rotate-90' : ''}`}
+      />
+    </button>
+  )
+}
+
+// Botão de texto das ações (Estado, Imprimir, Editar, Abrir)
+function BotaoAcao({ texto, onClick }: { texto: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={(event) => {
+        event.stopPropagation()
+        onClick()
+      }}
+      className="min-h-9 px-2 text-[11px] font-semibold text-[var(--gold-ink)] hover:underline"
+    >
+      {texto}
+    </button>
+  )
+}
+
+// Cartão de uma encomenda (ecrãs estreitos). Tocar mostra ou esconde os trabalhos.
+function EncomendaCard({
+  encomenda,
+  aberta,
+  onAlternar,
+  onSelectWork,
+  onEditWork,
+  onChangeStatus,
+  onPrint,
+}: PropsEncomenda) {
+  const order = encomenda.dados
+  return (
+    <div className="border-b border-[var(--line)] last:border-b-0 bg-[var(--surface)]">
+      <div
+        onClick={onAlternar}
+        className="flex gap-2 px-4 py-3.5 cursor-pointer hover:bg-[var(--soft)] transition-colors"
+      >
+        <BotaoAbrir
+          aberta={aberta}
+          referencia={order.ref}
+          onAlternar={onAlternar}
+        />
+        <div className="flex-1 min-w-0 space-y-1.5">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-[10px] font-mono text-[var(--muted)]">
+              {order.ref}
+            </span>
+            <EstadoOrdemBadge estado={order.estadoOrdem ?? ''} />
+          </div>
+          <p className="text-[13px] text-[var(--ink)] font-mono font-medium truncate">
+            {order.identificadorPaciente}
+          </p>
+          <p className="text-[11px] text-[var(--muted)] truncate">
+            {order.clienteName} · {order.medico}
+          </p>
+          <p className="text-[11px] text-[var(--muted)] truncate">
+            {resumoTrabalhos(encomenda)}
+          </p>
         </div>
-        <p className="text-[13px] text-[var(--ink)] font-mono font-medium truncate">
-          {order.identificadorPaciente}
-        </p>
-        <p className="text-[11px] text-[var(--muted)] truncate">
-          {order.clienteName} · {order.medico}
-        </p>
-        <p className="text-[11px] text-[var(--muted)]">
-          {order.tipoName} · {order.etapaAtual}
-        </p>
-      </div>
-      <div className="flex flex-col items-end justify-between flex-shrink-0">
-        {order.prazo ? (
-          <DeadlineBadge prazo={order.prazo} status={order.status} />
-        ) : (
-          <span className="text-[10px] font-mono text-[var(--muted)]">
-            Sem prazo
-          </span>
-        )}
-        <div className="flex items-center gap-3 mt-2">
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation()
-              onChangeStatus()
-            }}
-            className="min-h-9 text-[11px] font-semibold text-[var(--gold-ink)] hover:underline"
-          >
-            Estado
-          </button>
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation()
-              onPrint()
-            }}
-            className="min-h-9 text-[11px] font-semibold text-[var(--gold-ink)] hover:underline"
-          >
-            Imprimir
-          </button>
-          {onEdit && (
-            <button
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation()
-                onEdit()
-              }}
-              className="min-h-9 text-[11px] font-semibold text-[var(--gold-ink)] hover:underline"
-            >
-              Editar
-            </button>
+        <div className="flex flex-col items-end justify-between flex-shrink-0">
+          {order.prazo ? (
+            <DeadlineBadge prazo={order.prazo} status={order.status} />
+          ) : (
+            <span className="text-[10px] font-mono text-[var(--muted)]">
+              Sem prazo
+            </span>
           )}
+          <div className="flex items-center gap-1 mt-2">
+            <BotaoAcao texto="Estado" onClick={onChangeStatus} />
+            <BotaoAcao texto="Imprimir" onClick={onPrint} />
+          </div>
         </div>
       </div>
+      {aberta && (
+        <div className="border-t border-[var(--line)] bg-[var(--soft)]">
+          {encomenda.trabalhos.map((work) => (
+            <div
+              key={work.id}
+              onClick={() => onSelectWork(work.id)}
+              className="flex items-center gap-3 pl-12 pr-4 py-3 cursor-pointer hover:bg-[var(--surface)] transition-colors border-b border-[var(--line)] last:border-b-0"
+            >
+              <div className="flex-1 min-w-0 space-y-1">
+                <div className="flex items-center gap-2 min-w-0">
+                  <NatureBadge natureza={work.natureza} />
+                  <span className="text-[12px] text-[var(--ink)] truncate">
+                    {work.tipoName}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[var(--muted)] truncate">
+                  {work.etapaAtual || '—'}
+                  {work.responsavelName ? ` · ${work.responsavelName}` : ''}
+                </p>
+              </div>
+              {onEditWork && (
+                <BotaoAcao texto="Editar" onClick={() => onEditWork(work)} />
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
 
-function WorkRow({
-  order,
-  onSelect,
-  onEdit,
+// Linha de uma encomenda (ecrãs largos). Carregar mostra ou esconde os trabalhos;
+// carregar num trabalho abre o detalhe dele.
+function EncomendaRow({
+  encomenda,
+  aberta,
+  onAlternar,
+  onSelectWork,
+  onEditWork,
   onChangeStatus,
   onPrint,
-}: {
-  order: WorkOrder
-  onSelect: () => void
-  onEdit?: () => void
-  onChangeStatus: () => void
-  onPrint: () => void
-}) {
+}: PropsEncomenda) {
+  const order = encomenda.dados
   // dias até ao prazo, calculados pela BD (vw_trabalho_producao)
   const days = order.diasParaPrazo ?? Number.POSITIVE_INFINITY
   const fechada = ordemFechada(order.estadoOrdem ?? '')
@@ -653,110 +766,124 @@ function WorkRow({
       ? 'bg-orange-400/10 hover:bg-orange-400/20'
       : 'bg-[var(--surface)] hover:bg-[var(--soft)]'
   return (
+    <div className="border-b border-[var(--line)] last:border-b-0">
+      <div
+        onClick={onAlternar}
+        className={`flex items-center gap-2 px-5 py-3 cursor-pointer transition-colors ${rowBg}`}
+      >
+        <div className="w-[140px] flex-shrink-0 flex items-center gap-1">
+          <BotaoAbrir
+            aberta={aberta}
+            referencia={order.ref}
+            onAlternar={onAlternar}
+          />
+          <span className="text-[11px] font-mono text-[var(--muted)]">
+            {order.ref}
+          </span>
+        </div>
+        <div className="flex-1 min-w-0 grid grid-cols-3 gap-2">
+          <div className="min-w-0">
+            <p className="text-[12px] text-[var(--ink)] truncate">
+              {order.clienteName}
+            </p>
+            <p className="text-[11px] text-[var(--muted)] truncate">
+              {order.medico}
+            </p>
+          </div>
+          <div className="min-w-0">
+            <p className="text-[12px] text-[var(--ink)] font-mono truncate">
+              {order.identificadorPaciente}
+            </p>
+            <p className="text-[11px] text-[var(--muted)] truncate font-mono">
+              {[order.sexo, order.idade !== null ? `${order.idade}a` : '']
+                .filter(Boolean)
+                .join(' · ') || '—'}
+            </p>
+          </div>
+          <p className="min-w-0 text-[11px] text-[var(--muted)] truncate">
+            {resumoTrabalhos(encomenda)}
+          </p>
+        </div>
+        <div className="w-20 flex-shrink-0">
+          {order.prazo ? (
+            <DeadlineBadge prazo={order.prazo} status={order.status} />
+          ) : (
+            <span className="text-[10px] font-mono text-[var(--muted)]">
+              Sem prazo
+            </span>
+          )}
+        </div>
+        <div className="w-[130px] flex-shrink-0">
+          <EstadoOrdemBadge estado={order.estadoOrdem ?? ''} />
+        </div>
+        <div className="w-[90px] flex-shrink-0 hidden xl:block">
+          <span className="text-[11px] font-mono text-[var(--muted)]">
+            {new Date(order.criadoEm).toLocaleDateString('pt-PT', {
+              day: '2-digit',
+              month: 'short',
+            })}
+          </span>
+        </div>
+        <div className="w-28 flex-shrink-0 flex items-center">
+          <BotaoAcao texto="Estado" onClick={onChangeStatus} />
+          <BotaoAcao texto="Imprimir" onClick={onPrint} />
+        </div>
+      </div>
+      {aberta && (
+        <div className="border-t border-[var(--line)] bg-[var(--soft)]">
+          {encomenda.trabalhos.map((work) => (
+            <TrabalhoRow
+              key={work.id}
+              work={work}
+              onSelect={() => onSelectWork(work.id)}
+              onEdit={onEditWork ? () => onEditWork(work) : undefined}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Um trabalho dentro da encomenda aberta: tipo, dentes e cor, etapa em que está
+// (com quantas já estão concluídas) e quem a tem.
+function TrabalhoRow({
+  work,
+  onSelect,
+  onEdit,
+}: {
+  work: WorkOrder
+  onSelect: () => void
+  onEdit?: () => void
+}) {
+  const concluidas = work.steps.filter((s) => s.status === 'concluida').length
+  return (
     <div
       onClick={onSelect}
-      className={`flex items-center gap-2 px-5 py-3 cursor-pointer transition-colors border-b border-[var(--line)] last:border-b-0 ${rowBg}`}
+      className="flex items-center gap-2 pl-[52px] pr-5 py-2.5 cursor-pointer hover:bg-[var(--surface)] transition-colors border-b border-[var(--line)] last:border-b-0"
     >
-      <div className="w-[110px] flex-shrink-0">
-        <span className="text-[11px] font-mono text-[var(--muted)]">
-          {order.ref}
-        </span>
-      </div>
-      <div className="flex-1 min-w-0 grid grid-cols-3 gap-2">
-        <div className="min-w-0">
-          <p className="text-[12px] text-[var(--ink)] truncate">
-            {order.clienteName}
-          </p>
-          <p className="text-[11px] text-[var(--muted)] truncate">
-            {order.medico}
-          </p>
-        </div>
-        <div className="min-w-0">
-          <p className="text-[12px] text-[var(--ink)] font-mono truncate">
-            {order.identificadorPaciente}
-          </p>
-          <p className="text-[11px] text-[var(--muted)] truncate font-mono">
-            {[order.sexo, order.idade !== null ? `${order.idade}a` : '']
-              .filter(Boolean)
-              .join(' · ') || '—'}
-          </p>
-        </div>
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <NatureBadge natureza={order.natureza} />
-          <span className="text-[11px] text-[var(--muted)]">
-            {order.tipoName}
+      <div className="flex-1 min-w-0 grid grid-cols-4 gap-2 items-center">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <NatureBadge natureza={work.natureza} />
+          <span className="text-[12px] text-[var(--ink)] truncate">
+            {work.tipoName}
           </span>
         </div>
-      </div>
-      <div className="w-[130px] flex-shrink-0 hidden lg:block">
+        <p className="text-[11px] text-[var(--muted)] font-mono truncate">
+          {dentesECor(work) || '—'}
+        </p>
         <p className="text-[11px] text-[var(--muted)] truncate">
-          {order.etapaAtual}
+          {work.etapaAtual || '—'}
+          {work.steps.length > 0 &&
+            ` (${concluidas}/${work.steps.length} etapas)`}
+        </p>
+        <p className="text-[11px] text-[var(--muted)] truncate">
+          {work.responsavelName ?? '—'}
         </p>
       </div>
-      <div className="w-[110px] flex-shrink-0 hidden xl:block">
-        {order.responsavelName ? (
-          <p className="text-[11px] text-[var(--muted)] truncate">
-            {order.responsavelName.split(' ')[0]}
-          </p>
-        ) : (
-          <span className="text-[11px] text-[var(--muted)]">—</span>
-        )}
-      </div>
-      <div className="w-20 flex-shrink-0">
-        {order.prazo ? (
-          <DeadlineBadge prazo={order.prazo} status={order.status} />
-        ) : (
-          <span className="text-[10px] font-mono text-[var(--muted)]">
-            Sem prazo
-          </span>
-        )}
-      </div>
-      <div className="w-[130px] flex-shrink-0">
-        <EstadoOrdemBadge estado={order.estadoOrdem ?? ''} />
-      </div>
-      <div className="w-[90px] flex-shrink-0 hidden xl:block">
-        <span className="text-[11px] font-mono text-[var(--muted)]">
-          {new Date(order.criadoEm).toLocaleDateString('pt-PT', {
-            day: '2-digit',
-            month: 'short',
-          })}
-        </span>
-      </div>
-      <div
-        className={`${onEdit ? 'w-44' : 'w-28'} flex-shrink-0 flex items-center`}
-      >
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation()
-            onChangeStatus()
-          }}
-          className="min-h-9 px-2 text-[11px] font-semibold text-[var(--gold-ink)] hover:underline"
-        >
-          Estado
-        </button>
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation()
-            onPrint()
-          }}
-          className="min-h-9 px-2 text-[11px] font-semibold text-[var(--gold-ink)] hover:underline"
-        >
-          Imprimir
-        </button>
-        {onEdit && (
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation()
-              onEdit()
-            }}
-            className="min-h-9 px-2 text-[11px] font-semibold text-[var(--gold-ink)] hover:underline"
-          >
-            Editar
-          </button>
-        )}
+      <div className="w-28 flex-shrink-0 flex items-center">
+        <BotaoAcao texto="Abrir" onClick={onSelect} />
+        {onEdit && <BotaoAcao texto="Editar" onClick={onEdit} />}
       </div>
     </div>
   )
