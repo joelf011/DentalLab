@@ -103,7 +103,9 @@ class _PaginaNovaEncomendaState extends State<PaginaNovaEncomenda> {
   }
 
   void _repetirCarregamento() {
-    setState(() => _futuroTipos = _servidor.obterTiposTrabalho());
+    setState(() {
+      _futuroTipos = _servidor.obterTiposTrabalho();
+    });
   }
 
   Future<void> _enviar() async {

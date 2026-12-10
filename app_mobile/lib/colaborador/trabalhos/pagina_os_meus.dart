@@ -29,7 +29,9 @@ class _PaginaOsMeusState extends State<PaginaOsMeus> {
 
   void _recarregar() {
     if (!mounted) return;
-    setState(() => _futuro = _servidor.obterTrabalhos());
+    setState(() {
+      _futuro = _servidor.obterTrabalhos();
+    });
   }
 
   // Em execução por mim: "em processamento". Atribuída a mim mas ainda por
