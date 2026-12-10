@@ -112,7 +112,7 @@ function QueuedWorkCard({
             </span>
             <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-slate-100 text-[9px] font-mono text-slate-700 uppercase tracking-wider">
               <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-              Em espera
+              Por iniciar
             </span>
           </div>
           <button
