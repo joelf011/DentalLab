@@ -37,7 +37,7 @@ export default function Clientes({ onSelectWork }: Props) {
   const [selected, setSelected] = useState<Cliente | null>(null)
   const [search, setSearch] = useState('')
   const [filterStatus, setFilterStatus] = useState('')
-  const { show, ToastEl } = useToast()
+  const {ToastEl } = useToast()
 
   useEffect(() => {
     let atual = true

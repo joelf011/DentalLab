@@ -270,18 +270,32 @@ function AcceptWorkModal({
 }: {
   work: WorkOrder
   onClose: () => void
-  onAccept: (prazo: string) => void
+  onAccept: (prazo: string) => Promise<void> | void
 }) {
   const [prazo, setPrazo] = useState(work.prazo)
   const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
-  const handleAccept = () => {
+  const handleAccept = async () => {
+    if (submitting) return
     if (!prazo) {
       setError('O prazo é obrigatório para aceitar o trabalho.')
       return
     }
-    onAccept(prazo)
-    onClose()
+    setSubmitting(true)
+    setError('')
+    try {
+      await onAccept(prazo)
+      onClose()
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'Não foi possível aceitar o trabalho.',
+      )
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -305,11 +319,12 @@ function AcceptWorkModal({
             Processo atribuído
           </label>
           <div className="px-3 py-2 bg-[#FFFFFF] border border-[#E5E7EB] rounded-sm">
-            <p className="text-[12px] text-[#1F2937]">
-              Processo Padrão — Prótese Fixa
-            </p>
+            <p className="text-[12px] text-[#1F2937]">{work.tipoName}</p>
             <p className="text-[10px] text-[#64748B] font-mono mt-0.5">
-              7 etapas · Receção → Expedição
+              {work.steps.length} etapa{work.steps.length === 1 ? '' : 's'}
+              {work.steps.length > 0
+                ? ` · ${work.steps[0].name} → ${work.steps[work.steps.length - 1].name}`
+                : ''}
             </p>
           </div>
         </div>
@@ -336,11 +351,15 @@ function AcceptWorkModal({
         </div>
 
         <div className="flex justify-end gap-2 pt-2">
-          <Btn variant="ghost" onClick={onClose}>
+          <Btn variant="ghost" onClick={onClose} disabled={submitting}>
             Cancelar
           </Btn>
-          <Btn variant="primary" onClick={handleAccept}>
-            Aceitar Trabalho
+          <Btn
+            variant="primary"
+            onClick={() => void handleAccept()}
+            disabled={submitting}
+          >
+            {submitting ? 'A aceitar...' : 'Aceitar Trabalho'}
           </Btn>
         </div>
       </div>
@@ -355,12 +374,17 @@ function ReopenWorkModal({
 }: {
   work: WorkOrder
   onClose: () => void
-  onReopen: (prazo: string, stepIds: string[]) => void
+  onReopen: (
+    prazo: string,
+    stepIds: string[],
+    reason: string,
+  ) => Promise<void> | void
 }) {
   const [prazo, setPrazo] = useState(work.prazo)
   const [reason, setReason] = useState('')
   const [selectedSteps, setSelectedSteps] = useState<string[]>([])
   const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
   const toggleStep = (stepId: string) => {
     setSelectedSteps((current) =>
@@ -371,7 +395,8 @@ function ReopenWorkModal({
     setError('')
   }
 
-  const handleReopen = () => {
+  const handleReopen = async () => {
+    if (submitting) return
     if (!prazo) {
       setError('Defina o novo prazo de entrega.')
       return
@@ -384,8 +409,20 @@ function ReopenWorkModal({
       setError('Indique o motivo da reabertura.')
       return
     }
-    onReopen(prazo, selectedSteps)
-    onClose()
+    setSubmitting(true)
+    setError('')
+    try {
+      await onReopen(prazo, selectedSteps, reason.trim())
+      onClose()
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'Não foi possível reabrir o trabalho.',
+      )
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -454,11 +491,15 @@ function ReopenWorkModal({
         {error && <p className="text-[11px] text-red-700">! {error}</p>}
 
         <div className="flex justify-end gap-2">
-          <Btn variant="ghost" onClick={onClose}>
+          <Btn variant="ghost" onClick={onClose} disabled={submitting}>
             Cancelar
           </Btn>
-          <Btn variant="primary" onClick={handleReopen}>
-            Confirmar Reabertura
+          <Btn
+            variant="primary"
+            onClick={() => void handleReopen()}
+            disabled={submitting}
+          >
+            {submitting ? 'A reabrir...' : 'Confirmar Reabertura'}
           </Btn>
         </div>
       </div>
@@ -1483,8 +1524,15 @@ export default function TrabalhoDetalhe({
         <AcceptWorkModal
           work={work}
           onClose={() => setModal(null)}
-          onAccept={(prazo) => {
-            setWork((prev) => ({ ...prev, prazo, status: 'em_producao' }))
+          onAccept={async (prazo) => {
+            if (isNumericId) {
+              await pedido('POST', `/ordens/${work.ordemId}/aceitar`, {
+                prazo_entrega: prazo,
+              })
+              recarregar()
+            } else {
+              setWork((prev) => ({ ...prev, prazo, status: 'em_producao' }))
+            }
             show('Trabalho aceite com sucesso')
           }}
         />
@@ -1531,31 +1579,40 @@ export default function TrabalhoDetalhe({
         <ReopenWorkModal
           work={work}
           onClose={() => setModal(null)}
-          onReopen={(prazo, stepIds) => {
-            const firstReopenedStep = work.steps.find((step) =>
-              stepIds.includes(step.id),
-            )
-            setWork((prev) => ({
-              ...prev,
-              prazo,
-              status: 'em_producao',
-              etapaAtual: firstReopenedStep?.name ?? prev.etapaAtual,
-              responsavelId: undefined,
-              responsavelName: undefined,
-              steps: prev.steps.map((step) =>
-                stepIds.includes(step.id)
-                  ? {
-                      ...step,
-                      status: 'nao_iniciado',
-                      collaboratorId: undefined,
-                      collaboratorName: undefined,
-                      startedAt: undefined,
-                      completedAt: undefined,
-                      standbyReason: undefined,
-                    }
-                  : step,
-              ),
-            }))
+          onReopen={async (prazo, stepIds, reason) => {
+            if (isNumericId) {
+              await pedido('POST', `/trabalhos/${work.id}/reabrir`, {
+                motivo: reason,
+                prazo_entrega: prazo,
+                etapas: stepIds.map((id) => Number(id)),
+              })
+              recarregar()
+            } else {
+              const firstReopenedStep = work.steps.find((step) =>
+                stepIds.includes(step.id),
+              )
+              setWork((prev) => ({
+                ...prev,
+                prazo,
+                status: 'em_producao',
+                etapaAtual: firstReopenedStep?.name ?? prev.etapaAtual,
+                responsavelId: undefined,
+                responsavelName: undefined,
+                steps: prev.steps.map((step) =>
+                  stepIds.includes(step.id)
+                    ? {
+                        ...step,
+                        status: 'nao_iniciado',
+                        collaboratorId: undefined,
+                        collaboratorName: undefined,
+                        startedAt: undefined,
+                        completedAt: undefined,
+                        standbyReason: undefined,
+                      }
+                    : step,
+                ),
+              }))
+            }
             show('Trabalho reaberto e etapas reiniciadas')
           }}
         />
