@@ -1,8 +1,14 @@
+import { useCallback, useEffect, useState } from 'react'
 import EntityEditor from '../../components/EntityEditor'
-import { setMockClientStatus, useMockWorkState } from '../../mockWorkStore'
 import { ConfirmDialog } from '../../components/ui'
-import { useState } from 'react'
-import { CLIENTES, WORK_ORDERS, type Cliente } from '../../data'
+import { WORK_ORDERS, type Cliente, type WorkOrder } from '../../data'
+import { pedido } from '../../api'
+import {
+  paraCliente,
+  paraWorkOrders,
+  type ClienteApi,
+  type OrdemApi,
+} from '../../conversoes'
 import {
   ClientStatusBadge,
   StatusBadge,
@@ -12,6 +18,7 @@ import {
   SearchInput,
   SectionTitle,
   Field,
+  useToast,
 } from '../../components/ui'
 
 interface Props {
@@ -19,13 +26,42 @@ interface Props {
 }
 
 export default function Clientes({ onSelectWork }: Props) {
-  useMockWorkState()
+  const [clientes, setClientes] = useState<Cliente[]>([])
+  const [loading, setLoading] = useState(true)
   const [creating, setCreating] = useState(false)
   const [selected, setSelected] = useState<Cliente | null>(null)
   const [search, setSearch] = useState('')
   const [filterStatus, setFilterStatus] = useState('')
+  const { show, ToastEl } = useToast()
 
-  const filtered = CLIENTES.filter((c) => {
+  const carregarClientes = useCallback(async () => {
+    setLoading(true)
+    try {
+      const lista = await pedido<ClienteApi[]>('GET', '/clientes')
+      const convertidos = lista.map(paraCliente)
+      setClientes(convertidos)
+      setSelected((atual) =>
+        atual
+          ? (convertidos.find((item) => item.id === atual.id) ?? atual)
+          : null,
+      )
+    } catch (error) {
+      show(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível carregar os clientes.',
+        'error',
+      )
+    } finally {
+      setLoading(false)
+    }
+  }, [show])
+
+  useEffect(() => {
+    void carregarClientes()
+  }, [carregarClientes])
+
+  const filtered = clientes.filter((c) => {
     const q = search.toLowerCase()
     const matchQ =
       !q ||
@@ -40,20 +76,32 @@ export default function Clientes({ onSelectWork }: Props) {
     return (
       <ClienteDetail
         cliente={selected}
-        onBack={() => setSelected(null)}
+        onBack={() => {
+          setSelected(null)
+          void carregarClientes()
+        }}
+        onUpdated={(atualizado) => {
+          setSelected(atualizado)
+          setClientes((prev) =>
+            prev.map((item) => (item.id === atualizado.id ? atualizado : item)),
+          )
+        }}
         onSelectWork={onSelectWork}
       />
     )
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
+      {ToastEl}
       {creating && (
         <EntityEditor
           kind="client"
           onClose={() => setCreating(false)}
           onSaved={(client) => {
             setCreating(false)
+            setClientes((prev) => [client, ...prev])
             setSelected(client)
+            void carregarClientes()
           }}
         />
       )}
@@ -101,52 +149,65 @@ export default function Clientes({ onSelectWork }: Props) {
       </div>
 
       <div className="flex-1 overflow-y-auto bg-white">
-        <div>
-          {filtered.map((c) => (
-            <div
-              key={c.id}
-              onClick={() => setSelected(c)}
-              className="flex items-center gap-3 px-5 py-4 cursor-pointer hover:bg-slate-50 transition-colors border-b border-[#E5E7EB] last:border-b-0"
-            >
-              <div className="flex items-center gap-3 flex-1 min-w-0">
-                <Avatar name={c.name} size="sm" />
-                <div className="min-w-0">
-                  <p className="text-[13px] text-[#1F2937] truncate">
-                    {c.name}
-                  </p>
-                  <p className="text-[11px] text-[#64748B] truncate">
-                    {c.email} · {c.phone}
-                  </p>
+        {loading ? (
+          <div className="flex items-center justify-center py-16 text-[13px] text-[#64748B]">
+            A carregar clientes...
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="flex items-center justify-center py-16 text-[13px] text-[#64748B]">
+            Sem clientes encontrados.
+          </div>
+        ) : (
+          <div>
+            {filtered.map((c) => (
+              <div
+                key={c.id}
+                onClick={() => setSelected(c)}
+                className="flex items-center gap-3 px-5 py-4 cursor-pointer hover:bg-slate-50 transition-colors border-b border-[#E5E7EB] last:border-b-0"
+              >
+                <div className="flex items-center gap-3 flex-1 min-w-0">
+                  <Avatar name={c.name} size="sm" />
+                  <div className="min-w-0">
+                    <p className="text-[13px] text-[#1F2937] truncate">
+                      {c.name}
+                    </p>
+                    <p className="text-[11px] text-[#64748B] truncate">
+                      {c.email || '—'}
+                      {c.phone ? ` · ${c.phone}` : ''}
+                    </p>
+                  </div>
+                </div>
+                <div className="w-32 hidden lg:block">
+                  <span className="text-[11px] font-mono text-[#64748B]">
+                    {c.nif}
+                  </span>
+                </div>
+                <div className="w-24 text-center hidden md:block">
+                  <span
+                    className={`text-[13px] font-serif ${
+                      c.activeWorks > 5 ? 'text-amber-700' : 'text-[#1F2937]'
+                    }`}
+                  >
+                    {c.activeWorks}
+                  </span>
+                </div>
+                <div className="w-36">
+                  <ClientStatusBadge status={c.status} />
+                </div>
+                <div className="w-24 text-right hidden xl:block">
+                  <span className="text-[11px] font-mono text-[#6B7280]">
+                    {c.registeredAt
+                      ? new Date(c.registeredAt).toLocaleDateString('pt-PT', {
+                          year: 'numeric',
+                          month: 'short',
+                        })
+                      : '—'}
+                  </span>
                 </div>
               </div>
-              <div className="w-32 hidden lg:block">
-                <span className="text-[11px] font-mono text-[#64748B]">
-                  {c.nif}
-                </span>
-              </div>
-              <div className="w-24 text-center hidden md:block">
-                <span
-                  className={`text-[13px] font-serif ${
-                    c.activeWorks > 5 ? 'text-amber-700' : 'text-[#1F2937]'
-                  }`}
-                >
-                  {c.activeWorks}
-                </span>
-              </div>
-              <div className="w-36">
-                <ClientStatusBadge status={c.status} />
-              </div>
-              <div className="w-24 text-right hidden xl:block">
-                <span className="text-[11px] font-mono text-[#6B7280]">
-                  {new Date(c.registeredAt).toLocaleDateString('pt-PT', {
-                    year: 'numeric',
-                    month: 'short',
-                  })}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )
@@ -155,16 +216,78 @@ export default function Clientes({ onSelectWork }: Props) {
 function ClienteDetail({
   cliente,
   onBack,
+  onUpdated,
   onSelectWork,
 }: {
   cliente: Cliente
   onBack: () => void
+  onUpdated: (cliente: Cliente) => void
   onSelectWork: (id: string) => void
 }) {
   const [editing, setEditing] = useState(false)
   const [action, setAction] = useState<Cliente['status'] | null>(null)
+  const [submittingAction, setSubmittingAction] = useState(false)
   const [tab, setTab] = useState('info')
-  const works = WORK_ORDERS.filter((w) => w.clienteId === cliente.id)
+  const [works, setWorks] = useState<WorkOrder[]>([])
+  const { show, ToastEl } = useToast()
+
+  useEffect(() => {
+    let ativo = true
+    if (/^\d+$/.test(cliente.id)) {
+      pedido<OrdemApi[]>('GET', '/ordens')
+        .then((ordens) => {
+          if (!ativo) return
+          const convertidos = ordens
+            .filter((ordem) => String(ordem.cliente_id) === cliente.id)
+            .flatMap(paraWorkOrders)
+          setWorks(convertidos)
+        })
+        .catch(() => {
+          if (ativo) setWorks([])
+        })
+    } else {
+      setWorks(WORK_ORDERS.filter((w) => w.clienteId === cliente.id))
+    }
+    return () => {
+      ativo = false
+    }
+  }, [cliente.id])
+
+  const confirmarEstado = async () => {
+    if (!action || submittingAction) return
+    const proximoEstado = action
+    setSubmittingAction(true)
+    try {
+      if (/^\d+$/.test(cliente.id)) {
+        const estadoApi =
+          proximoEstado === 'suspenso'
+            ? 'Suspenso'
+            : proximoEstado === 'aguarda_validacao'
+              ? 'A aguardar validação'
+              : 'Ativo'
+        const resposta = await pedido<ClienteApi>(
+          'PATCH',
+          `/clientes/${cliente.id}`,
+          { estado: estadoApi },
+        )
+        onUpdated(paraCliente(resposta))
+      } else {
+        onUpdated({ ...cliente, status: proximoEstado })
+      }
+      setAction(null)
+      show('Estado do cliente atualizado')
+    } catch (error) {
+      show(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível atualizar o estado.',
+        'error',
+      )
+    } finally {
+      setSubmittingAction(false)
+    }
+  }
+
   const tabs = [
     { id: 'info', label: 'Informação' },
     { id: 'trabalhos', label: `Trabalhos (${works.length})` },
@@ -172,12 +295,16 @@ function ClienteDetail({
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
+      {ToastEl}
       {editing && (
         <EntityEditor
           kind="client"
           value={cliente}
           onClose={() => setEditing(false)}
-          onSaved={() => setEditing(false)}
+          onSaved={(atualizado) => {
+            setEditing(false)
+            onUpdated(atualizado)
+          }}
         />
       )}
       {action && (
@@ -197,10 +324,7 @@ function ClienteDetail({
           confirmLabel={action === 'suspenso' ? 'Suspender' : 'Confirmar'}
           danger={action === 'suspenso'}
           onCancel={() => setAction(null)}
-          onConfirm={() => {
-            setMockClientStatus(cliente.id, action)
-            setAction(null)
-          }}
+          onConfirm={() => void confirmarEstado()}
         />
       )}
       <div className="flex items-center gap-3 px-7 py-3 border-b border-[#E5E7EB] flex-shrink-0">
@@ -224,9 +348,12 @@ function ClienteDetail({
             {cliente.name}
           </h1>
           <p className="text-[12px] text-[#64748B] mt-1">
-            {cliente.email} · {cliente.phone}
+            {cliente.email || '—'}
+            {cliente.phone ? ` · ${cliente.phone}` : ''}
           </p>
-          <p className="text-[11px] text-[#6B7280] mt-0.5">{cliente.address}</p>
+          <p className="text-[11px] text-[#6B7280] mt-0.5">
+            {cliente.address || '—'}
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <Btn size="sm" variant="ghost" onClick={() => setEditing(true)}>
@@ -275,14 +402,17 @@ function ClienteDetail({
               <SectionTitle>Dados da Clínica</SectionTitle>
               <Field label="Nome" value={cliente.name} />
               <Field label="NIF" value={cliente.nif} mono />
-              <Field label="E-mail" value={cliente.email} />
-              <Field label="Telefone" value={cliente.phone} />
-              <Field label="Morada" value={cliente.address} />
+              <Field label="E-mail" value={cliente.email || '—'} />
+              <Field label="Telefone" value={cliente.phone || '—'} />
+              <Field label="Morada" value={cliente.address || '—'} />
             </div>
             <div className="space-y-4">
               <SectionTitle>Faturação</SectionTitle>
               <Field label="NIF para faturação" value={cliente.nif} mono />
-              <Field label="Morada de faturação" value={cliente.address} />
+              <Field
+                label="Morada de faturação"
+                value={cliente.address || '—'}
+              />
               <div className="mt-4 p-3 bg-[#FFFFFF] border border-[#E5E7EB] rounded-sm">
                 <p className="text-[11px] text-[#64748B] font-mono">
                   Faturação gerida em sistema externo certificado.
@@ -308,13 +438,15 @@ function ClienteDetail({
                   </span>
                   <div className="flex-1 min-w-0">
                     <p className="text-[12px] text-[#1F2937] truncate">
-                      {w.descricao}
+                      {w.descricao || w.tipoName}
                     </p>
                     <p className="text-[11px] text-[#64748B] truncate">
-                      {w.medico} · {w.identificadorPaciente}
+                      {w.medico} · {w.identificadorPaciente || '—'}
                     </p>
                   </div>
-                  <DeadlineBadge prazo={w.prazo} status={w.status} />
+                  {w.prazo && (
+                    <DeadlineBadge prazo={w.prazo} status={w.status} />
+                  )}
                   <StatusBadge status={w.status} stage={w.etapaAtual} />
                 </div>
               ))

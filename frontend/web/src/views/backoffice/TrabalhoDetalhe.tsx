@@ -1,9 +1,15 @@
 import { pedido } from '../../api'
-import { paraWorkOrder, type TrabalhoApi } from '../../conversoes'
+import {
+  paraHistorico,
+  paraWorkOrder,
+  type ComentarioApi,
+  type OrdemApi,
+  type TrabalhoApi,
+} from '../../conversoes'
 import { guardarEdicao } from '../../guardarEdicao'
 import { AppIcon, fileIconName, type IconName } from '../../components/icons'
 import OrderTimeline from '../../components/OrderTimeline'
-import { useState, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   WORK_ORDERS,
   TIMELINE_EVENTS,
@@ -11,6 +17,9 @@ import {
   type WorkOrder,
   type WorkOrderStep,
   type InternalNote,
+  type TimelineEvent,
+  type UserRole,
+  type User,
 } from '../../data'
 import {
   StatusBadge,
@@ -29,7 +38,6 @@ import {
   VisibilityBadge,
   ErrorState,
 } from '../../components/ui'
-import type { UserRole, User } from '../../data'
 import StepCompletion from '../../components/StepCompletion'
 import {
   canManageMockStep,
@@ -460,17 +468,31 @@ function ReopenWorkModal({
 
 function AssumeStepModal({
   work,
+  currentUser,
   onClose,
   onAssume,
 }: {
   work: WorkOrder
+  currentUser: User
   onClose: () => void
-  onAssume: (stepId: string) => void
+  onAssume: (stepId: string) => Promise<void> | void
 }) {
-  const [selectedStep, setSelectedStep] = useState('')
   const availableSteps = work.steps.filter(
     (s) => s.status === 'nao_iniciado' || s.status === 'standby',
   )
+  const [selectedStep, setSelectedStep] = useState(availableSteps[0]?.id ?? '')
+  const [submitting, setSubmitting] = useState(false)
+
+  const handleConfirm = async () => {
+    if (!selectedStep || submitting) return
+    setSubmitting(true)
+    try {
+      await onAssume(selectedStep)
+      onClose()
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   return (
     <Modal title="Assumir Etapa" subtitle={work.ref} onClose={onClose}>
@@ -478,8 +500,10 @@ function AssumeStepModal({
         <div className="bg-[#FFFFFF] rounded-sm border border-[#E5E7EB] p-4">
           <p className="text-[13px] text-[#1F2937]">{work.descricao}</p>
           <p className="text-[11px] text-[#64748B] mt-1">
-            {work.clienteName} · Prazo:{' '}
-            {new Date(work.prazo).toLocaleDateString('pt-PT')}
+            {work.clienteName}
+            {work.prazo
+              ? ` · Prazo: ${new Date(work.prazo).toLocaleDateString('pt-PT')}`
+              : ''}
           </p>
         </div>
 
@@ -493,6 +517,7 @@ function AssumeStepModal({
             availableSteps.map((s) => (
               <button
                 key={s.id}
+                type="button"
                 onClick={() => setSelectedStep(s.id)}
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-sm border text-left transition-colors ${
                   selectedStep === s.id
@@ -521,8 +546,10 @@ function AssumeStepModal({
         <div className="space-y-1">
           <SectionTitle>Colaborador atual</SectionTitle>
           <div className="flex items-center gap-2">
-            <Avatar name="Ana Martins" size="xs" />
-            <span className="text-[12px] text-[#1F2937]">Ana Martins</span>
+            <Avatar name={currentUser.name} size="xs" />
+            <span className="text-[12px] text-[#1F2937]">
+              {currentUser.name}
+            </span>
             <span className="text-[10px] text-[#64748B] font-mono">
               — a assumir etapa
             </span>
@@ -537,18 +564,15 @@ function AssumeStepModal({
         </div>
 
         <div className="flex justify-end gap-2">
-          <Btn variant="ghost" onClick={onClose}>
+          <Btn variant="ghost" onClick={onClose} disabled={submitting}>
             Cancelar
           </Btn>
           <Btn
             variant="primary"
-            disabled={!selectedStep}
-            onClick={() => {
-              onAssume(selectedStep)
-              onClose()
-            }}
+            disabled={!selectedStep || submitting}
+            onClick={() => void handleConfirm()}
           >
-            Confirmar e Assumir
+            {submitting ? 'A assumir...' : 'Confirmar e Assumir'}
           </Btn>
         </div>
       </div>
@@ -560,25 +584,80 @@ function AssumeStepModal({
 
 function NotesSection({
   workId,
+  isRealWork,
   userRole,
   author,
 }: {
   workId: string
+  isRealWork: boolean
   userRole: UserRole
   author: string
 }) {
   useMockWorkState()
-  const notes = NOTES.filter((n) => n.workId === workId)
+  const mockNotes = NOTES.filter((n) => n.workId === workId)
+  const [apiNotes, setApiNotes] = useState<InternalNote[]>([])
   const [content, setContent] = useState('')
   const [visibility, setVisibility] = useState<'interna' | 'cliente'>('interna')
   const [tab, setTab] = useState<'all' | 'interna' | 'cliente'>('all')
+  const [saving, setSaving] = useState(false)
+  const { show } = useToast()
 
-  const add = () => {
-    if (!content.trim()) return
+  const carregarNotas = useCallback(async () => {
+    if (!isRealWork) return
+    try {
+      const lista = await pedido<ComentarioApi[]>(
+        'GET',
+        `/trabalhos/${workId}/notas`,
+      )
+      setApiNotes(
+        lista.map((item) => ({
+          id: String(item.id),
+          workId,
+          content: item.conteudo,
+          author: item.autor,
+          authorRole: item.da_clinica ? 'clinica' : 'laboratorio',
+          date: item.data_criacao,
+          visibility: item.da_clinica ? 'cliente' : 'interna',
+        })),
+      )
+    } catch {
+      // Mantém lista atual se falhar
+    }
+  }, [isRealWork, workId])
+
+  useEffect(() => {
+    void carregarNotas()
+  }, [carregarNotas])
+
+  const notes = isRealWork ? apiNotes : mockNotes
+
+  const add = async () => {
+    if (!content.trim() || saving) return
+    const texto = content.trim()
+    if (isRealWork) {
+      setSaving(true)
+      try {
+        await pedido('POST', `/trabalhos/${workId}/notas`, {
+          conteudo: texto,
+        })
+        setContent('')
+        await carregarNotas()
+      } catch (error) {
+        show(
+          error instanceof Error
+            ? error.message
+            : 'Não foi possível guardar a nota.',
+          'error',
+        )
+      } finally {
+        setSaving(false)
+      }
+      return
+    }
     const note: InternalNote = {
       id: `n${Date.now()}`,
       workId,
-      content,
+      content: texto,
       author,
       authorRole: 'laboratorio',
       date: new Date().toISOString(),
@@ -589,6 +668,7 @@ function NotesSection({
   }
 
   const toggleNoteVisibility = (id: string) => {
+    if (isRealWork) return
     updateMockNotes((prev) =>
       prev.map((n) =>
         n.id === id
@@ -603,11 +683,10 @@ function NotesSection({
 
   const filtered =
     tab === 'all' ? notes : notes.filter((n) => n.visibility === tab)
-  const canEdit = userRole === 'admin'
+  const canEdit = userRole === 'admin' || userRole === 'colaborador'
 
   return (
     <div className="space-y-4">
-      {/* Filter tabs */}
       <div className="flex items-center gap-1 border-b border-[#E5E7EB]">
         {(
           [
@@ -647,7 +726,6 @@ function NotesSection({
         ))}
       </div>
 
-      {/* Note list */}
       {filtered.length === 0 ? (
         <p className="text-[12px] text-[#6B7280] py-4">
           Sem notas nesta categoria.
@@ -662,17 +740,16 @@ function NotesSection({
                 : 'bg-[#FFFFFF] border-[#E5E7EB] hover:border-[#9CA3AF]'
             }`}
           >
-            {/* Visibility indicator + toggle */}
             <div className="flex items-center justify-between gap-2 mb-2">
               <VisibilityBadge
                 visibility={n.visibility}
                 onChange={
-                  canEdit && n.authorRole !== 'clinica'
+                  !isRealWork && userRole === 'admin' && n.authorRole !== 'clinica'
                     ? () => toggleNoteVisibility(n.id)
                     : undefined
                 }
               />
-              {canEdit && n.authorRole !== 'clinica' && (
+              {!isRealWork && userRole === 'admin' && n.authorRole !== 'clinica' && (
                 <span className="text-[9px] text-[#9CA3AF] font-mono">
                   clique para alterar
                 </span>
@@ -697,46 +774,48 @@ function NotesSection({
         ))
       )}
 
-      {/* Add note form */}
       {canEdit && (
         <div className="space-y-2.5 pt-3 border-t border-[#E5E7EB]">
           <textarea
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder="Adicionar nota..."
+            placeholder="Adicionar nota interna..."
             rows={2}
             className="w-full px-3 py-2.5 bg-[#FFFFFF] border border-[#E5E7EB] rounded-sm text-[12px] text-[#1F2937] placeholder-[#9CA3AF] focus:border-[#C9A227]/50 focus:outline-none resize-none"
           />
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
-              <span className="text-[10px] text-[#6B7280]">Guardar como:</span>
-              {(['interna', 'cliente'] as const).map((v) => (
-                <button
-                  key={v}
-                  onClick={() => setVisibility(v)}
-                  className={`text-[10px] font-mono px-2 py-1 rounded-sm border transition-all ${
-                    visibility === v
-                      ? v === 'cliente'
-                        ? 'border-emerald-500/40 text-emerald-700 bg-emerald-400/10'
-                        : 'border-zinc-500/40 text-slate-700 bg-zinc-500/10'
-                      : 'border-[#E5E7EB] text-[#64748B] hover:text-[#1F2937]'
-                  }`}
-                >
-                  <AppIcon
-                    name={v === 'interna' ? 'lock' : 'eye'}
-                    className="inline-block align-middle mr-1 h-3.5 w-3.5"
-                  />
-                  {v === 'interna' ? 'Interna' : 'Visível ao cliente'}
-                </button>
-              ))}
+              <span className="text-[10px] text-[#6B7280]">Visibilidade:</span>
+              {(isRealWork ? (['interna'] as const) : (['interna', 'cliente'] as const)).map(
+                (v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => setVisibility(v)}
+                    className={`text-[10px] font-mono px-2 py-1 rounded-sm border transition-all ${
+                      visibility === v
+                        ? v === 'cliente'
+                          ? 'border-emerald-500/40 text-emerald-700 bg-emerald-400/10'
+                          : 'border-zinc-500/40 text-slate-700 bg-zinc-500/10'
+                        : 'border-[#E5E7EB] text-[#64748B] hover:text-[#1F2937]'
+                    }`}
+                  >
+                    <AppIcon
+                      name={v === 'interna' ? 'lock' : 'eye'}
+                      className="inline-block align-middle mr-1 h-3.5 w-3.5"
+                    />
+                    {v === 'interna' ? 'Interna' : 'Visível ao cliente'}
+                  </button>
+                ),
+              )}
             </div>
             <Btn
               size="sm"
               variant="primary"
-              onClick={add}
-              disabled={!content.trim()}
+              onClick={() => void add()}
+              disabled={!content.trim() || saving}
             >
-              Guardar nota
+              {saving ? 'A guardar...' : 'Guardar nota'}
             </Btn>
           </div>
         </div>
@@ -896,7 +975,6 @@ function FilesSection({ natureza }: { natureza: 'fisico' | 'digital' }) {
 
   return (
     <div className="space-y-6">
-      {/* Summary banner */}
       <div className="flex items-center gap-3 px-4 py-3 bg-[#FFFFFF] border border-[#E5E7EB] rounded-sm">
         <div className="flex-1">
           <p className="text-[11px] text-[#475569]">
@@ -990,7 +1068,7 @@ function FilesSection({ natureza }: { natureza: 'fisico' | 'digital' }) {
                     <button
                       aria-label={`Descarregar ${f.name}`}
                       title={`Descarregar ${f.name}`}
-                      className="text-[var(--muted)] hover:text-[var(--gold-ink)] transition-colors flex-shrink-0 p-2"
+                      className="text-[var(--muted)] hover:text-[var(--gold-ink)] transition-colors flex-shrink-0"
                     >
                       <AppIcon name="download" className="h-4 w-4" />
                     </button>
@@ -1026,32 +1104,49 @@ export default function TrabalhoDetalhe({
   collaboratorView,
 }: Props) {
   useMockWorkState()
+  const isNumericId = /^\d+$/.test(workId)
   const [real, setReal] = useState<WorkOrder>()
   const [erroReal, setErroReal] = useState('')
-  useEffect(() => {
-    let atual = true
-    if (/^\d+$/.test(workId))
-      pedido<TrabalhoApi>('GET', '/trabalhos/' + workId)
-        .then((trabalho) => {
-          if (atual) {
-            setReal(paraWorkOrder(trabalho))
-            setErroReal('')
-          }
-        })
-        .catch((erro) => {
-          if (atual) setErroReal(erro.message)
-        })
-    return () => {
-      atual = false
+  const [apiEvents, setApiEvents] = useState<TimelineEvent[]>([])
+
+  const carregarTrabalho = useCallback(async () => {
+    if (!isNumericId) return
+    try {
+      const trabalho = await pedido<TrabalhoApi>('GET', `/trabalhos/${workId}`)
+      const convertido = paraWorkOrder(trabalho)
+      setReal(convertido)
+      setErroReal('')
+      if (convertido.ordemId) {
+        try {
+          const ordem = await pedido<OrdemApi>(
+            'GET',
+            `/ordens/${convertido.ordemId}`,
+          )
+          setApiEvents(paraHistorico(ordem))
+        } catch {
+          setApiEvents([])
+        }
+      }
+    } catch (erro) {
+      setErroReal(
+        erro instanceof Error ? erro.message : 'Erro ao carregar trabalho.',
+      )
     }
-  }, [workId])
-  const work = /^\d+$/.test(workId)
+  }, [isNumericId, workId])
+
+  useEffect(() => {
+    void carregarTrabalho()
+  }, [carregarTrabalho])
+
+  const work = isNumericId
     ? real?.id === workId
       ? real
       : undefined
     : WORK_ORDERS.find((trabalho) => trabalho.id === workId)
+
   const setWork = (updater: (previous: WorkOrder) => WorkOrder) =>
     work?.ordemId ? setReal(updater(work)) : updateMockWork(workId, updater)
+
   const [activeTab, setActiveTab] = useState('processo')
   const [modal, setModal] = useState<
     'accept' | 'assume' | 'complete' | 'reopen' | 'edit' | null
@@ -1061,10 +1156,10 @@ export default function TrabalhoDetalhe({
 
   if (!work) return <ErrorState message={erroReal || 'A carregar trabalho…'} />
 
-  const days = Math.ceil(
-    (new Date(work.prazo).getTime() - Date.now()) / 86400000,
-  )
-  const isLate = work.status !== 'concluido' && days < 0
+  const days = work.prazo
+    ? Math.ceil((new Date(work.prazo).getTime() - Date.now()) / 86400000)
+    : 0
+  const isLate = Boolean(work.prazo) && work.status !== 'concluido' && days < 0
   const isInternalManager = userRole === 'admin'
   const collaboratorCanAssume =
     userRole === 'colaborador' &&
@@ -1081,15 +1176,16 @@ export default function TrabalhoDetalhe({
     { id: 'ficheiros', label: 'Ficheiros' },
   ]
 
-  const events = TIMELINE_EVENTS.filter((e) => e.workId === workId).sort(
-    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
-  )
+  const events = (
+    isNumericId
+      ? apiEvents
+      : TIMELINE_EVENTS.filter((e) => e.workId === workId)
+  ).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       {ToastEl}
 
-      {/* Warning banners */}
       {userRole !== 'colaborador' && isLate && (
         <WarningBanner
           message={`Prazo excedido em ${Math.abs(days)} dias — este trabalho necessita de atenção imediata.`}
@@ -1104,7 +1200,6 @@ export default function TrabalhoDetalhe({
           />
         )}
 
-      {/* Header */}
       <div
         className={`flex-shrink-0 border-b ${
           isLate ? 'border-b-red-500/40' : 'border-b-[#E5E7EB]'
@@ -1132,15 +1227,17 @@ export default function TrabalhoDetalhe({
               </span>
             </div>
             <h1 className="text-[20px] font-serif text-[#1F2937] leading-tight mt-1">
-              {work.descricao}
+              {work.descricao || work.tipoName}
             </h1>
             <p className="text-[12px] text-[#64748B] mt-1">
               {work.clienteName} · {work.medico} · Identificação:{' '}
-              {work.identificadorPaciente}
+              {work.identificadorPaciente || '—'}
             </p>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0 flex-wrap justify-end">
-            <DeadlineBadge prazo={work.prazo} status={work.status} />
+            {work.prazo && (
+              <DeadlineBadge prazo={work.prazo} status={work.status} />
+            )}
             {userRole === 'admin' && work.status === 'por_receber' && (
               <Btn
                 variant="primary"
@@ -1192,11 +1289,8 @@ export default function TrabalhoDetalhe({
         </div>
       </div>
 
-      {/* Content */}
       <div className="flex-1 overflow-hidden flex">
-        {/* Main content */}
         <div className="flex-1 flex flex-col overflow-hidden">
-          {/* Tabs */}
           <div className="flex items-center border-b border-[#E5E7EB] px-7 flex-shrink-0 overflow-x-auto">
             {tabs.map((t) => (
               <button
@@ -1248,6 +1342,7 @@ export default function TrabalhoDetalhe({
               <div className="max-w-xl">
                 <NotesSection
                   workId={work.id}
+                  isRealWork={isNumericId}
                   userRole={userRole}
                   author={currentUser.name}
                 />
@@ -1261,7 +1356,6 @@ export default function TrabalhoDetalhe({
           </div>
         </div>
 
-        {/* Right info panel */}
         <div className="w-72 flex-shrink-0 border-l border-[#E5E7EB] overflow-y-auto">
           <div className="p-5 space-y-5">
             <div className="space-y-3">
@@ -1271,14 +1365,18 @@ export default function TrabalhoDetalhe({
               <Field label="Requisitado por" value={work.requisitadoPor} />
               <Field
                 label="Identificação"
-                value={work.identificadorPaciente}
+                value={work.identificadorPaciente || '—'}
                 mono
               />
               <Field
                 label="Sexo / Idade"
                 value={`${
-                  work.sexo === 'M' ? 'Masculino' : 'Feminino'
-                } · ${work.idade} anos`}
+                  work.sexo === 'M'
+                    ? 'Masculino'
+                    : work.sexo === 'F'
+                      ? 'Feminino'
+                      : 'Não indicado'
+                } · ${work.idade != null ? `${work.idade} anos` : '—'}`}
               />
             </div>
 
@@ -1291,8 +1389,7 @@ export default function TrabalhoDetalhe({
                 label="Natureza"
                 value={<NatureBadge natureza={work.natureza} />}
               />
-
-              <Field label="Cor" value={work.cor} mono />
+              <Field label="Cor" value={work.cor || '—'} mono />
             </div>
 
             <GoldDivider />
@@ -1302,18 +1399,28 @@ export default function TrabalhoDetalhe({
               <Field
                 label="Prazo de entrega"
                 value={
-                  <DeadlineBadge prazo={work.prazo} status={work.status} />
+                  work.prazo ? (
+                    <DeadlineBadge prazo={work.prazo} status={work.status} />
+                  ) : (
+                    '—'
+                  )
                 }
               />
               <Field
                 label="Próxima consulta"
-                value={new Date(work.proximaConsulta).toLocaleDateString(
-                  'pt-PT',
-                )}
+                value={
+                  work.proximaConsulta
+                    ? new Date(work.proximaConsulta).toLocaleDateString('pt-PT')
+                    : '—'
+                }
               />
               <Field
                 label="Criado em"
-                value={new Date(work.criadoEm).toLocaleDateString('pt-PT')}
+                value={
+                  work.criadoEm
+                    ? new Date(work.criadoEm).toLocaleDateString('pt-PT')
+                    : '—'
+                }
               />
             </div>
 
@@ -1329,7 +1436,7 @@ export default function TrabalhoDetalhe({
                       {work.responsavelName}
                     </p>
                     <p className="text-[10px] text-[#64748B] font-mono">
-                      Etapa: {work.etapaAtual}
+                      Etapa: {work.etapaAtual || '—'}
                     </p>
                   </div>
                 </div>
@@ -1361,7 +1468,6 @@ export default function TrabalhoDetalhe({
         </div>
       </div>
 
-      {/* Modals */}
       {modal === 'accept' && (
         <AcceptWorkModal
           work={work}
@@ -1375,10 +1481,16 @@ export default function TrabalhoDetalhe({
       {modal === 'assume' && (
         <AssumeStepModal
           work={work}
+          currentUser={currentUser}
           onClose={() => setModal(null)}
-          onAssume={(stepId) => {
+          onAssume={async (stepId) => {
             try {
-              claimMockStep(work.id, currentUser, stepId)
+              if (isNumericId) {
+                await pedido('POST', `/etapas-trabalho/${stepId}/assumir`)
+                await carregarTrabalho()
+              } else {
+                claimMockStep(work.id, currentUser, stepId)
+              }
               show('Etapa assumida')
             } catch (error) {
               show(
@@ -1387,6 +1499,7 @@ export default function TrabalhoDetalhe({
                   : 'Não foi possível assumir a etapa.',
                 'error',
               )
+              throw error
             }
           }}
         />
@@ -1398,6 +1511,7 @@ export default function TrabalhoDetalhe({
           onClose={() => setModal(null)}
           onDone={() => {
             setModal(null)
+            void carregarTrabalho()
             show('Etapa atualizada com sucesso')
           }}
         />
@@ -1441,11 +1555,7 @@ export default function TrabalhoDetalhe({
           onClose={() => setModal(null)}
           onSave={async (metadata) => {
             await guardarEdicao(work, metadata)
-            setReal(
-              paraWorkOrder(
-                await pedido<TrabalhoApi>('GET', '/trabalhos/' + work.id),
-              ),
-            )
+            await carregarTrabalho()
             setModal(null)
             show('Dados do trabalho atualizados')
           }}

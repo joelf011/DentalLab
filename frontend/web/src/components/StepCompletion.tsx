@@ -2,13 +2,13 @@ import { AppIcon } from './icons'
 import { useEffect, useRef, useState } from 'react'
 import type { User, WorkOrder } from '../data'
 import { Btn, Modal, Select, Textarea } from './ui'
+import { pedido } from '../api'
+import type { ColaboradorCargaApi } from '../conversoes'
 import {
-  getAssignableCollaborators,
   getSequentialSteps,
   type StepTransition,
   type TransitionAssignment,
 } from '../workflow'
-import { completeMockStep } from '../mockWorkStore'
 
 export function StepCompletionForm({
   work,
@@ -23,10 +23,12 @@ export function StepCompletionForm({
   onDone: () => void
   initialAction?: StepTransition['action']
 }) {
-  // Capture the stage being confirmed so a concurrent update cannot advance twice.
   const [sequence] = useState(() => getSequentialSteps(work))
   const [assignment, setAssignment] = useState<TransitionAssignment>('free')
   const [collaboratorId, setCollaboratorId] = useState('')
+  const [collaborators, setCollaborators] = useState<
+    { id: string; name: string }[]
+  >([])
   const [notes, setNotes] = useState('')
   const [action, setAction] = useState<StepTransition['action']>(initialAction)
   const [reason, setReason] = useState('')
@@ -34,20 +36,62 @@ export function StepCompletionForm({
   const [submitting, setSubmitting] = useState(false)
   const { current, next } = sequence
 
-  const confirm = () => {
+  useEffect(() => {
+    let ativo = true
+    pedido<ColaboradorCargaApi[]>('GET', '/colaboradores')
+      .then((lista) => {
+        if (!ativo) return
+        setCollaborators(
+          lista
+            .filter((c) => !c.ausente && String(c.id) !== user.id)
+            .map((c) => ({ id: String(c.id), name: c.nome })),
+        )
+      })
+      .catch(() => {
+        // Mantém lista vazia se falhar
+      })
+    return () => {
+      ativo = false
+    }
+  }, [user.id])
+
+  const confirm = async () => {
     if (!current || submitting) return
+    if (action === 'standby' && !reason.trim()) {
+      setError('A justificação é obrigatória para standby.')
+      return
+    }
+    if (action !== 'standby' && next && assignment === 'other' && !collaboratorId) {
+      setError('Selecione o colaborador que receberá a próxima etapa.')
+      return
+    }
+
     setSubmitting(true)
     setError('')
     try {
-      completeMockStep(work.id, user, {
-        expectedStepId: current.id,
-        expectedNextStepId: next?.id,
-        assignment,
-        collaboratorId,
-        notes,
-        action,
-        reason,
-      })
+      if (action === 'standby') {
+        const ordemAlvo = work.ordemId || work.id
+        await pedido('POST', `/ordens/${ordemAlvo}/espera`, {
+          motivo_espera: reason.trim(),
+        })
+      } else {
+        const atribuicaoApi =
+          assignment === 'self' ? 'eu' : assignment === 'other' ? 'outro' : 'livre'
+        const destinoApi = action === 'clinic' ? 'prova' : 'avancar'
+        await pedido('POST', `/etapas-trabalho/${current.id}/concluir`, {
+          atribuicao: atribuicaoApi,
+          destino: destinoApi,
+          ...(atribuicaoApi === 'outro' && collaboratorId
+            ? { colaborador_id: Number(collaboratorId) }
+            : {}),
+        })
+        const notaLimpa = notes.trim()
+        if (notaLimpa) {
+          await pedido('POST', `/trabalhos/${work.id}/notas`, {
+            conteudo: notaLimpa,
+          })
+        }
+      }
       onDone()
     } catch (cause) {
       setError(
@@ -94,7 +138,7 @@ export function StepCompletionForm({
           </Btn>
           <Btn
             variant="primary"
-            onClick={confirm}
+            onClick={() => void confirm()}
             disabled={!current || submitting || !reason.trim()}
           >
             Confirmar Standby
@@ -145,7 +189,7 @@ export function StepCompletionForm({
                 setCollaboratorId(value)
                 setError('')
               }}
-              options={getAssignableCollaborators().map((person) => ({
+              options={collaborators.map((person) => ({
                 value: person.id,
                 label: person.name,
               }))}
@@ -197,7 +241,7 @@ export function StepCompletionForm({
         </Btn>
         <Btn
           variant="primary"
-          onClick={confirm}
+          onClick={() => void confirm()}
           disabled={!current || submitting}
         >
           Confirmar e Avançar Etapa
