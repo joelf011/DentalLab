@@ -1,5 +1,6 @@
 import { pedido, enviarFicheiro } from '../../api'
 import {
+  formatarDia,
   paraCliente,
   paraWorkType,
   type ClienteApi,
@@ -19,16 +20,17 @@ const LOWER_TEETH = [
 ]
 
 interface OrderData {
+  nature: WorkNature | ''
   doctor: string
   patientId: string
   age: string
   sex: 'M' | 'F' | ''
+  nextVisit: string
 }
 
 interface JobData {
   id: string
   typeId: string
-  nature: WorkNature | ''
   color: string
   teeth: number[]
   description: string
@@ -42,10 +44,17 @@ interface ClinicDesktopNewOrderProps {
   onDone: () => void
 }
 
+// O dia de hoje (no fuso do computador) no formato das datas: 2026-12-01
+function hojeIso() {
+  const hoje = new Date()
+  const mes = String(hoje.getMonth() + 1).padStart(2, '0')
+  const dia = String(hoje.getDate()).padStart(2, '0')
+  return `${hoje.getFullYear()}-${mes}-${dia}`
+}
+
 const createEmptyJob = (): JobData => ({
   id: `job-${Date.now()}-${Math.random()}`,
   typeId: '',
-  nature: '',
   color: '',
   teeth: [],
   description: '',
@@ -366,10 +375,12 @@ export default function ClinicDesktopNewOrder({
   const [submitted, setSubmitted] = useState(false)
   const [orderReference, setOrderReference] = useState('')
   const [order, setOrder] = useState<OrderData>({
+    nature: '',
     doctor: '',
     patientId: '',
     age: '',
     sex: '',
+    nextVisit: '',
   })
   const [jobs, setJobs] = useState<JobData[]>(() => [createEmptyJob()])
   const [openJobId, setOpenJobId] = useState<string | null>(() => jobs[0].id)
@@ -399,6 +410,7 @@ export default function ClinicDesktopNewOrder({
   }, [admin, falha])
   function continuar() {
     const problemas: Record<string, string> = {}
+    if (!order.nature) problemas.natureza = 'Selecione a natureza da encomenda.'
     if (!order.doctor.trim() || order.doctor.trim().length > 150)
       problemas.nome_medico_responsavel =
         'Indique o médico, com até 150 caracteres.'
@@ -408,6 +420,11 @@ export default function ClinicDesktopNewOrder({
       problemas.idade_paciente = 'Indique uma idade entre 0 e 130.'
     if (order.sex && !['M', 'F'].includes(order.sex))
       problemas.sexo_paciente = 'Selecione M ou F.'
+    if (!order.nextVisit)
+      problemas.data_proxima_consulta = 'Indique a data da próxima consulta.'
+    else if (order.nextVisit < hojeIso())
+      problemas.data_proxima_consulta =
+        'A data da próxima consulta tem de ser de hoje em diante.'
     if (admin && !clinicId) problemas.cliente_id = 'Selecione uma clínica.'
     setErros(problemas)
     if (!Object.keys(problemas).length) setStep(2)
@@ -436,8 +453,6 @@ export default function ClinicDesktopNewOrder({
       const chave = 'trabalhos[' + index + '].'
       if (!trabalho.typeId)
         problemas[chave + 'tipo_trabalho_id'] = 'Selecione o tipo de trabalho.'
-      if (!trabalho.nature)
-        problemas[chave + 'natureza'] = 'Selecione a natureza.'
       if (!trabalho.teeth.length)
         problemas[chave + 'dentes'] = 'Selecione pelo menos um dente.'
       if (trabalho.color.trim().length > 10)
@@ -464,16 +479,17 @@ export default function ClinicDesktopNewOrder({
           .join('\n')
         const corpo = {
           ...(admin ? { cliente_id: Number(clinicId) } : {}),
+          natureza: order.nature.toUpperCase(),
           nome_medico_responsavel: order.doctor.trim(),
           ...(order.patientId.trim()
             ? { nome_paciente: order.patientId.trim() }
             : {}),
           ...(order.age ? { idade_paciente: Number(order.age) } : {}),
           ...(order.sex ? { sexo_paciente: order.sex } : {}),
+          data_proxima_consulta: order.nextVisit,
           ...(observacoes ? { observacoes } : {}),
           trabalhos: jobs.map((trabalho) => ({
             tipo_trabalho_id: Number(trabalho.typeId),
-            natureza: trabalho.nature.toUpperCase(),
             dentes: trabalho.teeth,
             ...(trabalho.color.trim() ? { cor: trabalho.color.trim() } : {}),
           })),
@@ -529,10 +545,12 @@ export default function ClinicDesktopNewOrder({
                     ]
                   : []),
                 ['Referência', orderReference],
+                ['Natureza', order.nature === 'digital' ? 'Digital' : 'Físico'],
                 ['Identificação', order.patientId],
                 ['Médico responsável', order.doctor || '—'],
                 ['Idade', order.age ? `${order.age} anos` : '—'],
                 ['Sexo', order.sex || '—'],
+                ['Próxima consulta', formatarDia(order.nextVisit)],
                 [
                   'Trabalhos',
                   `${jobCount} trabalho${jobCount !== 1 ? 's' : ''}`,
@@ -587,10 +605,12 @@ export default function ClinicDesktopNewOrder({
         <Erro texto={erros.ficheiro} />
         {Object.keys(erros).some((chave) =>
           [
+            'natureza',
             'nome_medico_responsavel',
             'nome_paciente',
             'idade_paciente',
             'sexo_paciente',
+            'data_proxima_consulta',
             'cliente_id',
           ].includes(chave),
         ) &&
@@ -609,7 +629,8 @@ export default function ClinicDesktopNewOrder({
         {step === 1 && (
           <div className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl p-6 space-y-6">
             <p className="text-[13px] text-[#475569]">
-              Indique apenas os dados essenciais para identificar o paciente.
+              Indique a natureza da encomenda, os dados essenciais para
+              identificar o paciente e a data da próxima consulta.
             </p>
 
             {admin && (
@@ -632,6 +653,24 @@ export default function ClinicDesktopNewOrder({
                 </select>
               </Field>
             )}
+            <Field label="Natureza da encomenda">
+              <Erro texto={erros.natureza} />
+              <select
+                aria-label="Natureza da encomenda"
+                value={order.nature}
+                onChange={(event) =>
+                  setOrder((previous) => ({
+                    ...previous,
+                    nature: event.target.value as OrderData['nature'],
+                  }))
+                }
+                className="w-full px-4 py-3.5 bg-[#FFFFFF] border border-[#D1D5DB] rounded-xl text-[13px] text-[#1F2937] focus:border-[#C9A227] focus:outline-none appearance-none"
+              >
+                <option value="">Selecionar...</option>
+                <option value="fisico">Físico</option>
+                <option value="digital">Digital</option>
+              </select>
+            </Field>
             <Field label="Médico responsável">
               <Erro texto={erros.nome_medico_responsavel} />
               <input
@@ -700,6 +739,26 @@ export default function ClinicDesktopNewOrder({
                 </select>
               </Field>
             </div>
+
+            <Field label="Próxima consulta">
+              <Erro texto={erros.data_proxima_consulta} />
+              <input
+                type="date"
+                aria-label="Próxima consulta"
+                min={hojeIso()}
+                value={order.nextVisit}
+                onChange={(event) =>
+                  setOrder((previous) => ({
+                    ...previous,
+                    nextVisit: event.target.value,
+                  }))
+                }
+                className="w-full px-4 py-3.5 bg-[#FFFFFF] border border-[#D1D5DB] rounded-xl text-[13px] text-[#1F2937] focus:border-[#C9A227] focus:outline-none"
+              />
+              <p className="text-[11px] text-[#64748B]">
+                A partir de hoje ({formatarDia(hojeIso())}).
+              </p>
+            </Field>
 
             <div className="flex justify-end pt-2">
               <button
@@ -772,22 +831,13 @@ export default function ClinicDesktopNewOrder({
                             />
                             <select
                               value={job.typeId}
-                              onChange={(event) => {
-                                const type = tipos.find(
-                                  (item) => item.id === event.target.value,
+                              onChange={(event) =>
+                                setJobField(
+                                  job.id,
+                                  'typeId',
+                                  event.target.value,
                                 )
-                                setJobs((previous) =>
-                                  previous.map((item) =>
-                                    item.id === job.id
-                                      ? {
-                                          ...item,
-                                          typeId: event.target.value,
-                                          nature: type?.nature ?? '',
-                                        }
-                                      : item,
-                                  ),
-                                )
-                              }}
+                              }
                               className="w-full px-4 py-3.5 bg-[#FFFFFF] border border-[#D1D5DB] rounded-xl text-[13px] text-[#1F2937] focus:border-[#C9A227] focus:outline-none appearance-none"
                             >
                               <option value="">Selecionar tipo…</option>
@@ -800,28 +850,6 @@ export default function ClinicDesktopNewOrder({
                           </Field>
                           {
                             <>
-                              <Field label="Natureza">
-                                <select
-                                  aria-label="Natureza"
-                                  value={job.nature}
-                                  onChange={(event) =>
-                                    setJobField(
-                                      job.id,
-                                      'nature',
-                                      event.target.value as WorkNature,
-                                    )
-                                  }
-                                >
-                                  <option value="">Selecionar…</option>
-                                  <option value="fisico">Físico</option>
-                                  <option value="digital">Digital</option>
-                                </select>
-                                <Erro
-                                  texto={
-                                    erros['trabalhos[' + index + '].natureza']
-                                  }
-                                />
-                              </Field>
                               <Field label="Odontograma">
                                 <Erro
                                   texto={

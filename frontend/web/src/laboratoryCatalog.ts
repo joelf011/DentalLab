@@ -46,15 +46,15 @@ export const LAB_PROCESSES = [
 ] as const
 
 export const LAB_WORK_TYPES = [
-  { id: 'wt1', name: 'Coroa', nature: 'fisico' },
-  { id: 'wt2', name: 'Ponte', nature: 'fisico' },
-  { id: 'wt3', name: 'Guia Cirúrgico', nature: 'digital' },
-  { id: 'wt4', name: 'Prótese Parcial Removível', nature: 'fisico' },
-  { id: 'wt5', name: 'Faceta', nature: 'fisico' },
-  { id: 'wt6', name: 'Onlay / Inlay', nature: 'fisico' },
-  { id: 'wt7', name: 'Prótese Total', nature: 'fisico' },
-  { id: 'wt8', name: 'Planeamento Digital DSD', nature: 'digital' },
-  { id: 'wt9', name: 'Mock-up Digital', nature: 'digital' },
+  { id: 'wt1', name: 'Coroa' },
+  { id: 'wt2', name: 'Ponte' },
+  { id: 'wt3', name: 'Guia Cirúrgico' },
+  { id: 'wt4', name: 'Prótese Parcial Removível' },
+  { id: 'wt5', name: 'Faceta' },
+  { id: 'wt6', name: 'Onlay / Inlay' },
+  { id: 'wt7', name: 'Prótese Total' },
+  { id: 'wt8', name: 'Planeamento Digital DSD' },
+  { id: 'wt9', name: 'Mock-up Digital' },
 ] as const
 
 export function alignLaboratoryWork<

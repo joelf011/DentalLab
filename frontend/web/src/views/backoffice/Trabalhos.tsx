@@ -222,8 +222,9 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
   // os trabalhos juntos por encomenda
   const encomendas = useMemo(() => agruparPorEncomenda(trabalhos), [trabalhos])
 
-  // A pesquisa, a natureza e o tipo procuram em todos os trabalhos da encomenda;
-  // o estado, o cliente e o prazo são da própria encomenda.
+  // A pesquisa e o tipo procuram em todos os trabalhos da encomenda;
+  // a natureza, o estado, o cliente e o prazo são da própria encomenda.
+  // (Cada trabalho traz a natureza da sua encomenda: todos têm a mesma.)
   const filtered = useMemo(() => {
     let data = encomendas
     const q = search.toLowerCase()
@@ -241,10 +242,7 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
       )
     if (filterStatus)
       data = data.filter((e) => e.dados.estadoOrdem === filterStatus)
-    if (filterNat)
-      data = data.filter((e) =>
-        e.trabalhos.some((w) => w.natureza === filterNat),
-      )
+    if (filterNat) data = data.filter((e) => e.dados.natureza === filterNat)
     if (filterCliente)
       data = data.filter((e) => e.dados.clienteId === filterCliente)
     if (filterType)
@@ -686,6 +684,7 @@ function EncomendaCard({
             <span className="text-[10px] font-mono text-[var(--muted)]">
               {order.ref}
             </span>
+            <NatureBadge natureza={order.natureza} />
             <EstadoOrdemBadge estado={order.estadoOrdem ?? ''} />
           </div>
           <p className="text-[13px] text-[var(--ink)] font-mono font-medium truncate">
@@ -721,12 +720,9 @@ function EncomendaCard({
               className="flex items-center gap-3 pl-12 pr-4 py-3 cursor-pointer hover:bg-[var(--surface)] transition-colors border-b border-[var(--line)] last:border-b-0"
             >
               <div className="flex-1 min-w-0 space-y-1">
-                <div className="flex items-center gap-2 min-w-0">
-                  <NatureBadge natureza={work.natureza} />
-                  <span className="text-[12px] text-[var(--ink)] truncate">
-                    {work.tipoName}
-                  </span>
-                </div>
+                <p className="text-[12px] text-[var(--ink)] truncate">
+                  {work.tipoName}
+                </p>
                 <p className="text-[11px] text-[var(--muted)] truncate">
                   {work.etapaAtual || '—'}
                   {work.responsavelName ? ` · ${work.responsavelName}` : ''}
@@ -800,9 +796,12 @@ function EncomendaRow({
                 .join(' · ') || '—'}
             </p>
           </div>
-          <p className="min-w-0 text-[11px] text-[var(--muted)] truncate">
-            {resumoTrabalhos(encomenda)}
-          </p>
+          <div className="min-w-0 flex items-center gap-1.5">
+            <NatureBadge natureza={order.natureza} />
+            <p className="min-w-0 text-[11px] text-[var(--muted)] truncate">
+              {resumoTrabalhos(encomenda)}
+            </p>
+          </div>
         </div>
         <div className="w-20 flex-shrink-0">
           {order.prazo ? (
@@ -863,12 +862,9 @@ function TrabalhoRow({
       className="flex items-center gap-2 pl-[52px] pr-5 py-2.5 cursor-pointer hover:bg-[var(--surface)] transition-colors border-b border-[var(--line)] last:border-b-0"
     >
       <div className="flex-1 min-w-0 grid grid-cols-4 gap-2 items-center">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <NatureBadge natureza={work.natureza} />
-          <span className="text-[12px] text-[var(--ink)] truncate">
-            {work.tipoName}
-          </span>
-        </div>
+        <p className="text-[12px] text-[var(--ink)] truncate">
+          {work.tipoName}
+        </p>
         <p className="text-[11px] text-[var(--muted)] font-mono truncate">
           {dentesECor(work) || '—'}
         </p>

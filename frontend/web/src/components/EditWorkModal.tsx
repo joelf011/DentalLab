@@ -107,7 +107,7 @@ export default function EditWorkModal({
           />
           <Erro texto={errosCampo.nome_medico_responsavel} />
           <label>
-            Natureza
+            Natureza da encomenda (vale para todos os trabalhos)
             <select
               value={metadata.natureza}
               onChange={(event) =>
