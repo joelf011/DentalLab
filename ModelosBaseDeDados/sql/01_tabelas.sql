@@ -94,9 +94,7 @@ CREATE TABLE tipo_trabalho (
     id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     nome       VARCHAR(100) NOT NULL UNIQUE,
     descricao  TEXT,
-    ativo      BOOLEAN      NOT NULL DEFAULT TRUE,
-    natureza   VARCHAR(10)  NOT NULL DEFAULT 'FISICO',
-    CONSTRAINT ck_tipo_trabalho_natureza CHECK (natureza IN ('FISICO', 'DIGITAL'))
+    ativo      BOOLEAN      NOT NULL DEFAULT TRUE
 );
 
 CREATE TABLE etapa (
@@ -148,7 +146,10 @@ CREATE TABLE ordem_trabalho (
     motivo_espera            TEXT,
     motivo_rejeicao          TEXT,
     eliminado_em             TIMESTAMPTZ,
+    -- a encomenda é física ou digital (a clínica escolhe ao criar)
+    natureza                 VARCHAR(10)  NOT NULL,
     CONSTRAINT ck_ordem_sexo  CHECK (sexo_paciente IN ('M', 'F')),
+    CONSTRAINT ck_ordem_natureza CHECK (natureza IN ('FISICO', 'DIGITAL')),
     CONSTRAINT ck_ordem_idade CHECK (idade_paciente BETWEEN 0 AND 130),
     -- na aceitação é obrigatório o prazo e quem aceitou
     CONSTRAINT ck_ordem_aceitacao CHECK (
@@ -188,11 +189,9 @@ CREATE TABLE trabalho (
     id                 BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     ordem_trabalho_id  BIGINT      NOT NULL REFERENCES ordem_trabalho (id),
     tipo_trabalho_id   BIGINT      NOT NULL REFERENCES tipo_trabalho (id),
-    natureza           VARCHAR(10) NOT NULL,
     -- escala VITA (ex.: A1, A3.5, D4) ou 3D-Master (ex.: 2M2); lista sugerida na app
     cor                VARCHAR(10),
-    eliminado_em       TIMESTAMPTZ,
-    CONSTRAINT ck_trabalho_natureza CHECK (natureza IN ('FISICO', 'DIGITAL'))
+    eliminado_em       TIMESTAMPTZ
 );
 
 CREATE INDEX ix_trabalho_ordem ON trabalho (ordem_trabalho_id);

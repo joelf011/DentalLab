@@ -718,8 +718,12 @@ $BODY$;
 
 -- (origem: crud/crud_estado_ordem_ordem_trabalho.sql)
 -- Sem estado indicado, a ordem é criada "Em avaliação".
+-- Ao criar, a natureza (FISICO ou DIGITAL) é obrigatória: é da encomenda, vale para todos os trabalhos.
 -- Ao indicar p_aceite_por, a data de aceitação é preenchida automaticamente.
 -- DELETE é lógico: preenche eliminado_em.
+DROP FUNCTION IF EXISTS public.fn_ordem_trabalho_crud(character varying, bigint, bigint, bigint, bigint, bigint,
+    character varying, character varying, character, smallint, date, text, date,
+    timestamptz, timestamptz, timestamptz, text, text);
 CREATE OR REPLACE FUNCTION public.fn_ordem_trabalho_crud(
     p_operacao                character varying,
     p_id                      bigint,
@@ -738,7 +742,8 @@ CREATE OR REPLACE FUNCTION public.fn_ordem_trabalho_crud(
     p_data_conclusao          timestamptz       DEFAULT NULL,
     p_data_entrega            timestamptz       DEFAULT NULL,
     p_motivo_espera           text              DEFAULT NULL,
-    p_motivo_rejeicao         text              DEFAULT NULL)
+    p_motivo_rejeicao         text              DEFAULT NULL,
+    p_natureza                character varying DEFAULT NULL)
 RETURNS bigint
 LANGUAGE 'plpgsql'
 AS $BODY$
@@ -770,6 +775,10 @@ BEGIN
             RAISE EXCEPTION 'Tem de indicar o cliente, quem cria a ordem e o médico responsável';
         END IF;
 
+        IF p_natureza IS NULL THEN
+            RAISE EXCEPTION 'Tem de indicar a natureza da encomenda (FISICO ou DIGITAL)';
+        END IF;
+
         SELECT count(*) INTO n FROM cliente WHERE id = p_cliente_id AND ativo;
         IF n = 0 THEN
             RAISE EXCEPTION 'O cliente % não existe ou está inativo', p_cliente_id;
@@ -790,13 +799,13 @@ BEGIN
                                    nome_medico_responsavel, nome_paciente, sexo_paciente,
                                    idade_paciente, data_proxima_consulta, observacoes,
                                    prazo_entrega, data_aceitacao, data_inicio, data_conclusao,
-                                   data_entrega, motivo_espera, motivo_rejeicao)
+                                   data_entrega, motivo_espera, motivo_rejeicao, natureza)
         VALUES (p_cliente_id, p_criado_por, p_aceite_por, v_estado,
                 p_nome_medico_responsavel, p_nome_paciente, p_sexo_paciente,
                 p_idade_paciente, p_data_proxima_consulta, p_observacoes,
                 p_prazo_entrega, CASE WHEN p_aceite_por IS NOT NULL THEN now() END,
                 p_data_inicio, p_data_conclusao, p_data_entrega, p_motivo_espera,
-                p_motivo_rejeicao)
+                p_motivo_rejeicao, upper(p_natureza))
         RETURNING id INTO v_id;
 
     ELSIF v_operacao = 'UPDATE' THEN
@@ -817,7 +826,8 @@ BEGIN
             data_conclusao          = COALESCE(p_data_conclusao, data_conclusao),
             data_entrega            = COALESCE(p_data_entrega, data_entrega),
             motivo_espera           = COALESCE(p_motivo_espera, motivo_espera),
-            motivo_rejeicao         = COALESCE(p_motivo_rejeicao, motivo_rejeicao)
+            motivo_rejeicao         = COALESCE(p_motivo_rejeicao, motivo_rejeicao),
+            natureza                = COALESCE(upper(p_natureza), natureza)
         WHERE id = p_id;
         v_id := p_id;
 
@@ -850,14 +860,13 @@ $BODY$;
 -- CREATE, UPDATE e DELETE; devolve o id do registo afetado.
 -- Em UPDATE, os parâmetros a NULL mantêm o valor atual.
 -- DELETE desativa o tipo (ativo = FALSE); UPDATE com p_ativo = TRUE reativa-o.
-DROP FUNCTION IF EXISTS public.fn_tipo_trabalho_crud(character varying, bigint, character varying, text, boolean);
+DROP FUNCTION IF EXISTS public.fn_tipo_trabalho_crud(character varying, bigint, character varying, text, boolean, character varying);
 CREATE OR REPLACE FUNCTION public.fn_tipo_trabalho_crud(
     p_operacao  character varying,
     p_id        bigint,
     p_nome      character varying DEFAULT NULL,
     p_descricao text              DEFAULT NULL,
-    p_ativo     boolean           DEFAULT NULL,
-    p_natureza  character varying DEFAULT NULL)
+    p_ativo     boolean           DEFAULT NULL)
 RETURNS bigint
 LANGUAGE 'plpgsql'
 AS $BODY$
@@ -888,16 +897,15 @@ BEGIN
             RAISE EXCEPTION 'Tem de indicar o nome do tipo de trabalho';
         END IF;
 
-        INSERT INTO tipo_trabalho(nome, descricao, natureza)
-        VALUES (p_nome, p_descricao, COALESCE(upper(p_natureza), 'FISICO'))
+        INSERT INTO tipo_trabalho(nome, descricao)
+        VALUES (p_nome, p_descricao)
         RETURNING id INTO v_id;
 
     ELSIF v_operacao = 'UPDATE' THEN
         UPDATE tipo_trabalho
         SET nome      = COALESCE(p_nome, nome),
             descricao = COALESCE(p_descricao, descricao),
-            ativo     = COALESCE(p_ativo, ativo),
-            natureza  = COALESCE(upper(p_natureza), natureza)
+            ativo     = COALESCE(p_ativo, ativo)
         WHERE id = p_id;
         v_id := p_id;
 
@@ -983,13 +991,14 @@ $BODY$;
 -- (origem: crud/crud_tipo_trabalho_trabalho.sql)
 -- p_dentes é a lista de dentes (números FDI); em UPDATE substitui a lista anterior.
 -- No CREATE são copiadas as etapas configuradas para o tipo de trabalho.
+-- A natureza não é do trabalho: é da sua ordem (fn_ordem_trabalho_crud).
 -- DELETE é lógico: preenche eliminado_em.
+DROP FUNCTION IF EXISTS public.fn_trabalho_crud(character varying, bigint, bigint, bigint, character varying, character varying, smallint[]);
 CREATE OR REPLACE FUNCTION public.fn_trabalho_crud(
     p_operacao          character varying,
     p_id                bigint,
     p_ordem_trabalho_id bigint            DEFAULT NULL,
     p_tipo_trabalho_id  bigint            DEFAULT NULL,
-    p_natureza          character varying DEFAULT NULL,
     p_cor               character varying DEFAULT NULL,
     p_dentes            smallint[]        DEFAULT NULL)
 RETURNS bigint
@@ -1000,7 +1009,6 @@ DECLARE
     v_id       bigint;
     n          integer;
     i          integer;
-    v_natureza_tipo tipo_trabalho.natureza%TYPE;
 BEGIN
     IF v_operacao IN ('UPDATE', 'DELETE') THEN
         SELECT count(*) INTO n FROM trabalho WHERE id = p_id AND eliminado_em IS NULL;
@@ -1026,14 +1034,13 @@ BEGIN
                 USING ERRCODE = 'no_data_found';
         END IF;
 
-        SELECT natureza INTO v_natureza_tipo
-        FROM tipo_trabalho WHERE id = p_tipo_trabalho_id AND ativo;
-        IF NOT FOUND THEN
+        SELECT count(*) INTO n FROM tipo_trabalho WHERE id = p_tipo_trabalho_id AND ativo;
+        IF n = 0 THEN
             RAISE EXCEPTION 'O tipo de trabalho % não existe ou está inativo', p_tipo_trabalho_id;
         END IF;
 
-        INSERT INTO trabalho(ordem_trabalho_id, tipo_trabalho_id, natureza, cor)
-        VALUES (p_ordem_trabalho_id, p_tipo_trabalho_id, COALESCE(upper(p_natureza), v_natureza_tipo), p_cor)
+        INSERT INTO trabalho(ordem_trabalho_id, tipo_trabalho_id, cor)
+        VALUES (p_ordem_trabalho_id, p_tipo_trabalho_id, p_cor)
         RETURNING id INTO v_id;
 
         -- cópia das etapas do tipo de trabalho (regra do modelo físico)
@@ -1045,8 +1052,7 @@ BEGIN
 
     ELSIF v_operacao = 'UPDATE' THEN
         UPDATE trabalho
-        SET natureza = COALESCE(upper(p_natureza), natureza),
-            cor      = COALESCE(p_cor, cor)
+        SET cor = COALESCE(p_cor, cor)
         WHERE id = p_id;
         v_id := p_id;
 
@@ -1272,7 +1278,11 @@ END;
 $BODY$;
 
 -- O cliente e o autor são determinados pela API a partir da sessão.
+-- A natureza (FISICO ou DIGITAL) é obrigatória e é da encomenda: vale para todos os trabalhos.
+-- A data da próxima consulta é obrigatória e não pode já ter passado (conta o dia de Portugal).
 -- Os erros dos CRUD propagam-se ao chamador e anulam toda a encomenda.
+DROP FUNCTION IF EXISTS public.fn_criar_encomenda(bigint, bigint, character varying, character varying,
+    character, smallint, date, text, jsonb);
 CREATE OR REPLACE FUNCTION public.fn_criar_encomenda(
     p_cliente_id              bigint,
     p_criado_por              bigint,
@@ -1282,7 +1292,8 @@ CREATE OR REPLACE FUNCTION public.fn_criar_encomenda(
     p_idade_paciente          smallint          DEFAULT NULL,
     p_data_proxima_consulta   date              DEFAULT NULL,
     p_observacoes             text              DEFAULT NULL,
-    p_trabalhos               jsonb             DEFAULT NULL)
+    p_trabalhos               jsonb             DEFAULT NULL,
+    p_natureza                character varying DEFAULT NULL)
 RETURNS bigint
 LANGUAGE plpgsql
 AS $BODY$
@@ -1294,6 +1305,12 @@ BEGIN
         RAISE EXCEPTION 'Tem de indicar pelo menos um trabalho';
     END IF;
 
+    -- o dia de hoje em Portugal (a BD pode estar noutro fuso horário, como no Supabase)
+    IF p_data_proxima_consulta IS NULL
+       OR p_data_proxima_consulta < (now() AT TIME ZONE 'Europe/Lisbon')::date THEN
+        RAISE EXCEPTION 'Tem de indicar a data da próxima consulta, de hoje em diante';
+    END IF;
+
     v_ordem := fn_ordem_trabalho_crud('CREATE', NULL,
         p_cliente_id              => p_cliente_id,
         p_criado_por              => p_criado_por,
@@ -1302,16 +1319,16 @@ BEGIN
         p_sexo_paciente           => p_sexo_paciente,
         p_idade_paciente          => p_idade_paciente,
         p_data_proxima_consulta   => p_data_proxima_consulta,
-        p_observacoes             => p_observacoes);
+        p_observacoes             => p_observacoes,
+        p_natureza                => p_natureza);
 
     FOR v_trabalho IN
         SELECT * FROM jsonb_to_recordset(p_trabalhos) AS t(
-            tipo_trabalho_id bigint, natureza varchar, cor varchar, dentes smallint[])
+            tipo_trabalho_id bigint, cor varchar, dentes smallint[])
     LOOP
         PERFORM fn_trabalho_crud('CREATE', NULL,
             p_ordem_trabalho_id => v_ordem,
             p_tipo_trabalho_id  => v_trabalho.tipo_trabalho_id,
-            p_natureza          => v_trabalho.natureza,
             p_cor               => v_trabalho.cor,
             p_dentes            => v_trabalho.dentes);
     END LOOP;

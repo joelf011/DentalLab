@@ -63,19 +63,20 @@ BEGIN
 
     FOR v_tipo IN
         SELECT * FROM (VALUES
-            ('Coroa',                    'FISICO',  v_unitaria),
-            ('Ponte',                    'FISICO',  v_unitaria),
-            ('Guia Cirúrgico',           'DIGITAL', v_digital),
-            ('Prótese Parcial Removível','FISICO',  v_removivel),
-            ('Faceta',                   'FISICO',  v_unitaria),
-            ('Onlay / Inlay',            'FISICO',  v_unitaria),
-            ('Prótese Total',            'FISICO',  v_removivel),
-            ('Planeamento Digital DSD',  'DIGITAL', v_digital),
-            ('Mock-up Digital',          'DIGITAL', v_digital)
-        ) AS tipos(nome, natureza, etapas)
+            ('Coroa',                    v_unitaria),
+            ('Ponte',                    v_unitaria),
+            ('Guia Cirúrgico',           v_digital),
+            ('Prótese Parcial Removível', v_removivel),
+            ('Faceta',                   v_unitaria),
+            ('Onlay / Inlay',            v_unitaria),
+            ('Prótese Total',            v_removivel),
+            ('Planeamento Digital DSD',  v_digital),
+            ('Mock-up Digital',          v_digital)
+        ) AS tipos(nome, etapas)
     LOOP
-        INSERT INTO tipo_trabalho (nome, natureza) VALUES (v_tipo.nome, v_tipo.natureza)
-        ON CONFLICT (nome) DO UPDATE SET natureza = EXCLUDED.natureza
+        -- se o tipo já existir, o UPDATE (que não muda nada) serve só para obter o id
+        INSERT INTO tipo_trabalho (nome) VALUES (v_tipo.nome)
+        ON CONFLICT (nome) DO UPDATE SET nome = EXCLUDED.nome
         RETURNING id INTO v_id;
 
         SELECT array_agg(e.id ORDER BY lista.ordem) INTO v_etapas
