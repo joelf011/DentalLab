@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:app_mobile/comum/formatar_datas.dart';
+import 'package:app_mobile/comum/tema/cores_app.dart';
 import 'package:app_mobile/comum/validacoes.dart';
 import 'package:app_mobile/comum/widgets/widget_campo_texto.dart';
 
@@ -96,17 +97,16 @@ class _PassoEncomendaState extends State<PassoEncomenda> {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 20,
         children: [
+          // O mesmo texto do site (nova encomenda, passo 1)
           const Text(
-            'Estes dados identificam a encomenda. O médico fica associado apenas a esta encomenda.',
-            style: TextStyle(height: 1.6),
+            'Indique a natureza da encomenda, os dados essenciais para '
+            'identificar o paciente e a data da próxima consulta.',
+            style: TextStyle(height: 1.6, color: CoresApp.texto),
           ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'NATUREZA DA ENCOMENDA',
-                style: TextStyle(fontSize: 12),
-              ),
+              const EtiquetaCampo('Natureza da encomenda'),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 initialValue: widget.natureza,
@@ -152,7 +152,7 @@ class _PassoEncomendaState extends State<PassoEncomenda> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('SEXO', style: TextStyle(fontSize: 12)),
+                    const EtiquetaCampo('Sexo'),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<String>(
                       initialValue: widget.sexo,
@@ -174,7 +174,7 @@ class _PassoEncomendaState extends State<PassoEncomenda> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('PRÓXIMA CONSULTA', style: TextStyle(fontSize: 12)),
+              const EtiquetaCampo('Próxima consulta'),
               const SizedBox(height: 8),
               FormField<DateTime>(
                 initialValue: widget.proximaConsulta,
@@ -186,8 +186,14 @@ class _PassoEncomendaState extends State<PassoEncomenda> {
                     isEmpty: campo.value == null,
                     decoration: InputDecoration(
                       hintText: 'Selecionar…',
+                      // como no site: "A partir de hoje (10/12/2026)."
+                      helperText:
+                          'A partir de hoje (${dataCompleta(hojeSemHoras())}).',
                       errorText: campo.errorText,
-                      suffixIcon: const Icon(Icons.calendar_today_outlined),
+                      suffixIcon: const Icon(
+                        Icons.calendar_today_outlined,
+                        color: CoresApp.textoSuave,
+                      ),
                     ),
                     child: Text(
                       campo.value == null ? '' : dataCompleta(campo.value!),

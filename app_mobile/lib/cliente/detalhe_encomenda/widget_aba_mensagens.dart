@@ -5,7 +5,7 @@ import 'package:app_mobile/cliente/dados/encomenda.dart';
 import 'package:app_mobile/cliente/dados/servidor_cliente.dart';
 import 'package:app_mobile/comum/formatar_datas.dart';
 import 'package:app_mobile/comum/tema/cores_app.dart';
-import 'package:app_mobile/comum/widgets/widget_campo_texto.dart';
+import 'package:app_mobile/comum/widgets/widget_cartao_seccao.dart';
 
 // Aba "Informação": comentários entre a clínica e o laboratório.
 class AbaMensagens extends StatefulWidget {
@@ -42,7 +42,21 @@ class _AbaMensagensState extends State<AbaMensagens> {
     setState(() {
       _aEnviar = true;
     });
-    await _servidor.enviarComentario(widget.encomenda.id, conteudo);
+    try {
+      await _servidor.enviarComentario(widget.encomenda.id, conteudo);
+    } on Exception catch (erro) {
+      // Sem rede ou erro da API: o texto fica no campo para tentar outra vez
+      if (!mounted) return;
+      setState(() {
+        _aEnviar = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(erro.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _aEnviar = false;
@@ -69,44 +83,91 @@ class _AbaMensagensState extends State<AbaMensagens> {
       children: [
         const Text(
           'Comunicação com o laboratório',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: CoresApp.textoForte,
+          ),
         ),
         const SizedBox(height: 4),
         const Text(
           'Envie informações ou pedidos de alteração relativos a esta encomenda.',
-          style: TextStyle(fontSize: 12, color: CoresApp.textoSuave),
+          style: TextStyle(fontSize: 13, color: CoresApp.textoSuave),
         ),
         const SizedBox(height: 16),
         if (_comentarios.isEmpty)
-          const Text(
-            'Ainda não existem notas. Pode iniciar a conversa abaixo.',
-            style: TextStyle(color: CoresApp.textoSuave),
+          const CartaoSeccao(
+            child: Text(
+              'Ainda não existem notas. Pode iniciar a conversa abaixo.',
+              style: TextStyle(color: CoresApp.textoSuave),
+            ),
           )
         else
           for (final comentario in _comentarios)
             _CartaoComentario(comentario: comentario),
-        const SizedBox(height: 16),
-        CampoTexto(
-          etiqueta: 'Adicionar nota',
-          controlador: _controladorComentario,
-          dica: 'Escreva a sua mensagem ao laboratório…',
-          linhas: 4,
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Esta nota fica visível para a clínica e para o laboratório.',
-          style: TextStyle(fontSize: 11, color: CoresApp.textoSuave),
-        ),
-        const SizedBox(height: 12),
-        FilledButton(
-          onPressed: _aEnviar ? null : _enviar,
-          child: const Text('Enviar nota'),
+        const SizedBox(height: 4),
+        CartaoSeccao(
+          titulo: 'Adicionar nota',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: _controladorComentario,
+                minLines: 4,
+                maxLines: 8,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(
+                  hintText: 'Escreva a sua mensagem ao laboratório…',
+                  hintStyle: const TextStyle(color: CoresApp.textoSuave),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: CoresApp.linha),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: CoresApp.dourado),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Esta nota fica visível para a clínica e para o laboratório.',
+                style: TextStyle(fontSize: 12, color: CoresApp.textoSuave),
+              ),
+              const SizedBox(height: 16),
+              // O botão só fica ativo quando há texto escrito
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _controladorComentario,
+                builder: (context, valor, _) {
+                  final semTexto = valor.text.trim().isEmpty;
+                  return FilledButton(
+                    onPressed: _aEnviar || semTexto ? null : _enviar,
+                    style: FilledButton.styleFrom(
+                      disabledBackgroundColor: CoresApp.dourado.withValues(
+                        alpha: 0.35,
+                      ),
+                      disabledForegroundColor: CoresApp.superficie,
+                    ),
+                    child: _aEnviar
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Enviar nota'),
+                  );
+                },
+              ),
+            ],
+          ),
         ),
       ],
     );
   }
 }
 
+// Uma nota da conversa. As da clínica têm fundo dourado claro,
+// as do laboratório fundo branco.
 class _CartaoComentario extends StatelessWidget {
   const _CartaoComentario({required this.comentario});
 
@@ -115,37 +176,56 @@ class _CartaoComentario extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final origem = comentario.daClinica ? 'Clínica' : 'Laboratório';
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '$origem · ${comentario.autor}',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: CoresApp.douradoEscuro,
-                    ),
-                  ),
-                ),
-                Text(
-                  dataCurtaHora(comentario.dataCriacao),
+    // Quando o autor é o próprio "Laboratório", não se repete o nome.
+    final autor = comentario.autor == origem
+        ? origem
+        : '$origem · ${comentario.autor}';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: comentario.daClinica
+            ? CoresApp.douradoClaro
+            : CoresApp.superficie,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: CoresApp.linha),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  autor,
                   style: const TextStyle(
-                    fontSize: 11,
-                    color: CoresApp.textoSuave,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: CoresApp.douradoEscuro,
                   ),
                 ),
-              ],
+              ),
+              const SizedBox(width: 8),
+              Text(
+                dataCurtaHora(comentario.dataCriacao),
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: CoresApp.textoSuave,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            comentario.conteudo,
+            style: const TextStyle(
+              fontSize: 14,
+              height: 1.5,
+              color: CoresApp.textoForte,
             ),
-            const SizedBox(height: 8),
-            Text(comentario.conteudo, style: const TextStyle(height: 1.5)),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
