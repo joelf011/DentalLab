@@ -31,14 +31,7 @@ class CampoTexto extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          etiqueta.toUpperCase(),
-          style: const TextStyle(
-            fontSize: 12,
-            letterSpacing: 1.1,
-            color: CoresApp.textoSuave,
-          ),
-        ),
+        EtiquetaCampo(etiqueta),
         const SizedBox(height: 8),
         TextFormField(
           controller: controlador,
@@ -60,6 +53,27 @@ class CampoTexto extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+// Etiqueta por cima de um campo: em maiúsculas e cinzenta, como no protótipo e no site.
+// Usada pelo CampoTexto e pelos campos de escolha (listas e datas), para ficarem iguais.
+// Exemplo: EtiquetaCampo('Próxima consulta')
+class EtiquetaCampo extends StatelessWidget {
+  const EtiquetaCampo(this.texto, {super.key});
+
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      texto.toUpperCase(),
+      style: const TextStyle(
+        fontSize: 12,
+        letterSpacing: 1.1,
+        color: CoresApp.textoSuave,
+      ),
     );
   }
 }
