@@ -1,8 +1,9 @@
-import { useId } from 'react'
-import { enderecoFicheiro } from '../api'
+import { useId, useState } from 'react'
+import { enderecoFicheiro, pedido } from '../api'
 import type { FicheiroApi } from '../conversoes'
 import { EXTENSOES_ANEXO, MARCA, problemaDoFicheiro } from '../anexos'
 import { AppIcon } from './icons'
+import { ConfirmDialog } from './ui'
 
 // Anexos das notas e listas de ficheiros, usados pela clínica e pelo laboratório
 // (as funções de envio estão em anexos.ts).
@@ -127,47 +128,100 @@ export function TextoDaNota({
   )
 }
 
-// Uma lista de ficheiros com o link para descarregar
+// Uma lista de ficheiros com o link para descarregar.
+// Com quemSou e onApagado, mostra também "Apagar" nos ficheiros que essa pessoa enviou
+// (o Administrador pode apagar todos): DELETE /ficheiros/:id, depois de confirmar.
 export function ListaFicheiros({
   ficheiros,
   vazio,
+  quemSou,
+  onApagado,
 }: {
   ficheiros: FicheiroApi[]
   vazio: string
+  quemSou?: { id: string; admin: boolean }
+  onApagado?: () => void
 }) {
+  const [aApagar, setAApagar] = useState<FicheiroApi | null>(null)
+  const [erro, setErro] = useState('')
+  const podeApagar = (ficheiro: FicheiroApi) =>
+    Boolean(quemSou && onApagado) &&
+    (quemSou!.admin || String(ficheiro.carregado_por_id) === quemSou!.id)
+
+  async function apagar(ficheiro: FicheiroApi) {
+    setAApagar(null)
+    setErro('')
+    try {
+      await pedido('DELETE', `/ficheiros/${ficheiro.id}`)
+      onApagado?.()
+    } catch (causa) {
+      setErro(
+        causa instanceof Error ? causa.message : 'Não foi possível apagar.',
+      )
+    }
+  }
+
   if (!ficheiros.length)
     return <p className="text-[13px] text-[var(--muted)]">{vazio}</p>
   return (
-    <ul className="divide-y divide-[var(--line)]">
-      {ficheiros.map((ficheiro) => (
-        <li
-          key={ficheiro.id}
-          className="flex items-center justify-between gap-3 py-2.5"
-        >
-          <div className="min-w-0">
-            <p className="text-[13px] text-[var(--ink)] truncate">
-              {ficheiro.nome}
-            </p>
-            <p className="text-[11px] text-[var(--muted)]">
-              {ficheiro.tipo} · {ficheiro.carregado_por} ·{' '}
-              {new Date(ficheiro.data_carregamento).toLocaleString('pt-PT', {
-                day: '2-digit',
-                month: '2-digit',
-                year: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
-            </p>
-          </div>
-          <a
-            href={enderecoFicheiro(ficheiro.id)}
-            download={ficheiro.nome}
-            className="flex-shrink-0 text-[12px] font-semibold text-[var(--gold-ink)] hover:underline"
+    <>
+      {aApagar && (
+        <ConfirmDialog
+          title="Apagar ficheiro"
+          message={`O ficheiro "${aApagar.nome}" deixa de estar disponível para todos. Esta ação não se pode desfazer.`}
+          confirmLabel="Apagar"
+          danger
+          onCancel={() => setAApagar(null)}
+          onConfirm={() => void apagar(aApagar)}
+        />
+      )}
+      {erro && (
+        <p role="alert" className="text-[12px] text-red-700 mb-2">
+          {erro}
+        </p>
+      )}
+      <ul className="divide-y divide-[var(--line)]">
+        {ficheiros.map((ficheiro) => (
+          <li
+            key={ficheiro.id}
+            className="flex items-center justify-between gap-3 py-2.5"
           >
-            Descarregar
-          </a>
-        </li>
-      ))}
-    </ul>
+            <div className="min-w-0">
+              <p className="text-[13px] text-[var(--ink)] truncate">
+                {ficheiro.nome}
+              </p>
+              <p className="text-[11px] text-[var(--muted)]">
+                {ficheiro.tipo} · {ficheiro.carregado_por} ·{' '}
+                {new Date(ficheiro.data_carregamento).toLocaleString('pt-PT', {
+                  day: '2-digit',
+                  month: '2-digit',
+                  year: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </p>
+            </div>
+            <div className="flex flex-shrink-0 items-center gap-4">
+              <a
+                href={enderecoFicheiro(ficheiro.id)}
+                download={ficheiro.nome}
+                className="text-[12px] font-semibold text-[var(--gold-ink)] hover:underline"
+              >
+                Descarregar
+              </a>
+              {podeApagar(ficheiro) && (
+                <button
+                  type="button"
+                  onClick={() => setAApagar(ficheiro)}
+                  className="text-[12px] font-semibold text-red-700 hover:underline"
+                >
+                  Apagar
+                </button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }

@@ -1,4 +1,4 @@
-import { paramId, resposta, respostaCriado, respostasErro } from '../../comum/esquemas.ts';
+import { paramId, resposta, respostaCriado, respostaSemConteudo, respostasErro } from '../../comum/esquemas.ts';
 
 // Esquemas das rotas dos ficheiros (ver comum/esquemas.ts)
 
@@ -106,5 +106,20 @@ export const descarregarFicheiro = {
   response: {
     200: { description: 'O ficheiro.', type: 'string', format: 'binary' },
     ...respostasErro(400, 401, 404),
+  },
+};
+
+// DELETE /api/v1/ficheiros/:id
+export const apagarFicheiroEsquema = {
+  tags: etiqueta,
+  operationId: 'apagarFicheiro',
+  summary: 'Apagar um ficheiro',
+  description:
+    'Pode apagar quem enviou o ficheiro, ou o Administrador. Na BD fica marcado como eliminado e deixa de ' +
+    'aparecer nas listas; o conteúdo sai do armazenamento.',
+  params: paramId,
+  response: {
+    204: respostaSemConteudo,
+    ...respostasErro(400, 401, 403, 404),
   },
 };

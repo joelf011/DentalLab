@@ -378,6 +378,7 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `GET /api/v1/ordens/:id/ficheiros` | Ficheiros da ordem (Cliente: só as suas) |
 | `GET /api/v1/trabalhos/:id/ficheiros` | Ficheiros do trabalho (laboratório) |
 | `GET /api/v1/ficheiros/:id` | Descarrega o ficheiro, com o nome original |
+| `DELETE /api/v1/ficheiros/:id` | Apaga o ficheiro (quem o enviou, ou o Administrador) |
 | `GET /api/v1/auditoria` | Registo de Atividades, por páginas: `?pagina`, `tamanho`, `de`, `ate`, `utilizador_id`, `entidade`, `tipo_acao`, `pesquisa` (Administrador) |
 | `GET /api/v1/colaboradores` | Pessoas ativas do laboratório, com o `ausente` e a carga (`etapas_em_curso`, `trabalhos_por_acabar`, `etapas_concluidas_mes`, `disponibilidade`), para atribuir etapas (laboratório) |
 | `GET /api/v1/laboratorio` | Os dados do laboratório: nome, NIF, morada, telefone, email e apresentação (login) |

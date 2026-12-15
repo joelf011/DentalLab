@@ -850,9 +850,11 @@ function NotasInternas({
 function FilesSection({
   trabalhoId,
   ordemId,
+  quemSou,
 }: {
   trabalhoId: string
   ordemId: number
+  quemSou: { id: string; admin: boolean }
 }) {
   return (
     <div className="space-y-5">
@@ -860,11 +862,13 @@ function FilesSection({
         titulo="Ficheiros da encomenda"
         descricao="Enviados pela clínica ou pelo laboratório. A clínica vê esta lista."
         caminho={`/ordens/${ordemId}/ficheiros`}
+        quemSou={quemSou}
       />
       <GrupoFicheiros
         titulo="Ficheiros internos do trabalho"
         descricao="Fotografias da produção e anexos das notas internas. Só o laboratório os vê."
         caminho={`/trabalhos/${trabalhoId}/ficheiros`}
+        quemSou={quemSou}
       />
     </div>
   )
@@ -875,10 +879,12 @@ function GrupoFicheiros({
   titulo,
   descricao,
   caminho,
+  quemSou,
 }: {
   titulo: string
   descricao: string
   caminho: string
+  quemSou: { id: string; admin: boolean }
 }) {
   const [ficheiros, setFicheiros] = useState<FicheiroApi[] | null>(null)
   const [versao, setVersao] = useState(0)
@@ -926,7 +932,12 @@ function GrupoFicheiros({
       {ficheiros === null ? (
         <p className="text-[12px] text-[#64748B]">A carregar…</p>
       ) : (
-        <ListaFicheiros ficheiros={ficheiros} vazio="Sem ficheiros." />
+        <ListaFicheiros
+          ficheiros={ficheiros}
+          vazio="Sem ficheiros."
+          quemSou={quemSou}
+          onApagado={() => setVersao((v) => v + 1)}
+        />
       )}
       <div className="pt-3 border-t border-[#E5E7EB] space-y-2">
         <EscolherAnexos
@@ -1217,6 +1228,10 @@ export default function TrabalhoDetalhe({
                 <FilesSection
                   trabalhoId={work.id}
                   ordemId={Number(work.ordemId)}
+                  quemSou={{
+                    id: currentUser.id,
+                    admin: userRole === 'admin',
+                  }}
                 />
               </div>
             )}

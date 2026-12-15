@@ -61,7 +61,8 @@ export async function lerFicheiro(nome: string): Promise<Buffer | null> {
   return Buffer.from(await resposta.arrayBuffer());
 }
 
-// Apaga um ficheiro (quando o registo na BD falha depois de o ficheiro estar guardado).
+// Apaga um ficheiro: quando o registo na BD falha depois de o ficheiro estar guardado,
+// ou quando alguém o apaga (DELETE /ficheiros/:id).
 // Se não conseguir, não lança erro: o que interessa é o erro que levou a apagar.
 export async function apagarFicheiro(nome: string) {
   try {
