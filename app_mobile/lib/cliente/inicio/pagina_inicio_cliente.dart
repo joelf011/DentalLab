@@ -10,6 +10,7 @@ import 'package:app_mobile/cliente/pedidos/widget_cartao_encomenda.dart';
 import 'package:app_mobile/comum/tema/cores_app.dart';
 import 'package:app_mobile/comum/widgets/widget_estado_vazio.dart';
 import 'package:app_mobile/comum/widgets/widget_etiqueta_estado.dart';
+import 'package:app_mobile/comum/widgets/widget_pagina_atualizavel.dart';
 
 // Separador "Início" da clínica: contadores (Iniciar / Processamento /
 // Concluído), botão "Nova Encomenda" e as 3 primeiras encomendas do servidor.
@@ -35,6 +36,14 @@ class _PaginaInicioClienteState extends State<PaginaInicioCliente> {
   void initState() {
     super.initState();
     _futuro = _servidor.obterEncomendas();
+  }
+
+  Future<void> _recarregar() async {
+    final dados = await _servidor.obterEncomendas();
+    if (!mounted) return;
+    setState(() {
+      _futuro = Future.value(dados);
+    });
   }
 
   // Abre o detalhe com a encomenda completa (com os comentários, que não vêm na lista).
@@ -82,72 +91,76 @@ class _PaginaInicioClienteState extends State<PaginaInicioCliente> {
     final processamento = _contar(encomendas, 'Processamento');
     final concluido = _contar(encomendas, 'Concluído');
 
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        const Text(
-          'Bem-vindo,',
-          style: TextStyle(fontSize: 13, color: CoresApp.textoSuave),
-        ),
-        Text(
-          Sessao.atual!.clinica!.nome,
-          style: const TextStyle(
-            fontFamily: 'serif',
-            fontSize: 22,
-            color: CoresApp.textoForte,
+    return PaginaAtualizavel(
+      onRefresh: _recarregar,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(20),
+        children: [
+          const Text(
+            'Bem-vindo,',
+            style: TextStyle(fontSize: 13, color: CoresApp.textoSuave),
           ),
-        ),
-        const SizedBox(height: 20),
-        Contador(
-          texto: 'Iniciar',
-          valor: iniciar,
-          cor: CoresApp.douradoEscuro,
-          fundo: CoresApp.douradoClaro,
-          aoTocar: widget.aoVerPedidos,
-        ),
-        Contador(
-          texto: 'Processamento',
-          valor: processamento,
-          cor: CoresApp.info,
-          fundo: CoresApp.infoClaro,
-          aoTocar: widget.aoVerPedidos,
-        ),
-        Contador(
-          texto: 'Concluído',
-          valor: concluido,
-          cor: CoresApp.sucesso,
-          fundo: CoresApp.sucessoClaro,
-          aoTocar: widget.aoVerPedidos,
-        ),
-        const SizedBox(height: 20),
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Encomendas Recentes',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: CoresApp.textoForte,
+          Text(
+            Sessao.atual!.clinica!.nome,
+            style: const TextStyle(
+              fontFamily: 'serif',
+              fontSize: 22,
+              color: CoresApp.textoForte,
+            ),
+          ),
+          const SizedBox(height: 20),
+          Contador(
+            texto: 'Iniciar',
+            valor: iniciar,
+            cor: CoresApp.douradoEscuro,
+            fundo: CoresApp.douradoClaro,
+            aoTocar: widget.aoVerPedidos,
+          ),
+          Contador(
+            texto: 'Processamento',
+            valor: processamento,
+            cor: CoresApp.info,
+            fundo: CoresApp.infoClaro,
+            aoTocar: widget.aoVerPedidos,
+          ),
+          Contador(
+            texto: 'Concluído',
+            valor: concluido,
+            cor: CoresApp.sucesso,
+            fundo: CoresApp.sucessoClaro,
+            aoTocar: widget.aoVerPedidos,
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Encomendas Recentes',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: CoresApp.textoForte,
+                  ),
                 ),
               ),
-            ),
-            TextButton(
-              onPressed: widget.aoVerPedidos,
-              style: TextButton.styleFrom(
-                foregroundColor: CoresApp.douradoEscuro,
-                textStyle: const TextStyle(fontSize: 12),
+              TextButton(
+                onPressed: widget.aoVerPedidos,
+                style: TextButton.styleFrom(
+                  foregroundColor: CoresApp.douradoEscuro,
+                  textStyle: const TextStyle(fontSize: 12),
+                ),
+                child: const Text('Ver todos →'),
               ),
-              child: const Text('Ver todos →'),
-            ),
-          ],
-        ),
-        if (encomendas.isEmpty)
-          const EstadoVazio(mensagem: 'Ainda não há encomendas.')
-        else
-          for (final encomenda in encomendas.take(3))
-            CartaoEncomenda(encomenda: encomenda, aoAbrir: _abrirEncomenda),
-      ],
+            ],
+          ),
+          if (encomendas.isEmpty)
+            const EstadoVazio(mensagem: 'Ainda não há encomendas.')
+          else
+            for (final encomenda in encomendas.take(3))
+              CartaoEncomenda(encomenda: encomenda, aoAbrir: _abrirEncomenda),
+        ],
+      ),
     );
   }
 }

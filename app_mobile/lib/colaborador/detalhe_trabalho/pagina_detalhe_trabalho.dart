@@ -12,12 +12,9 @@ import 'package:app_mobile/comum/formatar_datas.dart';
 import 'package:app_mobile/comum/tema/cores_app.dart';
 import 'package:app_mobile/comum/widgets/widget_etiqueta_estado.dart';
 import 'package:app_mobile/comum/widgets/widget_etiqueta_prazo.dart';
+import 'package:app_mobile/comum/widgets/widget_pagina_atualizavel.dart';
 import 'package:app_mobile/configuracao.dart';
 
-// Ecrã de execução de um trabalho (colaborador): etapa ativa, etapas do
-// processo e ações (Assumir Etapa, nota, fotografia, standby, Concluir Etapa).
-// Rota: Rotas.detalheTrabalho (extra: Trabalho).
-// Quem tem sessão: Sessao.atual!.id (para saber se pode assumir ou concluir).
 class PaginaDetalheTrabalho extends StatefulWidget {
   const PaginaDetalheTrabalho({super.key, required this.trabalho});
 
@@ -62,6 +59,7 @@ class _PaginaDetalheTrabalhoState extends State<PaginaDetalheTrabalho> {
           }
           return e;
         }).toList();
+        if (!mounted) return;
         setState(() {
           _trabalho = Trabalho(
             id: _trabalho.id,
@@ -90,7 +88,6 @@ class _PaginaDetalheTrabalhoState extends State<PaginaDetalheTrabalho> {
     }
   }
 
-  // Assume a etapa atual (fica com o colaborador e começa agora).
   Future<void> _assumirEtapa() async {
     final etapa = _trabalho.etapaAtual;
     if (etapa == null) return;
@@ -197,173 +194,172 @@ class _PaginaDetalheTrabalhoState extends State<PaginaDetalheTrabalho> {
             ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // Estado da ordem e clínica
-          Row(
-            children: [
-              EtiquetaEstado(estado: trabalho.estadoOrdem),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  trabalho.cliente,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: CoresApp.textoSuave,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-
-          // Cartão "Etapa ativa"
-          if (etapa != null) ...[
-            _CartaoEtapaAtiva(etapa: etapa),
-            const SizedBox(height: 20),
-          ],
-
-          // Secção que abre e fecha com todas as etapas
-          Card(
-            elevation: 0,
-            color: CoresApp.superficie,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: const BorderSide(color: CoresApp.linha),
-            ),
-            margin: EdgeInsets.zero,
-            child: ExpansionTile(
-              tilePadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 4,
-              ),
-              title: const Text(
-                'Consultar etapas do processo',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: CoresApp.textoForte,
-                ),
-              ),
-              children: [
-                const Divider(height: 1, thickness: 1, color: CoresApp.linha),
-                for (final etapaDoProcesso in trabalho.etapas)
-                  ListTile(
-                    dense: true,
-                    leading: _iconeDaEtapa(etapaDoProcesso),
-                    title: Text(
-                      etapaDoProcesso.nome,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w500,
-                        fontSize: 13,
-                      ),
-                    ),
-                    subtitle: Text(
-                      _primeiroNome(etapaDoProcesso.responsavel),
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: CoresApp.textoSuave,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 32),
-
-          // Ações
-          const Text(
-            'AÇÕES',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: CoresApp.textoSuave,
-              letterSpacing: 0.8,
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (trabalho.estaDisponivel)
-            FilledButton(
-              onPressed: _aAssumir ? null : _assumirEtapa,
-              style: FilledButton.styleFrom(
-                backgroundColor: CoresApp.dourado,
-                foregroundColor: CoresApp.textoForte,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              child: Text(
-                _aAssumir ? 'A assumir...' : 'Assumir Etapa',
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            )
-          else if (estaEmExecucao) ...[
-            const Text(
-              'Notas, fotografias e standby',
-              style: TextStyle(fontSize: 13, color: CoresApp.texto),
-            ),
-            const SizedBox(height: 8),
+      body: PaginaAtualizavel(
+        onRefresh: _recarregarTrabalho,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          children: [
             Row(
               children: [
+                EtiquetaEstado(estado: trabalho.estadoOrdem),
+                const SizedBox(width: 12),
                 Expanded(
-                  child: _BotaoAcao(
-                    texto: 'Nota',
-                    icone: Icons.note_add,
-                    aoPressionar: _adicionarNota,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _BotaoAcao(
-                    texto: 'Foto',
-                    icone: Icons.camera_alt,
-                    aoPressionar: _adicionarFotografia,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _BotaoAcao(
-                    texto: 'Standby',
-                    icone: Icons.pause_circle_outline,
-                    aoPressionar: _colocarEmStandby,
+                  child: Text(
+                    trabalho.cliente,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: CoresApp.textoSuave,
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],
             ),
+            const SizedBox(height: 20),
+
+            if (etapa != null) ...[
+              _CartaoEtapaAtiva(etapa: etapa),
+              const SizedBox(height: 20),
+            ],
+
+            Card(
+              elevation: 0,
+              color: CoresApp.superficie,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: const BorderSide(color: CoresApp.linha),
+              ),
+              margin: EdgeInsets.zero,
+              child: ExpansionTile(
+                tilePadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                title: const Text(
+                  'Consultar etapas do processo',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: CoresApp.textoForte,
+                  ),
+                ),
+                children: [
+                  const Divider(height: 1, thickness: 1, color: CoresApp.linha),
+                  for (final etapaDoProcesso in trabalho.etapas)
+                    ListTile(
+                      dense: true,
+                      leading: _iconeDaEtapa(etapaDoProcesso),
+                      title: Text(
+                        etapaDoProcesso.nome,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w500,
+                          fontSize: 13,
+                        ),
+                      ),
+                      subtitle: Text(
+                        _primeiroNome(etapaDoProcesso.responsavel),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: CoresApp.textoSuave,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 32),
+
+            const Text(
+              'AÇÕES',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: CoresApp.textoSuave,
+                letterSpacing: 0.8,
+              ),
+            ),
             const SizedBox(height: 12),
-            FilledButton(
-              onPressed: _concluirEtapa,
-              style: FilledButton.styleFrom(
-                backgroundColor: CoresApp.sucesso,
-                foregroundColor: CoresApp.superficie,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+            if (trabalho.estaDisponivel)
+              FilledButton(
+                onPressed: _aAssumir ? null : _assumirEtapa,
+                style: FilledButton.styleFrom(
+                  backgroundColor: CoresApp.dourado,
+                  foregroundColor: CoresApp.textoForte,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: Text(
+                  _aAssumir ? 'A assumir...' : 'Assumir Etapa',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              )
+            else if (estaEmExecucao) ...[
+              const Text(
+                'Notas, fotografias e standby',
+                style: TextStyle(fontSize: 13, color: CoresApp.texto),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _BotaoAcao(
+                      texto: 'Nota',
+                      icone: Icons.note_add,
+                      aoPressionar: _adicionarNota,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _BotaoAcao(
+                      texto: 'Foto',
+                      icone: Icons.camera_alt,
+                      aoPressionar: _adicionarFotografia,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _BotaoAcao(
+                      texto: 'Standby',
+                      icone: Icons.pause_circle_outline,
+                      aoPressionar: _colocarEmStandby,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: _concluirEtapa,
+                style: FilledButton.styleFrom(
+                  backgroundColor: CoresApp.sucesso,
+                  foregroundColor: CoresApp.superficie,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: const Text(
+                  'Concluir Etapa',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                 ),
               ),
-              child: const Text(
-                'Concluir Etapa',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+            ] else
+              const Text(
+                'A etapa atual não está atribuída a si.',
+                style: TextStyle(fontSize: 13, color: CoresApp.textoSuave),
               ),
-            ),
-          ] else
-            const Text(
-              'A etapa atual não está atribuída a si.',
-              style: TextStyle(fontSize: 13, color: CoresApp.textoSuave),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  // ✓ concluída, ◷ em curso, ○ por iniciar.
   Widget _iconeDaEtapa(EtapaTrabalho etapa) {
     return switch (etapa.estado) {
       'Concluída' => const Icon(
@@ -385,13 +381,11 @@ class _PaginaDetalheTrabalhoState extends State<PaginaDetalheTrabalho> {
   }
 }
 
-// Primeiro nome do colaborador, ou "Por atribuir".
 String _primeiroNome(String? nome) {
   if (nome == null || nome.isEmpty) return 'Por atribuir';
   return nome.split(' ').first;
 }
 
-// Cartão com borda dourada: nome da etapa atual e quando começou.
 class _CartaoEtapaAtiva extends StatelessWidget {
   const _CartaoEtapaAtiva({required this.etapa});
 
@@ -494,7 +488,6 @@ class _CartaoEtapaAtiva extends StatelessWidget {
   }
 }
 
-// Botão pequeno com ícone (Nota, Foto, Standby).
 class _BotaoAcao extends StatelessWidget {
   const _BotaoAcao({
     required this.texto,
