@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { User } from '../../data'
-import { NatureBadge } from '../../components/ui'
+import { NatureBadge, Pagination } from '../../components/ui'
 import { pedido } from '../../api'
 import { coresDoEstado, estadoClinica, type EstadoClinica } from '../../estados'
 import {
@@ -10,7 +10,11 @@ import {
   type UtilizadorSessaoApi,
 } from '../../conversoes'
 import ClinicDesktopNewOrder from './ClinicDesktopNewOrder'
+import PedidoAlteracaoClinica from '../../components/PedidoAlteracaoClinica'
 import ClinicDesktopOrderDetail from './ClinicDesktopOrderDetail'
+
+// Encomendas por página na lista
+const POR_PAGINA = 20
 
 export type ClinicDesktopView = 'inicio' | 'encomendas' | 'alertas' | 'conta'
 
@@ -130,6 +134,8 @@ export default function ClinicDesktopDashboard({
   const [alertas, setAlertas] = useState<AlertaApi[] | null>(null)
   const [erro, setErro] = useState('')
   const [recarregar, setRecarregar] = useState(0)
+  // Página da lista de encomendas (20 de cada vez)
+  const [pagina, setPagina] = useState(1)
 
   // GET /ordens: só as encomendas desta clínica (a API sabe quem é pela sessão),
   // das mais recentes para as mais antigas
@@ -189,6 +195,7 @@ export default function ClinicDesktopDashboard({
   if (vistaAnterior !== activeView) {
     setVistaAnterior(activeView)
     setSelectedOrderId(null)
+    setPagina(1)
   }
 
   if (selectedOrderId) {
@@ -225,14 +232,22 @@ export default function ClinicDesktopDashboard({
           </div>
           <div className="space-y-2.5">
             {semLista}
-            {clinicWorks.map((order) => (
-              <OrderCard
-                key={order.id}
-                order={order}
-                onSelect={() => setSelectedOrderId(String(order.id))}
-              />
-            ))}
+            {clinicWorks
+              .slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA)
+              .map((order) => (
+                <OrderCard
+                  key={order.id}
+                  order={order}
+                  onSelect={() => setSelectedOrderId(String(order.id))}
+                />
+              ))}
           </div>
+          <Pagination
+            page={pagina}
+            total={clinicWorks.length}
+            perPage={POR_PAGINA}
+            onChange={setPagina}
+          />
         </div>
       </div>
     )
@@ -312,6 +327,7 @@ export default function ClinicDesktopDashboard({
               </div>
             ))}
           </div>
+          {clinic && <PedidoAlteracaoClinica clinica={clinic} />}
         </div>
       </div>
     )

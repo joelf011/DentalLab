@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
 import EntityEditor from '../../components/EntityEditor'
+import PedidosAlteracao, {
+  type AlteracaoApi,
+} from '../../components/PedidosAlteracao'
 import { ConfirmDialog } from '../../components/ui'
 import type { Cliente, WorkOrder } from '../../data'
 import { pedido } from '../../api'
@@ -37,7 +40,9 @@ export default function Clientes({ onSelectWork }: Props) {
   const [selected, setSelected] = useState<Cliente | null>(null)
   const [search, setSearch] = useState('')
   const [filterStatus, setFilterStatus] = useState('')
-  const {ToastEl } = useToast()
+  // Clínicas com pedidos de alteração dos dados por decidir (id da clínica → quantos)
+  const [pendentes, setPendentes] = useState<Record<string, number>>({})
+  const { ToastEl } = useToast()
 
   useEffect(() => {
     let atual = true
@@ -61,6 +66,25 @@ export default function Clientes({ onSelectWork }: Props) {
       })
       .finally(() => {
         if (atual) setLoading(false)
+      })
+    return () => {
+      atual = false
+    }
+  }, [versao])
+
+  useEffect(() => {
+    let atual = true
+    pedido<AlteracaoApi[]>('GET', '/alteracoes-cliente?estado=pendente')
+      .then((lista) => {
+        if (!atual) return
+        const contagem: Record<string, number> = {}
+        for (const p of lista)
+          contagem[String(p.cliente_id)] =
+            (contagem[String(p.cliente_id)] ?? 0) + 1
+        setPendentes(contagem)
+      })
+      .catch(() => {
+        // Sem a contagem, a lista mostra-se na mesma
       })
     return () => {
       atual = false
@@ -205,6 +229,11 @@ export default function Clientes({ onSelectWork }: Props) {
                 </div>
                 <div className="w-36">
                   <ClientStatusBadge status={c.status} />
+                  {pendentes[c.id] > 0 && (
+                    <p className="mt-1 text-[10px] text-amber-700">
+                      Alteração por decidir
+                    </p>
+                  )}
                 </div>
                 <div className="w-24 text-right hidden xl:block">
                   <span className="text-[11px] font-mono text-[#6B7280]">
@@ -300,6 +329,7 @@ function ClienteDetail({
   const tabs = [
     { id: 'info', label: 'Informação' },
     { id: 'trabalhos', label: `Trabalhos (${works.length})` },
+    { id: 'alteracoes', label: 'Pedidos de alteração' },
   ]
 
   return (
@@ -429,6 +459,19 @@ function ClienteDetail({
               </div>
             </div>
           </div>
+        )}
+
+        {tab === 'alteracoes' && (
+          <PedidosAlteracao
+            clienteId={cliente.id}
+            onDecidido={() => {
+              pedido<ClienteApi>('GET', `/clientes/${cliente.id}`)
+                .then((dados) => onUpdated(paraCliente(dados)))
+                .catch(() => {
+                  // Os dados novos aparecem ao voltar à lista
+                })
+            }}
+          />
         )}
 
         {tab === 'trabalhos' && (
