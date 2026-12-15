@@ -251,6 +251,21 @@ export default function Login({ onLogin, onBack, onSwitchApp }: LoginProps) {
           </button>
         </form>
 
+        <nav
+          aria-label="Informação legal"
+          className="mt-6 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11px] text-[var(--muted)]"
+        >
+          <a href="#/privacidade" className="hover:text-[var(--ink)]">
+            Privacidade
+          </a>
+          <a href="#/cookies" className="hover:text-[var(--ink)]">
+            Cookies
+          </a>
+          <a href="#/termos" className="hover:text-[var(--ink)]">
+            Termos
+          </a>
+        </nav>
+
         {onSwitchApp && (
           <button
             onClick={onSwitchApp}

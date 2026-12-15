@@ -381,7 +381,7 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `DELETE /api/v1/ficheiros/:id` | Apaga o ficheiro (quem o enviou, ou o Administrador) |
 | `GET /api/v1/auditoria` | Registo de Atividades, por páginas: `?pagina`, `tamanho`, `de`, `ate`, `utilizador_id`, `entidade`, `tipo_acao`, `pesquisa` (Administrador) |
 | `GET /api/v1/colaboradores` | Pessoas ativas do laboratório, com o `ausente` e a carga (`etapas_em_curso`, `trabalhos_por_acabar`, `etapas_concluidas_mes`, `disponibilidade`), para atribuir etapas (laboratório) |
-| `GET /api/v1/laboratorio` | Os dados do laboratório: nome, NIF, morada, telefone, email e apresentação (login) |
+| `GET /api/v1/laboratorio` | Os dados do laboratório: nome, NIF, morada, telefone, email e apresentação (público, sem login) |
 | `PATCH /api/v1/laboratorio` | Altera os dados do laboratório (só os campos que vierem) (Administrador) |
 | `POST /api/v1/contactos` | Público. Formulário de contacto do site: `{ "clinica", "nome", "email", "telefone", "assunto", "mensagem" }`. Vai por email para o laboratório; 503 se o email falhar |
 

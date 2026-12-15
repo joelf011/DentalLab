@@ -20,7 +20,6 @@ export default function PublicLanding({ onPortal }: { onPortal: () => void }) {
     texto: string
   } | null>(null)
   const [imageFailed, setImageFailed] = useState(false)
-  const [privacy, setPrivacy] = useState(false)
   // Os serviços da secção "O que fazemos": os tipos de trabalho ativos do catálogo
   // (GET /tipos-trabalho?so_ativos=true, aberta a todos e igual para todos: o service worker guarda-a,
   // por isso os serviços aparecem mesmo sem rede, depois da primeira visita).
@@ -322,7 +321,9 @@ export default function PublicLanding({ onPortal }: { onPortal: () => void }) {
                 </label>
               </div>
               <p className="lab-form-help">
-                Não inclua dados pessoais de pacientes nesta mensagem.
+                Não inclua dados pessoais de pacientes nesta mensagem. Ao
+                enviar, aceita a{' '}
+                <a href="#/privacidade">Política de Privacidade</a>.
               </p>
               <button className="lab-button" type="submit" disabled={aEnviar}>
                 {aEnviar ? 'A enviar…' : 'Enviar mensagem'}{' '}
@@ -363,27 +364,21 @@ export default function PublicLanding({ onPortal }: { onPortal: () => void }) {
           <nav aria-label="Acesso ao portal">
             <h3>A sua clínica</h3>
             <button onClick={onPortal}>Aceder ao portal</button>
-            <button
-              onClick={() => setPrivacy((v) => !v)}
-              aria-expanded={privacy}
+          </nav>
+          <nav aria-label="Informação legal">
+            <h3>Legal</h3>
+            <a href="#/privacidade">Política de Privacidade</a>
+            <a href="#/cookies">Cookies</a>
+            <a href="#/termos">Termos de utilização</a>
+            <a
+              href="https://www.livroreclamacoes.pt/Inicio/"
+              target="_blank"
+              rel="noreferrer"
             >
-              Privacidade
-            </button>
+              Livro de Reclamações
+            </a>
           </nav>
         </div>
-        {privacy && (
-          <div className="lab-wrap lab-privacy">
-            <h3>Privacidade</h3>
-            <p>
-              As mensagens do formulário de contacto são enviadas por e-mail ao
-              laboratório, que só as usa para lhe responder; não ficam guardadas
-              no site. As preferências da aplicação (como o tema claro ou
-              escuro) podem ficar guardadas neste navegador. A política de
-              privacidade do serviço será disponibilizada antes do lançamento.
-            </p>
-            <button onClick={() => setPrivacy(false)}>Fechar</button>
-          </div>
-        )}
         <div className="lab-wrap lab-footer-bottom">
           <span>
             © {new Date().getFullYear()} Laboratório Catarina Domingos

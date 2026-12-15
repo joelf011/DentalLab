@@ -26,10 +26,11 @@ export const obterLaboratorio = {
   operationId: 'obterLaboratorio',
   summary: 'Ver os dados do laboratório',
   description:
-    'Qualquer pessoa com login. O site usa-os nas Configurações e no cabeçalho da folha impressa da ordem.',
+    'Pública (sem login): são dados da empresa. O site usa-os nas Configurações, no cabeçalho da folha ' +
+    'impressa da ordem, no rodapé e nas páginas de privacidade, cookies e termos.',
   response: {
     200: resposta('Os dados do laboratório.', { $ref: 'Laboratorio#' }),
-    ...respostasErro(401, 404),
+    ...respostasErro(404),
   },
 };
 

@@ -21,6 +21,8 @@ import ClinicDesktopDashboard, {
   type ClinicDesktopView,
 } from './views/backoffice/ClinicDesktopDashboard'
 import PublicLanding from './views/institucional/PublicLanding'
+import PaginaLegal from './views/institucional/PaginaLegal'
+import { PAGINAS_LEGAIS } from './textosLegais'
 import { ThemeToggle } from './theme'
 import { pedido } from './api'
 import { paraUser, type UtilizadorSessaoApi } from './conversoes'
@@ -522,6 +524,15 @@ const ROTAS_PERFIL = {
   },
 } as const
 
+// Rotas que se abrem com ou sem sessão, sem passar ao início do perfil:
+// o link de recuperação da palavra-passe e as páginas legais
+function rotaParaTodos(route: string) {
+  return (
+    route.startsWith('#/recuperar') ||
+    PAGINAS_LEGAIS.some((p) => route === `#/${p.id}`)
+  )
+}
+
 // ─── App Shell ────────────────────────────────────────────────────────────────
 
 export default function App() {
@@ -566,7 +577,7 @@ export default function App() {
   // O evento hashchange (acima) atualiza depois a rota.
   useEffect(() => {
     // O link de recuperação da palavra-passe abre-se mesmo com uma sessão iniciada
-    if (!user || route.startsWith('#/recuperar')) return
+    if (!user || rotaParaTodos(route)) return
     const config = ROTAS_PERFIL[user.role]
     if (!route.startsWith(config.prefix)) window.location.hash = config.fallback
   }, [route, user])
@@ -576,7 +587,7 @@ export default function App() {
   const chaveRota = user ? `${user.id}|${route}` : ''
   if (chaveRota !== rotaVista) {
     setRotaVista(chaveRota)
-    if (user && !route.startsWith('#/recuperar')) {
+    if (user && !rotaParaTodos(route)) {
       const config = ROTAS_PERFIL[user.role]
       const segment = route.replace(config.prefix, '').split('/')[0]
       if (
@@ -627,6 +638,19 @@ export default function App() {
   }
 
   // Link do email "Recuperar a palavra-passe": #/recuperar?codigo=...
+  // Páginas legais (#/privacidade, #/cookies, #/termos): com ou sem sessão
+  const paginaLegal = PAGINAS_LEGAIS.find((p) => route === `#/${p.id}`)?.id
+  if (paginaLegal) {
+    return (
+      <PaginaLegal
+        pagina={paginaLegal}
+        onVoltar={() =>
+          navigate(user ? ROTAS_PERFIL[user.role].fallback : '#/')
+        }
+      />
+    )
+  }
+
   if (route.startsWith('#/recuperar')) {
     const codigo = new URLSearchParams(route.split('?')[1] ?? '').get('codigo')
     return (
