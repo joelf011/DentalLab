@@ -48,14 +48,59 @@ import EditWorkModal, {
 } from '../../components/EditWorkModal'
 import ClinicDesktopNewOrder from './ClinicDesktopNewOrder'
 
-const PER_PAGE = 8
+const PER_PAGE = 20
+
+// Os cartões do painel do Administrador abrem as Encomendas com um destes grupos.
+// As regras são as da vista vw_resumo_ordens, para os números baterem certo.
+export type GrupoPainel =
+  | ''
+  | 'por_receber'
+  | 'em_producao'
+  | 'em_espera'
+  | 'perto_prazo'
+  | 'concluidas'
+
+const GRUPOS_PAINEL: Record<
+  Exclude<GrupoPainel, ''>,
+  { texto: string; regra: (w: WorkOrder) => boolean }
+> = {
+  por_receber: {
+    texto: 'Por receber (Em avaliação)',
+    regra: (w) => w.estadoOrdem === 'Em avaliação',
+  },
+  em_producao: {
+    texto: 'Em produção (Por iniciar, Em processamento e Em prova)',
+    regra: (w) =>
+      ['Por iniciar', 'Em processamento', 'Em prova'].includes(
+        w.estadoOrdem ?? '',
+      ),
+  },
+  em_espera: {
+    texto: 'Em standby (Em espera)',
+    regra: (w) => w.estadoOrdem === 'Em espera',
+  },
+  perto_prazo: {
+    texto: 'Prazo nos próximos 3 dias',
+    regra: (w) =>
+      !['Concluído', 'Entregue', 'Rejeitado'].includes(w.estadoOrdem ?? '') &&
+      w.diasParaPrazo != null &&
+      w.diasParaPrazo >= 0 &&
+      w.diasParaPrazo <= 3,
+  },
+  concluidas: {
+    texto: 'Concluídas e entregues',
+    regra: (w) => ['Concluído', 'Entregue'].includes(w.estadoOrdem ?? ''),
+  },
+}
 
 interface Props {
   onSelectWork: (id: string) => void
   canEdit?: boolean
+  grupoInicial?: GrupoPainel
 }
 
-type SortKey = 'prazo' | 'criadoEm' | 'ref' | 'status'
+// 'padrao': primeiro as encomendas por aceitar (Em avaliação), depois as mais recentes
+type SortKey = 'padrao' | 'prazo' | 'criadoEm' | 'ref' | 'status'
 type SortDir = 'asc' | 'desc'
 
 // Os 8 estados da BD (estados.ts), pela ordem em que uma ordem passa por eles
@@ -143,7 +188,12 @@ function ColHeader({
   )
 }
 
-export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
+export default function Trabalhos({
+  onSelectWork,
+  canEdit = false,
+  grupoInicial = '',
+}: Props) {
+  const [grupo, setGrupo] = useState<GrupoPainel>(grupoInicial)
   const [trabalhos, setTrabalhos] = useState<WorkOrder[]>([])
   const [clientes, setClientes] = useState<ClienteApi[]>([])
   const [tipos, setTipos] = useState<TipoTrabalhoApi[]>([])
@@ -157,7 +207,7 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
   const [filterCliente, setFilterCliente] = useState('')
   const [filterType, setFilterType] = useState('')
   const [filterDeadline, setFilterDeadline] = useState<DeadlineFilter>('')
-  const [sortKey, setSortKey] = useState<SortKey>('prazo')
+  const [sortKey, setSortKey] = useState<SortKey>('padrao')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
   const [page, setPage] = useState(1)
   const [showFilters, setShowFilters] = useState(false)
@@ -240,6 +290,7 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
             w.etapaAtual.toLowerCase().includes(q),
         ),
       )
+    if (grupo) data = data.filter((e) => GRUPOS_PAINEL[grupo].regra(e.dados))
     if (filterStatus)
       data = data.filter((e) => e.dados.estadoOrdem === filterStatus)
     if (filterNat) data = data.filter((e) => e.dados.natureza === filterNat)
@@ -257,6 +308,12 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
       const b = encomendaB.dados
       let va: string | number = 0,
         vb: string | number = 0
+      if (sortKey === 'padrao') {
+        const porAceitarA = a.estadoOrdem === 'Em avaliação' ? 0 : 1
+        const porAceitarB = b.estadoOrdem === 'Em avaliação' ? 0 : 1
+        if (porAceitarA !== porAceitarB) return porAceitarA - porAceitarB
+        return new Date(b.criadoEm).getTime() - new Date(a.criadoEm).getTime()
+      }
       if (sortKey === 'prazo') {
         // sem prazo (ainda "Em avaliação"): ficam no fim
         va = a.prazo ? new Date(a.prazo).getTime() : Number.MAX_SAFE_INTEGER
@@ -281,6 +338,7 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
     return data
   }, [
     search,
+    grupo,
     filterStatus,
     filterNat,
     filterCliente,
@@ -440,6 +498,23 @@ export default function Trabalhos({ onSelectWork, canEdit = false }: Props) {
           <span className="ml-auto text-[11px] text-[var(--muted)] font-mono">
             {filtered.length} encomenda{filtered.length !== 1 ? 's' : ''}
           </span>
+        </div>
+      )}
+
+      {grupo && (
+        <div className="flex items-center gap-3 px-4 md:px-7 py-2 border-b border-[var(--line)] bg-[var(--gold-soft)] flex-shrink-0">
+          <span className="text-[12px] text-[var(--gold-ink)]">
+            Do painel: {GRUPOS_PAINEL[grupo].texto}
+          </span>
+          <button
+            onClick={() => {
+              setGrupo('')
+              setPage(1)
+            }}
+            className="text-[11px] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+          >
+            ✕ Ver todas
+          </button>
         </div>
       )}
 

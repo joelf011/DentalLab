@@ -1,16 +1,32 @@
 import { pedido } from '../../api'
-import { paraWorkOrder, type TrabalhoApi } from '../../conversoes'
+import {
+  paraHistorico,
+  paraWorkOrder,
+  type ComentarioApi,
+  type FicheiroApi,
+  type OrdemApi,
+  type TrabalhoApi,
+} from '../../conversoes'
 import { guardarEdicao } from '../../guardarEdicao'
-import { AppIcon, fileIconName, type IconName } from '../../components/icons'
+import { enviarAnexos, textoComAnexos } from '../../anexos'
+import {
+  EscolherAnexos,
+  ListaFicheiros,
+  TextoDaNota,
+} from '../../components/Anexos'
+import ClientConversation from '../../components/ClientConversation'
+import { Erro } from '../../formularios'
+import { AppIcon } from '../../components/icons'
 import OrderTimeline from '../../components/OrderTimeline'
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import {
   WORK_ORDERS,
   TIMELINE_EVENTS,
-  NOTES,
   type WorkOrder,
   type WorkOrderStep,
-  type InternalNote,
+  type TimelineEvent,
+  type UserRole,
+  type User,
 } from '../../data'
 import {
   StatusBadge,
@@ -26,16 +42,13 @@ import {
   STEP_STATUS,
   useToast,
   WarningBanner,
-  VisibilityBadge,
   ErrorState,
 } from '../../components/ui'
-import type { UserRole, User } from '../../data'
 import StepCompletion from '../../components/StepCompletion'
 import {
   canManageMockStep,
   claimMockStep,
   isMockWorkClaimable,
-  updateMockNotes,
   updateMockWork,
   useMockWorkState,
 } from '../../mockWorkStore'
@@ -175,48 +188,85 @@ function Odontogram({
 function ProcessStep({
   step,
   isLast,
+  atual,
+  emEspera,
 }: {
   step: WorkOrderStep
   isLast: boolean
+  atual: boolean
+  emEspera: boolean
 }) {
-  const cfg = STEP_STATUS[step.status]
+  // Três aspetos: concluída (verde), a etapa atual (destacada) e as seguintes (cinzento)
   const done = step.status === 'concluida'
   const active = step.status === 'em_execucao'
-  const standby = step.status === 'standby'
+  const estadoAtual = emEspera
+    ? 'Em espera'
+    : active
+      ? 'Em execução'
+      : 'Por iniciar'
+  const bola = done
+    ? 'border-emerald-600 bg-emerald-50'
+    : atual
+      ? emEspera
+        ? 'border-orange-500 bg-orange-50'
+        : 'border-[var(--gold)] bg-[var(--gold-soft)]'
+      : 'border-[#D1D5DB] bg-white'
+  const linha = done ? 'bg-emerald-500/40' : 'bg-[#E5E7EB]'
 
   return (
     <div className="flex gap-4">
       <div className="flex flex-col items-center">
         <div
-          className={`w-7 h-7 rounded-full border-2 flex items-center justify-center flex-shrink-0 text-[11px] font-mono ${cfg.ring}`}
+          className={`w-7 h-7 rounded-full border-2 flex items-center justify-center flex-shrink-0 text-[11px] font-mono ${bola}`}
         >
           {done ? (
             <span className="text-emerald-700 text-xs">✓</span>
-          ) : standby ? (
-            <span className="text-orange-700 text-xs">⊠</span>
-          ) : active ? (
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse" />
-          ) : (
-            <span className="text-[#6B7280]" />
-          )}
+          ) : atual && emEspera ? (
+            <span className="text-orange-700 text-xs">⏸</span>
+          ) : atual ? (
+            <span
+              className={`w-2.5 h-2.5 rounded-full bg-[var(--gold)] ${active ? 'animate-pulse' : ''}`}
+            />
+          ) : null}
         </div>
         {!isLast && (
           <div
-            className={`w-px flex-1 mt-1 ${
-              done
-                ? 'bg-emerald-500/25'
-                : active
-                  ? 'bg-amber-400/25'
-                  : 'bg-[#E5E7EB]'
-            }`}
+            className={`w-px flex-1 mt-1 ${linha}`}
             style={{ minHeight: 24 }}
           />
         )}
       </div>
-      <div className="flex-1 pb-5">
+      <div
+        className={`flex-1 mb-4 ${
+          atual
+            ? `-mt-1 px-3 py-2 rounded-md border-l-4 ${
+                emEspera
+                  ? 'border-orange-500 bg-orange-50'
+                  : 'border-[var(--gold)] bg-[var(--gold-soft)]'
+              }`
+            : 'pb-1'
+        }`}
+      >
         <div className="flex items-start justify-between gap-2">
           <div>
-            <p className={`text-[13px] font-medium ${cfg.color}`}>
+            {atual && (
+              <p
+                className={`text-[10px] font-mono uppercase tracking-wider mb-0.5 ${
+                  emEspera ? 'text-orange-700' : 'text-[var(--gold-ink)]'
+                }`}
+              >
+                Etapa atual · {estadoAtual}
+              </p>
+            )}
+            <p
+              className={`text-[13px] font-medium ${
+                done
+                  ? 'text-emerald-800'
+                  : atual
+                    ? 'text-[#1F2937]'
+                    : 'text-[#9CA3AF]'
+              }`}
+            >
               {step.name}
             </p>
             {step.collaboratorName && (
@@ -262,18 +312,32 @@ function AcceptWorkModal({
 }: {
   work: WorkOrder
   onClose: () => void
-  onAccept: (prazo: string) => void
+  onAccept: (prazo: string) => Promise<void> | void
 }) {
   const [prazo, setPrazo] = useState(work.prazo)
   const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
-  const handleAccept = () => {
+  const handleAccept = async () => {
+    if (submitting) return
     if (!prazo) {
       setError('O prazo é obrigatório para aceitar o trabalho.')
       return
     }
-    onAccept(prazo)
-    onClose()
+    setSubmitting(true)
+    setError('')
+    try {
+      await onAccept(prazo)
+      onClose()
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'Não foi possível aceitar o trabalho.',
+      )
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -297,11 +361,12 @@ function AcceptWorkModal({
             Processo atribuído
           </label>
           <div className="px-3 py-2 bg-[#FFFFFF] border border-[#E5E7EB] rounded-sm">
-            <p className="text-[12px] text-[#1F2937]">
-              Processo Padrão — Prótese Fixa
-            </p>
+            <p className="text-[12px] text-[#1F2937]">{work.tipoName}</p>
             <p className="text-[10px] text-[#64748B] font-mono mt-0.5">
-              7 etapas · Receção → Expedição
+              {work.steps.length} etapa{work.steps.length === 1 ? '' : 's'}
+              {work.steps.length > 0
+                ? ` · ${work.steps[0].name} → ${work.steps[work.steps.length - 1].name}`
+                : ''}
             </p>
           </div>
         </div>
@@ -328,11 +393,15 @@ function AcceptWorkModal({
         </div>
 
         <div className="flex justify-end gap-2 pt-2">
-          <Btn variant="ghost" onClick={onClose}>
+          <Btn variant="ghost" onClick={onClose} disabled={submitting}>
             Cancelar
           </Btn>
-          <Btn variant="primary" onClick={handleAccept}>
-            Aceitar Trabalho
+          <Btn
+            variant="primary"
+            onClick={() => void handleAccept()}
+            disabled={submitting}
+          >
+            {submitting ? 'A aceitar...' : 'Aceitar Trabalho'}
           </Btn>
         </div>
       </div>
@@ -347,12 +416,17 @@ function ReopenWorkModal({
 }: {
   work: WorkOrder
   onClose: () => void
-  onReopen: (prazo: string, stepIds: string[]) => void
+  onReopen: (
+    prazo: string,
+    stepIds: string[],
+    reason: string,
+  ) => Promise<void> | void
 }) {
   const [prazo, setPrazo] = useState(work.prazo)
   const [reason, setReason] = useState('')
   const [selectedSteps, setSelectedSteps] = useState<string[]>([])
   const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
   const toggleStep = (stepId: string) => {
     setSelectedSteps((current) =>
@@ -363,7 +437,8 @@ function ReopenWorkModal({
     setError('')
   }
 
-  const handleReopen = () => {
+  const handleReopen = async () => {
+    if (submitting) return
     if (!prazo) {
       setError('Defina o novo prazo de entrega.')
       return
@@ -376,8 +451,20 @@ function ReopenWorkModal({
       setError('Indique o motivo da reabertura.')
       return
     }
-    onReopen(prazo, selectedSteps)
-    onClose()
+    setSubmitting(true)
+    setError('')
+    try {
+      await onReopen(prazo, selectedSteps, reason.trim())
+      onClose()
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'Não foi possível reabrir o trabalho.',
+      )
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -446,11 +533,15 @@ function ReopenWorkModal({
         {error && <p className="text-[11px] text-red-700">! {error}</p>}
 
         <div className="flex justify-end gap-2">
-          <Btn variant="ghost" onClick={onClose}>
+          <Btn variant="ghost" onClick={onClose} disabled={submitting}>
             Cancelar
           </Btn>
-          <Btn variant="primary" onClick={handleReopen}>
-            Confirmar Reabertura
+          <Btn
+            variant="primary"
+            onClick={() => void handleReopen()}
+            disabled={submitting}
+          >
+            {submitting ? 'A reabrir...' : 'Confirmar Reabertura'}
           </Btn>
         </div>
       </div>
@@ -460,17 +551,33 @@ function ReopenWorkModal({
 
 function AssumeStepModal({
   work,
+  currentUser,
   onClose,
   onAssume,
 }: {
   work: WorkOrder
+  currentUser: User
   onClose: () => void
-  onAssume: (stepId: string) => void
+  onAssume: (stepId: string) => Promise<void> | void
 }) {
-  const [selectedStep, setSelectedStep] = useState('')
   const availableSteps = work.steps.filter(
     (s) => s.status === 'nao_iniciado' || s.status === 'standby',
   )
+  const [selectedStep, setSelectedStep] = useState(availableSteps[0]?.id ?? '')
+  const [submitting, setSubmitting] = useState(false)
+
+  const handleConfirm = async () => {
+    if (!selectedStep || submitting) return
+    setSubmitting(true)
+    try {
+      await onAssume(selectedStep)
+      onClose()
+    } catch {
+      // a mensagem já aparece no aviso; o modal fica aberto
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   return (
     <Modal title="Assumir Etapa" subtitle={work.ref} onClose={onClose}>
@@ -478,8 +585,10 @@ function AssumeStepModal({
         <div className="bg-[#FFFFFF] rounded-sm border border-[#E5E7EB] p-4">
           <p className="text-[13px] text-[#1F2937]">{work.descricao}</p>
           <p className="text-[11px] text-[#64748B] mt-1">
-            {work.clienteName} · Prazo:{' '}
-            {new Date(work.prazo).toLocaleDateString('pt-PT')}
+            {work.clienteName}
+            {work.prazo
+              ? ` · Prazo: ${new Date(work.prazo).toLocaleDateString('pt-PT')}`
+              : ''}
           </p>
         </div>
 
@@ -493,6 +602,7 @@ function AssumeStepModal({
             availableSteps.map((s) => (
               <button
                 key={s.id}
+                type="button"
                 onClick={() => setSelectedStep(s.id)}
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-sm border text-left transition-colors ${
                   selectedStep === s.id
@@ -521,8 +631,10 @@ function AssumeStepModal({
         <div className="space-y-1">
           <SectionTitle>Colaborador atual</SectionTitle>
           <div className="flex items-center gap-2">
-            <Avatar name="Ana Martins" size="xs" />
-            <span className="text-[12px] text-[#1F2937]">Ana Martins</span>
+            <Avatar name={currentUser.name} size="xs" />
+            <span className="text-[12px] text-[#1F2937]">
+              {currentUser.name}
+            </span>
             <span className="text-[10px] text-[#64748B] font-mono">
               — a assumir etapa
             </span>
@@ -537,18 +649,15 @@ function AssumeStepModal({
         </div>
 
         <div className="flex justify-end gap-2">
-          <Btn variant="ghost" onClick={onClose}>
+          <Btn variant="ghost" onClick={onClose} disabled={submitting}>
             Cancelar
           </Btn>
           <Btn
             variant="primary"
-            disabled={!selectedStep}
-            onClick={() => {
-              onAssume(selectedStep)
-              onClose()
-            }}
+            disabled={!selectedStep || submitting}
+            onClick={() => void handleConfirm()}
           >
-            Confirmar e Assumir
+            {submitting ? 'A assumir...' : 'Confirmar e Assumir'}
           </Btn>
         </div>
       </div>
@@ -558,70 +667,30 @@ function AssumeStepModal({
 
 // ─── Notes Section ────────────────────────────────────────────────────────────
 
+// As notas do trabalho, em dois separadores:
+// - "Conversa com a clínica": as mensagens da encomenda (a clínica vê-as), com anexos;
+// - "Notas internas": só o laboratório as vê (GET e POST /trabalhos/:id/notas), com anexos internos.
 function NotesSection({
-  workId,
+  trabalhoId,
+  ordemId,
+  isRealWork,
   userRole,
-  author,
 }: {
-  workId: string
+  trabalhoId: string
+  ordemId: number
+  isRealWork: boolean
   userRole: UserRole
-  author: string
 }) {
-  useMockWorkState()
-  const notes = NOTES.filter((n) => n.workId === workId)
-  const [content, setContent] = useState('')
-  const [visibility, setVisibility] = useState<'interna' | 'cliente'>('interna')
-  const [tab, setTab] = useState<'all' | 'interna' | 'cliente'>('all')
-
-  const add = () => {
-    if (!content.trim()) return
-    const note: InternalNote = {
-      id: `n${Date.now()}`,
-      workId,
-      content,
-      author,
-      authorRole: 'laboratorio',
-      date: new Date().toISOString(),
-      visibility,
-    }
-    updateMockNotes((prev) => [note, ...prev])
-    setContent('')
-  }
-
-  const toggleNoteVisibility = (id: string) => {
-    updateMockNotes((prev) =>
-      prev.map((n) =>
-        n.id === id
-          ? {
-              ...n,
-              visibility: n.visibility === 'interna' ? 'cliente' : 'interna',
-            }
-          : n,
-      ),
-    )
-  }
-
-  const filtered =
-    tab === 'all' ? notes : notes.filter((n) => n.visibility === tab)
-  const canEdit = userRole === 'admin'
-
+  const [tab, setTab] = useState<'clinica' | 'interna'>('clinica')
+  if (!isRealWork)
+    return <p className="text-[12px] text-[#6B7280]">Sem notas.</p>
   return (
     <div className="space-y-4">
-      {/* Filter tabs */}
       <div className="flex items-center gap-1 border-b border-[#E5E7EB]">
         {(
           [
-            { id: 'all', label: 'Todas', count: notes.length },
-            {
-              id: 'interna',
-              label: 'Internas',
-              count: notes.filter((n) => n.visibility === 'interna').length,
-            },
-            {
-              id: 'cliente',
-              label: 'Visíveis ao cliente',
-              count: notes.filter((n) => n.visibility === 'cliente').length,
-            },
+            { id: 'clinica', label: 'Conversa com a clínica', icon: 'eye' },
+            { id: 'interna', label: 'Notas internas', icon: 'lock' },
           ] as const
         ).map((t) => (
           <button
@@ -633,59 +702,115 @@ function NotesSection({
                 : 'border-transparent text-[#64748B] hover:text-[#1F2937]'
             }`}
           >
-            {t.id !== 'all' && (
-              <AppIcon
-                name={t.id === 'interna' ? 'lock' : 'eye'}
-                className="inline-block align-middle mr-1.5 h-3.5 w-3.5"
-              />
-            )}
+            <AppIcon
+              name={t.icon}
+              className="inline-block align-middle mr-1.5 h-3.5 w-3.5"
+            />
             {t.label}
-            <span className="ml-1.5 text-[10px] font-mono opacity-60">
-              {t.count}
-            </span>
           </button>
         ))}
       </div>
-
-      {/* Note list */}
-      {filtered.length === 0 ? (
-        <p className="text-[12px] text-[#6B7280] py-4">
-          Sem notas nesta categoria.
-        </p>
+      {tab === 'clinica' ? (
+        <ClientConversation ordemId={ordemId} lado="laboratorio" />
       ) : (
-        filtered.map((n) => (
+        <NotasInternas
+          trabalhoId={trabalhoId}
+          podeEscrever={userRole === 'admin' || userRole === 'colaborador'}
+        />
+      )}
+    </div>
+  )
+}
+
+function NotasInternas({
+  trabalhoId,
+  podeEscrever,
+}: {
+  trabalhoId: string
+  podeEscrever: boolean
+}) {
+  const [notas, setNotas] = useState<ComentarioApi[]>([])
+  const [ficheiros, setFicheiros] = useState<FicheiroApi[]>([])
+  const [versao, setVersao] = useState(0)
+  const [texto, setTexto] = useState('')
+  const [anexos, setAnexos] = useState<File[]>([])
+  const [erro, setErro] = useState('')
+  const [aGuardar, setAGuardar] = useState(false)
+
+  // As notas internas e os ficheiros internos do trabalho (para os anexos serem links)
+  useEffect(() => {
+    let atual = true
+    Promise.all([
+      pedido<ComentarioApi[]>('GET', `/trabalhos/${trabalhoId}/notas`),
+      pedido<FicheiroApi[]>('GET', `/trabalhos/${trabalhoId}/ficheiros`).catch(
+        () => [],
+      ),
+    ])
+      .then(([lista, internos]) => {
+        if (!atual) return
+        setNotas(lista)
+        setFicheiros(internos)
+      })
+      .catch((causa) => {
+        if (atual)
+          setErro(
+            causa instanceof Error
+              ? causa.message
+              : 'Não foi possível carregar as notas.',
+          )
+      })
+    return () => {
+      atual = false
+    }
+  }, [trabalhoId, versao])
+
+  // Primeiro os anexos (POST /trabalhos/:id/ficheiros), depois a nota com os nomes dos que foram
+  async function guardar() {
+    if ((!texto.trim() && !anexos.length) || aGuardar) return
+    setAGuardar(true)
+    setErro('')
+    try {
+      const { enviados, erros } = await enviarAnexos(
+        `/trabalhos/${trabalhoId}/ficheiros`,
+        anexos,
+      )
+      const conteudo = textoComAnexos(texto.trim(), enviados)
+      if (conteudo)
+        await pedido('POST', `/trabalhos/${trabalhoId}/notas`, { conteudo })
+      setTexto('')
+      setAnexos([])
+      setErro(erros.join(' '))
+      setVersao((v) => v + 1)
+    } catch (causa) {
+      setErro(
+        causa instanceof Error
+          ? causa.message
+          : 'Não foi possível guardar a nota.',
+      )
+    } finally {
+      setAGuardar(false)
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      <p className="text-[12px] text-[#64748B]">
+        Só o laboratório vê estas notas e os seus anexos.
+      </p>
+      {notas.length === 0 ? (
+        <p className="text-[12px] text-[#6B7280] py-2">Sem notas internas.</p>
+      ) : (
+        notas.map((nota) => (
           <div
-            key={n.id}
-            className={`p-3.5 rounded-sm border transition-colors ${
-              n.visibility === 'cliente'
-                ? 'bg-[var(--surface)] border-[var(--gold)]/40'
-                : 'bg-[#FFFFFF] border-[#E5E7EB] hover:border-[#9CA3AF]'
-            }`}
+            key={nota.id}
+            className="p-3.5 rounded-sm border bg-[#FFFFFF] border-[#E5E7EB]"
           >
-            {/* Visibility indicator + toggle */}
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <VisibilityBadge
-                visibility={n.visibility}
-                onChange={
-                  canEdit && n.authorRole !== 'clinica'
-                    ? () => toggleNoteVisibility(n.id)
-                    : undefined
-                }
-              />
-              {canEdit && n.authorRole !== 'clinica' && (
-                <span className="text-[9px] text-[#9CA3AF] font-mono">
-                  clique para alterar
-                </span>
-              )}
-            </div>
-            <p className="text-[12px] text-[#1F2937] leading-relaxed">
-              {n.content}
-            </p>
+            <TextoDaNota texto={nota.conteudo} ficheiros={ficheiros} />
             <div className="flex items-center gap-2 mt-2.5">
-              <Avatar name={n.author} size="xs" />
+              <Avatar name={nota.autor} size="xs" />
               <span className="text-[10px] text-[#64748B] font-mono">
-                {n.author} ·{' '}
-                {new Date(n.date).toLocaleDateString('pt-PT', {
+                {nota.autor} ·{' '}
+                {new Date(nota.data_criacao).toLocaleDateString('pt-PT', {
                   day: '2-digit',
                   month: 'short',
                   hour: '2-digit',
@@ -696,47 +821,31 @@ function NotesSection({
           </div>
         ))
       )}
-
-      {/* Add note form */}
-      {canEdit && (
+      {podeEscrever && (
         <div className="space-y-2.5 pt-3 border-t border-[#E5E7EB]">
           <textarea
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            placeholder="Adicionar nota..."
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            placeholder="Adicionar nota interna..."
             rows={2}
+            maxLength={5000}
             className="w-full px-3 py-2.5 bg-[#FFFFFF] border border-[#E5E7EB] rounded-sm text-[12px] text-[#1F2937] placeholder-[#9CA3AF] focus:border-[#C9A227]/50 focus:outline-none resize-none"
           />
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
-              <span className="text-[10px] text-[#6B7280]">Guardar como:</span>
-              {(['interna', 'cliente'] as const).map((v) => (
-                <button
-                  key={v}
-                  onClick={() => setVisibility(v)}
-                  className={`text-[10px] font-mono px-2 py-1 rounded-sm border transition-all ${
-                    visibility === v
-                      ? v === 'cliente'
-                        ? 'border-emerald-500/40 text-emerald-700 bg-emerald-400/10'
-                        : 'border-zinc-500/40 text-slate-700 bg-zinc-500/10'
-                      : 'border-[#E5E7EB] text-[#64748B] hover:text-[#1F2937]'
-                  }`}
-                >
-                  <AppIcon
-                    name={v === 'interna' ? 'lock' : 'eye'}
-                    className="inline-block align-middle mr-1 h-3.5 w-3.5"
-                  />
-                  {v === 'interna' ? 'Interna' : 'Visível ao cliente'}
-                </button>
-              ))}
-            </div>
+          <EscolherAnexos
+            anexos={anexos}
+            onChange={setAnexos}
+            onErro={setErro}
+            disabled={aGuardar}
+          />
+          <Erro texto={erro} />
+          <div className="flex justify-end">
             <Btn
               size="sm"
               variant="primary"
-              onClick={add}
-              disabled={!content.trim()}
+              onClick={() => void guardar()}
+              disabled={(!texto.trim() && !anexos.length) || aGuardar}
             >
-              Guardar nota
+              {aGuardar ? 'A guardar...' : 'Guardar nota'}
             </Btn>
           </div>
         </div>
@@ -747,264 +856,114 @@ function NotesSection({
 
 // ─── Files Section ────────────────────────────────────────────────────────────
 
-type FileItem = {
-  name: string
-  visibility: 'interna' | 'cliente'
-  size?: string
-}
-type FileSection = {
-  label: string
-  icon: IconName
-  visibility: 'interna' | 'cliente'
-  files: FileItem[]
-}
-
-function FilesSection({ natureza }: { natureza: 'fisico' | 'digital' }) {
-  const [sections, setSections] = useState<FileSection[]>(
-    natureza === 'digital'
-      ? [
-          {
-            label: 'Ficheiros de Trabalho',
-            icon: 'cube',
-            visibility: 'interna',
-            files: [
-              {
-                name: 'modelo_superior.stl',
-                visibility: 'interna',
-                size: '4.2 MB',
-              },
-              {
-                name: 'modelo_inferior.stl',
-                visibility: 'interna',
-                size: '3.8 MB',
-              },
-              {
-                name: 'antagonista.stl',
-                visibility: 'interna',
-                size: '2.1 MB',
-              },
-            ],
-          },
-          {
-            label: 'Documentos',
-            icon: 'file-text',
-            visibility: 'interna',
-            files: [
-              {
-                name: 'proposta_DSD_v2.pdf',
-                visibility: 'cliente',
-                size: '1.2 MB',
-              },
-              {
-                name: 'instrucoes_tecnicas.pdf',
-                visibility: 'interna',
-                size: '0.4 MB',
-              },
-            ],
-          },
-          {
-            label: 'Fotografias',
-            icon: 'camera',
-            visibility: 'interna',
-            files: [
-              {
-                name: 'foto_scan_01.jpg',
-                visibility: 'interna',
-                size: '2.8 MB',
-              },
-              {
-                name: 'foto_scan_02.jpg',
-                visibility: 'interna',
-                size: '3.1 MB',
-              },
-              {
-                name: 'render_final.jpg',
-                visibility: 'cliente',
-                size: '5.4 MB',
-              },
-            ],
-          },
-        ]
-      : [
-          {
-            label: 'Documentos de Entrada',
-            icon: 'file-text',
-            visibility: 'interna',
-            files: [
-              { name: 'prescricao.pdf', visibility: 'interna', size: '0.8 MB' },
-              {
-                name: 'rx_panoramico.jpg',
-                visibility: 'interna',
-                size: '4.5 MB',
-              },
-            ],
-          },
-          {
-            label: 'Fotografias de Processo',
-            icon: 'camera',
-            visibility: 'interna',
-            files: [
-              {
-                name: 'foto_impressao_01.jpg',
-                visibility: 'interna',
-                size: '3.2 MB',
-              },
-              {
-                name: 'foto_gesso_01.jpg',
-                visibility: 'interna',
-                size: '2.7 MB',
-              },
-              {
-                name: 'foto_enceramento_01.jpg',
-                visibility: 'interna',
-                size: '3.1 MB',
-              },
-              {
-                name: 'foto_prova_final.jpg',
-                visibility: 'cliente',
-                size: '4.0 MB',
-              },
-            ],
-          },
-        ],
+// Os ficheiros do trabalho, em duas listas:
+// - os da encomenda (GET /ordens/:id/ficheiros): a clínica também os vê, incluindo os anexos das notas;
+// - os internos do trabalho (GET /trabalhos/:id/ficheiros): fotografias e anexos das notas internas.
+function FilesSection({
+  trabalhoId,
+  ordemId,
+  isRealWork,
+}: {
+  trabalhoId: string
+  ordemId: number
+  isRealWork: boolean
+}) {
+  if (!isRealWork)
+    return <p className="text-[12px] text-[#6B7280]">Sem ficheiros.</p>
+  return (
+    <div className="space-y-5">
+      <GrupoFicheiros
+        titulo="Ficheiros da encomenda"
+        descricao="Enviados pela clínica ou pelo laboratório. A clínica vê esta lista."
+        caminho={`/ordens/${ordemId}/ficheiros`}
+      />
+      <GrupoFicheiros
+        titulo="Ficheiros internos do trabalho"
+        descricao="Fotografias da produção e anexos das notas internas. Só o laboratório os vê."
+        caminho={`/trabalhos/${trabalhoId}/ficheiros`}
+      />
+    </div>
   )
+}
 
-  const toggleFileVisibility = (sectionLabel: string, fileName: string) => {
-    setSections((prev) =>
-      prev.map((s) =>
-        s.label !== sectionLabel
-          ? s
-          : {
-              ...s,
-              files: s.files.map((f) =>
-                f.name !== fileName
-                  ? f
-                  : {
-                      ...f,
-                      visibility:
-                        f.visibility === 'interna' ? 'cliente' : 'interna',
-                    },
-              ),
-            },
-      ),
-    )
+// Uma lista de ficheiros (GET caminho), com o envio de mais (POST caminho)
+function GrupoFicheiros({
+  titulo,
+  descricao,
+  caminho,
+}: {
+  titulo: string
+  descricao: string
+  caminho: string
+}) {
+  const [ficheiros, setFicheiros] = useState<FicheiroApi[] | null>(null)
+  const [versao, setVersao] = useState(0)
+  const [anexos, setAnexos] = useState<File[]>([])
+  const [erro, setErro] = useState('')
+  const [aEnviar, setAEnviar] = useState(false)
+
+  useEffect(() => {
+    let atual = true
+    pedido<FicheiroApi[]>('GET', caminho)
+      .then((lista) => {
+        if (atual) setFicheiros(lista)
+      })
+      .catch((causa) => {
+        if (!atual) return
+        setFicheiros([])
+        setErro(
+          causa instanceof Error
+            ? causa.message
+            : 'Não foi possível carregar os ficheiros.',
+        )
+      })
+    return () => {
+      atual = false
+    }
+  }, [caminho, versao])
+
+  async function enviar() {
+    if (!anexos.length || aEnviar) return
+    setAEnviar(true)
+    setErro('')
+    const { erros } = await enviarAnexos(caminho, anexos)
+    setAnexos([])
+    setErro(erros.join(' '))
+    setVersao((v) => v + 1)
+    setAEnviar(false)
   }
 
-  const allFiles = sections.flatMap((s) => s.files)
-  const clientCount = allFiles.filter((f) => f.visibility === 'cliente').length
-  const totalCount = allFiles.length
-
   return (
-    <div className="space-y-6">
-      {/* Summary banner */}
-      <div className="flex items-center gap-3 px-4 py-3 bg-[#FFFFFF] border border-[#E5E7EB] rounded-sm">
-        <div className="flex-1">
-          <p className="text-[11px] text-[#475569]">
-            Visibilidade dos ficheiros
-          </p>
-          <p className="text-[12px] text-[#1F2937] mt-0.5">
-            <span className="text-emerald-700 font-mono">{clientCount}</span> de{' '}
-            <span className="font-mono">{totalCount}</span> ficheiros visíveis
-            ao cliente
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <span className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-mono text-emerald-700 bg-emerald-400/10 border border-emerald-400/20 rounded-sm">
-            <AppIcon name="eye" className="h-3.5 w-3.5" /> {clientCount} cliente
-          </span>
-          <span className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-mono text-slate-500 bg-zinc-500/8 border border-zinc-500/15 rounded-sm">
-            <AppIcon name="lock" className="h-3.5 w-3.5" />{' '}
-            {totalCount - clientCount} interno
-          </span>
-        </div>
+    <section className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-sm p-4 space-y-3">
+      <div>
+        <SectionTitle>{titulo}</SectionTitle>
+        <p className="text-[11px] text-[#64748B] mt-1">{descricao}</p>
       </div>
-
-      {sections.map((s) => (
-        <div key={s.label}>
-          <div className="flex items-center gap-2 mb-3">
-            <AppIcon name={s.icon} className="h-4 w-4 text-[var(--muted)]" />
-            <h4 className="text-[11px] font-mono text-[#64748B] uppercase tracking-wider">
-              {s.label}
-            </h4>
-            <span className="text-[9px] font-mono text-[#9CA3AF]">
-              {s.files.length} ficheiros
-            </span>
-          </div>
-
-          {s.files.length === 0 ? (
-            <div className="border border-dashed border-[#E5E7EB] rounded-sm py-5 flex flex-col items-center gap-2 text-center cursor-pointer hover:border-[#C9A227]/30 transition-colors">
-              <AppIcon name="upload" className="h-6 w-6 text-[var(--muted)]" />
-              <span className="text-[11px] text-[#6B7280]">
-                Arrastar ficheiros ou clique para carregar
-              </span>
-            </div>
-          ) : (
-            <div className="space-y-1.5">
-              {s.files.map((f) => {
-                const isStl = f.name.endsWith('.stl')
-                const isClient = f.visibility === 'cliente'
-                return (
-                  <div
-                    key={f.name}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-sm border transition-colors ${
-                      isStl
-                        ? 'border-sky-400/25 bg-sky-950/30'
-                        : isClient
-                          ? 'border-emerald-500/20 bg-emerald-950/20'
-                          : 'border-[#E5E7EB] bg-[#FFFFFF]'
-                    }`}
-                  >
-                    <span
-                      className={`text-sm flex-shrink-0 ${
-                        isStl ? 'text-sky-700' : 'text-[#64748B]'
-                      }`}
-                    >
-                      <AppIcon
-                        name={fileIconName(f.name)}
-                        className="h-5 w-5"
-                      />
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <p
-                        className={`text-[12px] truncate ${
-                          isStl ? 'text-sky-700 font-mono' : 'text-[#1F2937]'
-                        }`}
-                      >
-                        {f.name}
-                      </p>
-                      {f.size && (
-                        <p className="text-[10px] text-[#6B7280] font-mono">
-                          {f.size}
-                        </p>
-                      )}
-                    </div>
-                    <VisibilityBadge
-                      visibility={f.visibility}
-                      onChange={() => toggleFileVisibility(s.label, f.name)}
-                    />
-                    {isStl && (
-                      <span className="text-[10px] text-sky-700 font-mono bg-sky-400/10 px-1.5 py-0.5 rounded-sm border border-sky-400/20">
-                        STL
-                      </span>
-                    )}
-                    <button
-                      aria-label={`Descarregar ${f.name}`}
-                      title={`Descarregar ${f.name}`}
-                      className="text-[var(--muted)] hover:text-[var(--gold-ink)] transition-colors flex-shrink-0 p-2"
-                    >
-                      <AppIcon name="download" className="h-4 w-4" />
-                    </button>
-                  </div>
-                )
-              })}
-              <button className="text-[11px] text-[#64748B] hover:text-[#C9A227] transition-colors flex items-center gap-1 mt-1">
-                <AppIcon name="plus" className="h-4 w-4" /> Adicionar ficheiro
-              </button>
-            </div>
-          )}
-        </div>
-      ))}
-    </div>
+      {ficheiros === null ? (
+        <p className="text-[12px] text-[#64748B]">A carregar…</p>
+      ) : (
+        <ListaFicheiros ficheiros={ficheiros} vazio="Sem ficheiros." />
+      )}
+      <div className="pt-3 border-t border-[#E5E7EB] space-y-2">
+        <EscolherAnexos
+          anexos={anexos}
+          onChange={setAnexos}
+          onErro={setErro}
+          disabled={aEnviar}
+        />
+        <Erro texto={erro} />
+        {anexos.length > 0 && (
+          <Btn
+            size="sm"
+            variant="primary"
+            onClick={() => void enviar()}
+            disabled={aEnviar}
+          >
+            {aEnviar ? 'A enviar...' : `Enviar ${anexos.length} ficheiro(s)`}
+          </Btn>
+        )}
+      </div>
+    </section>
   )
 }
 
@@ -1026,32 +985,54 @@ export default function TrabalhoDetalhe({
   collaboratorView,
 }: Props) {
   useMockWorkState()
+  const isNumericId = /^\d+$/.test(workId)
   const [real, setReal] = useState<WorkOrder>()
   const [erroReal, setErroReal] = useState('')
+  const [apiEvents, setApiEvents] = useState<TimelineEvent[]>([])
+  const [versao, setVersao] = useState(0)
+  const recarregar = () => setVersao((v) => v + 1)
+
   useEffect(() => {
+    if (!isNumericId) return
     let atual = true
-    if (/^\d+$/.test(workId))
-      pedido<TrabalhoApi>('GET', '/trabalhos/' + workId)
-        .then((trabalho) => {
-          if (atual) {
-            setReal(paraWorkOrder(trabalho))
-            setErroReal('')
-          }
-        })
-        .catch((erro) => {
-          if (atual) setErroReal(erro.message)
-        })
+    pedido<TrabalhoApi>('GET', `/trabalhos/${workId}`)
+      .then(async (trabalho) => {
+        const convertido = paraWorkOrder(trabalho)
+        let eventos: TimelineEvent[] = []
+        try {
+          const ordem = await pedido<OrdemApi>(
+            'GET',
+            `/ordens/${convertido.ordemId}`,
+          )
+          eventos = paraHistorico(ordem)
+        } catch {
+          // sem histórico, o resto do trabalho mostra-se na mesma
+        }
+        if (!atual) return
+        setReal(convertido)
+        setApiEvents(eventos)
+        setErroReal('')
+      })
+      .catch((erro) => {
+        if (atual)
+          setErroReal(
+            erro instanceof Error ? erro.message : 'Erro ao carregar trabalho.',
+          )
+      })
     return () => {
       atual = false
     }
-  }, [workId])
-  const work = /^\d+$/.test(workId)
+  }, [isNumericId, workId, versao])
+
+  const work = isNumericId
     ? real?.id === workId
       ? real
       : undefined
     : WORK_ORDERS.find((trabalho) => trabalho.id === workId)
+
   const setWork = (updater: (previous: WorkOrder) => WorkOrder) =>
     work?.ordemId ? setReal(updater(work)) : updateMockWork(workId, updater)
+
   const [activeTab, setActiveTab] = useState('processo')
   const [modal, setModal] = useState<
     'accept' | 'assume' | 'complete' | 'reopen' | 'edit' | null
@@ -1061,10 +1042,10 @@ export default function TrabalhoDetalhe({
 
   if (!work) return <ErrorState message={erroReal || 'A carregar trabalho…'} />
 
-  const days = Math.ceil(
-    (new Date(work.prazo).getTime() - Date.now()) / 86400000,
-  )
-  const isLate = work.status !== 'concluido' && days < 0
+  const days = work.prazo
+    ? Math.ceil((new Date(work.prazo).getTime() - Date.now()) / 86400000)
+    : 0
+  const isLate = Boolean(work.prazo) && work.status !== 'concluido' && days < 0
   const isInternalManager = userRole === 'admin'
   const collaboratorCanAssume =
     userRole === 'colaborador' &&
@@ -1081,15 +1062,14 @@ export default function TrabalhoDetalhe({
     { id: 'ficheiros', label: 'Ficheiros' },
   ]
 
-  const events = TIMELINE_EVENTS.filter((e) => e.workId === workId).sort(
-    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
-  )
+  const events = (
+    isNumericId ? apiEvents : TIMELINE_EVENTS.filter((e) => e.workId === workId)
+  ).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       {ToastEl}
 
-      {/* Warning banners */}
       {userRole !== 'colaborador' && isLate && (
         <WarningBanner
           message={`Prazo excedido em ${Math.abs(days)} dias — este trabalho necessita de atenção imediata.`}
@@ -1104,7 +1084,6 @@ export default function TrabalhoDetalhe({
           />
         )}
 
-      {/* Header */}
       <div
         className={`flex-shrink-0 border-b ${
           isLate ? 'border-b-red-500/40' : 'border-b-[#E5E7EB]'
@@ -1132,15 +1111,17 @@ export default function TrabalhoDetalhe({
               </span>
             </div>
             <h1 className="text-[20px] font-serif text-[#1F2937] leading-tight mt-1">
-              {work.descricao}
+              {work.descricao || work.tipoName}
             </h1>
             <p className="text-[12px] text-[#64748B] mt-1">
               {work.clienteName} · {work.medico} · Identificação:{' '}
-              {work.identificadorPaciente}
+              {work.identificadorPaciente || '—'}
             </p>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0 flex-wrap justify-end">
-            <DeadlineBadge prazo={work.prazo} status={work.status} />
+            {work.prazo && (
+              <DeadlineBadge prazo={work.prazo} status={work.status} />
+            )}
             {userRole === 'admin' && work.status === 'por_receber' && (
               <Btn
                 variant="primary"
@@ -1192,11 +1173,8 @@ export default function TrabalhoDetalhe({
         </div>
       </div>
 
-      {/* Content */}
       <div className="flex-1 overflow-hidden flex">
-        {/* Main content */}
         <div className="flex-1 flex flex-col overflow-hidden">
-          {/* Tabs */}
           <div className="flex items-center border-b border-[#E5E7EB] px-7 flex-shrink-0 overflow-x-auto">
             {tabs.map((t) => (
               <button
@@ -1221,6 +1199,12 @@ export default function TrabalhoDetalhe({
                     key={step.id}
                     step={step}
                     isLast={i === work.steps.length - 1}
+                    atual={
+                      work.status !== 'concluido' &&
+                      step.id ===
+                        work.steps.find((e) => e.status !== 'concluida')?.id
+                    }
+                    emEspera={work.estadoOrdem === 'Em espera'}
                   />
                 ))}
               </div>
@@ -1247,21 +1231,25 @@ export default function TrabalhoDetalhe({
             {activeTab === 'notas' && (
               <div className="max-w-xl">
                 <NotesSection
-                  workId={work.id}
+                  trabalhoId={work.id}
+                  ordemId={Number(work.ordemId)}
+                  isRealWork={isNumericId}
                   userRole={userRole}
-                  author={currentUser.name}
                 />
               </div>
             )}
             {activeTab === 'ficheiros' && (
               <div className="max-w-xl">
-                <FilesSection natureza={work.natureza} />
+                <FilesSection
+                  trabalhoId={work.id}
+                  ordemId={Number(work.ordemId)}
+                  isRealWork={isNumericId}
+                />
               </div>
             )}
           </div>
         </div>
 
-        {/* Right info panel */}
         <div className="w-72 flex-shrink-0 border-l border-[#E5E7EB] overflow-y-auto">
           <div className="p-5 space-y-5">
             <div className="space-y-3">
@@ -1271,14 +1259,18 @@ export default function TrabalhoDetalhe({
               <Field label="Requisitado por" value={work.requisitadoPor} />
               <Field
                 label="Identificação"
-                value={work.identificadorPaciente}
+                value={work.identificadorPaciente || '—'}
                 mono
               />
               <Field
                 label="Sexo / Idade"
                 value={`${
-                  work.sexo === 'M' ? 'Masculino' : 'Feminino'
-                } · ${work.idade} anos`}
+                  work.sexo === 'M'
+                    ? 'Masculino'
+                    : work.sexo === 'F'
+                      ? 'Feminino'
+                      : 'Não indicado'
+                } · ${work.idade != null ? `${work.idade} anos` : '—'}`}
               />
             </div>
 
@@ -1291,8 +1283,7 @@ export default function TrabalhoDetalhe({
                 label="Natureza"
                 value={<NatureBadge natureza={work.natureza} />}
               />
-
-              <Field label="Cor" value={work.cor} mono />
+              <Field label="Cor" value={work.cor || '—'} mono />
             </div>
 
             <GoldDivider />
@@ -1302,18 +1293,28 @@ export default function TrabalhoDetalhe({
               <Field
                 label="Prazo de entrega"
                 value={
-                  <DeadlineBadge prazo={work.prazo} status={work.status} />
+                  work.prazo ? (
+                    <DeadlineBadge prazo={work.prazo} status={work.status} />
+                  ) : (
+                    '—'
+                  )
                 }
               />
               <Field
                 label="Próxima consulta"
-                value={new Date(work.proximaConsulta).toLocaleDateString(
-                  'pt-PT',
-                )}
+                value={
+                  work.proximaConsulta
+                    ? new Date(work.proximaConsulta).toLocaleDateString('pt-PT')
+                    : '—'
+                }
               />
               <Field
                 label="Criado em"
-                value={new Date(work.criadoEm).toLocaleDateString('pt-PT')}
+                value={
+                  work.criadoEm
+                    ? new Date(work.criadoEm).toLocaleDateString('pt-PT')
+                    : '—'
+                }
               />
             </div>
 
@@ -1329,7 +1330,7 @@ export default function TrabalhoDetalhe({
                       {work.responsavelName}
                     </p>
                     <p className="text-[10px] text-[#64748B] font-mono">
-                      Etapa: {work.etapaAtual}
+                      Etapa: {work.etapaAtual || '—'}
                     </p>
                   </div>
                 </div>
@@ -1361,13 +1362,19 @@ export default function TrabalhoDetalhe({
         </div>
       </div>
 
-      {/* Modals */}
       {modal === 'accept' && (
         <AcceptWorkModal
           work={work}
           onClose={() => setModal(null)}
-          onAccept={(prazo) => {
-            setWork((prev) => ({ ...prev, prazo, status: 'em_producao' }))
+          onAccept={async (prazo) => {
+            if (isNumericId) {
+              await pedido('POST', `/ordens/${work.ordemId}/aceitar`, {
+                prazo_entrega: prazo,
+              })
+              recarregar()
+            } else {
+              setWork((prev) => ({ ...prev, prazo, status: 'em_producao' }))
+            }
             show('Trabalho aceite com sucesso')
           }}
         />
@@ -1375,10 +1382,16 @@ export default function TrabalhoDetalhe({
       {modal === 'assume' && (
         <AssumeStepModal
           work={work}
+          currentUser={currentUser}
           onClose={() => setModal(null)}
-          onAssume={(stepId) => {
+          onAssume={async (stepId) => {
             try {
-              claimMockStep(work.id, currentUser, stepId)
+              if (isNumericId) {
+                await pedido('POST', `/etapas-trabalho/${stepId}/assumir`)
+                recarregar()
+              } else {
+                claimMockStep(work.id, currentUser, stepId)
+              }
               show('Etapa assumida')
             } catch (error) {
               show(
@@ -1387,6 +1400,7 @@ export default function TrabalhoDetalhe({
                   : 'Não foi possível assumir a etapa.',
                 'error',
               )
+              throw error
             }
           }}
         />
@@ -1398,6 +1412,7 @@ export default function TrabalhoDetalhe({
           onClose={() => setModal(null)}
           onDone={() => {
             setModal(null)
+            recarregar()
             show('Etapa atualizada com sucesso')
           }}
         />
@@ -1406,31 +1421,40 @@ export default function TrabalhoDetalhe({
         <ReopenWorkModal
           work={work}
           onClose={() => setModal(null)}
-          onReopen={(prazo, stepIds) => {
-            const firstReopenedStep = work.steps.find((step) =>
-              stepIds.includes(step.id),
-            )
-            setWork((prev) => ({
-              ...prev,
-              prazo,
-              status: 'em_producao',
-              etapaAtual: firstReopenedStep?.name ?? prev.etapaAtual,
-              responsavelId: undefined,
-              responsavelName: undefined,
-              steps: prev.steps.map((step) =>
-                stepIds.includes(step.id)
-                  ? {
-                      ...step,
-                      status: 'nao_iniciado',
-                      collaboratorId: undefined,
-                      collaboratorName: undefined,
-                      startedAt: undefined,
-                      completedAt: undefined,
-                      standbyReason: undefined,
-                    }
-                  : step,
-              ),
-            }))
+          onReopen={async (prazo, stepIds, reason) => {
+            if (isNumericId) {
+              await pedido('POST', `/trabalhos/${work.id}/reabrir`, {
+                motivo: reason,
+                prazo_entrega: prazo,
+                etapas: stepIds.map((id) => Number(id)),
+              })
+              recarregar()
+            } else {
+              const firstReopenedStep = work.steps.find((step) =>
+                stepIds.includes(step.id),
+              )
+              setWork((prev) => ({
+                ...prev,
+                prazo,
+                status: 'em_producao',
+                etapaAtual: firstReopenedStep?.name ?? prev.etapaAtual,
+                responsavelId: undefined,
+                responsavelName: undefined,
+                steps: prev.steps.map((step) =>
+                  stepIds.includes(step.id)
+                    ? {
+                        ...step,
+                        status: 'nao_iniciado',
+                        collaboratorId: undefined,
+                        collaboratorName: undefined,
+                        startedAt: undefined,
+                        completedAt: undefined,
+                        standbyReason: undefined,
+                      }
+                    : step,
+                ),
+              }))
+            }
             show('Trabalho reaberto e etapas reiniciadas')
           }}
         />
@@ -1441,11 +1465,7 @@ export default function TrabalhoDetalhe({
           onClose={() => setModal(null)}
           onSave={async (metadata) => {
             await guardarEdicao(work, metadata)
-            setReal(
-              paraWorkOrder(
-                await pedido<TrabalhoApi>('GET', '/trabalhos/' + work.id),
-              ),
-            )
+            recarregar()
             setModal(null)
             show('Dados do trabalho atualizados')
           }}

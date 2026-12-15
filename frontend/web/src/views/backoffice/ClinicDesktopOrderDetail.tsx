@@ -1,4 +1,5 @@
 import ClientConversation from '../../components/ClientConversation'
+import { ListaFicheiros } from '../../components/Anexos'
 import OrderTimeline from '../../components/OrderTimeline'
 import { useEffect, useState } from 'react'
 import { NatureBadge } from '../../components/ui'
@@ -13,7 +14,8 @@ import {
   type OrdemApi,
 } from '../../conversoes'
 
-type DetailTab = 'resumo' | 'progresso' | 'informacao' | 'historico'
+type DetailTab =
+  'resumo' | 'progresso' | 'informacao' | 'ficheiros' | 'historico'
 
 interface ClinicDesktopOrderDetailProps {
   orderId: string // id da ordem de trabalho
@@ -23,7 +25,8 @@ interface ClinicDesktopOrderDetailProps {
 const TABS: { id: DetailTab; label: string }[] = [
   { id: 'resumo', label: 'Resumo' },
   { id: 'progresso', label: 'Progresso' },
-  { id: 'informacao', label: 'Informação' },
+  { id: 'informacao', label: 'Notas' },
+  { id: 'ficheiros', label: 'Ficheiros' },
   { id: 'historico', label: 'Histórico' },
 ]
 
@@ -229,6 +232,8 @@ export default function ClinicDesktopOrderDetail({
   const [ficheiros, setFicheiros] = useState<FicheiroApi[]>([])
   const [erro, setErro] = useState('')
   const [aImprimir, setAImprimir] = useState(false)
+  // Sobe quando se envia uma nota com anexos: volta a ler os ficheiros
+  const [versao, setVersao] = useState(0)
 
   // GET /ordens/:id (com os trabalhos) e GET /ordens/:id/ficheiros.
   // Uma ordem de outra clínica dá 404: a mensagem da API aparece no lugar do detalhe.
@@ -242,7 +247,7 @@ export default function ClinicDesktopOrderDetail({
         setFicheiros(lista)
       })
       .catch((causa: Error) => setErro(causa.message))
-  }, [orderId])
+  }, [orderId, versao])
 
   if (erro || !order) {
     return (
@@ -519,7 +524,25 @@ export default function ClinicDesktopOrderDetail({
 
           {activeTab === 'informacao' && (
             <div className="max-w-5xl">
-              <ClientConversation ordemId={order.id} />
+              <ClientConversation
+                ordemId={order.id}
+                lado="clinica"
+                onFicheirosMudaram={() => setVersao((v) => v + 1)}
+              />
+            </div>
+          )}
+          {activeTab === 'ficheiros' && (
+            <div className="max-w-5xl">
+              <SummaryCard title="Ficheiros da encomenda">
+                <p className="text-[12px] text-[#64748B] mb-3">
+                  Os ficheiros enviados com a encomenda e os anexos das notas,
+                  seus e do laboratório.
+                </p>
+                <ListaFicheiros
+                  ficheiros={ficheiros}
+                  vazio="Esta encomenda não tem ficheiros."
+                />
+              </SummaryCard>
             </div>
           )}
           {activeTab === 'historico' && (
