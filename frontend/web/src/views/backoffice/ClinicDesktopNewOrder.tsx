@@ -7,6 +7,7 @@ import {
   type TipoTrabalhoApi,
 } from '../../conversoes'
 import { Erro, useFormulario } from '../../formularios'
+import DenteOdontograma from '../../components/DenteOdontograma'
 import { AppIcon } from '../../components/icons'
 import { useState, useEffect, useRef, type ReactNode } from 'react'
 import { type WorkNature, type Cliente, type WorkType } from '../../data'
@@ -103,110 +104,6 @@ function Odontogram({
     )
   }
 
-  const Tooth = ({ tooth, lower }: { tooth: number; lower?: boolean }) => {
-    const isSelected = selected.includes(tooth)
-    const position = tooth % 10
-    const type =
-      position <= 2
-        ? 'incisor'
-        : position === 3
-          ? 'canine'
-          : position <= 5
-            ? 'premolar'
-            : 'molar'
-    const paths = {
-      incisor:
-        'M9 3 C9 3 10.5 1.5 12 1.5 C13.5 1.5 15 3 15 3 L15.5 18 C19 20 20.5 25 19.5 32 C18.5 39 16 42 12 42 C8 42 5.5 39 4.5 32 C3.5 25 5 20 8.5 18 Z',
-      canine:
-        'M10 2 C10.5 0.5 13.5 0.5 14 2 L15.5 20 C19 22 20 27 18.5 33 C17 39 14.5 42 12 43 C9.5 42 7 39 5.5 33 C4 27 5 22 8.5 20 Z',
-      premolar:
-        'M6.5 4 C7 1.5 9 1 10.5 3 L12 15 L13.5 3 C15 1 17 1.5 17.5 4 L16.5 19 C20 21 21 26 19.5 33 C18 39 15.5 42 12 42 C8.5 42 6 39 4.5 33 C3 26 4 21 7.5 19 Z',
-      molar:
-        'M4 5 C4.5 2 7 1 8.5 4 L10 15 L11 3 C11.5 1 13 1 13.5 3 L14.5 15 L16 4 C17.5 1 20 2 20 5 L18.5 20 C21.5 23 22 28 20.5 34 C19 40 16 42 12 42 C8 42 5 40 3.5 34 C2 28 2.5 23 5.5 20 Z',
-    }
-
-    return (
-      <button
-        type="button"
-        onClick={() => toggle(tooth)}
-        aria-pressed={isSelected}
-        aria-label={`Dente ${tooth}${isSelected ? ', selecionado' : ''}`}
-        className="group flex-1 min-w-0 max-w-10 flex flex-col items-center rounded-lg px-0.5 py-1 transition-all hover:bg-[#FFFFFF] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A227]/50"
-      >
-        {!lower && (
-          <span
-            className={`text-[9px] font-mono leading-none mb-1.5 transition-colors ${
-              isSelected
-                ? 'text-[#8A6F14] font-semibold'
-                : 'text-[#64748B] group-hover:text-[#1F2937]'
-            }`}
-          >
-            {tooth}
-          </span>
-        )}
-        <svg
-          viewBox="0 0 24 44"
-          className="w-full h-14 overflow-visible"
-          aria-hidden="true"
-        >
-          <g transform={lower ? 'rotate(180 12 22)' : undefined}>
-            <path
-              d={paths[type]}
-              fill={isSelected ? '#E7C95D' : '#FFFEF8'}
-              stroke={isSelected ? '#9A7A16' : '#94A3B8'}
-              strokeWidth={isSelected ? '1.5' : '1.1'}
-              strokeLinejoin="round"
-              className="transition-colors"
-            />
-            <path
-              d={
-                type === 'molar'
-                  ? 'M6.5 25 C9 23 15 23 17.5 25 M7 31 C10 29 14 29 17 31'
-                  : 'M7.5 26 C10 24.5 14 24.5 16.5 26'
-              }
-              fill="none"
-              stroke={isSelected ? '#B58F1E' : '#D1D5DB'}
-              strokeWidth="0.8"
-              strokeLinecap="round"
-            />
-          </g>
-          {isSelected && (
-            <g>
-              <circle
-                cx="12"
-                cy={lower ? 13.5 : 30.5}
-                r="5"
-                fill="#FFFFFF"
-                fillOpacity="0.94"
-              />
-              <path
-                d={`M9 ${lower ? 13.5 : 30.5} L11.2 ${
-                  lower ? 15.5 : 32.5
-                } L15.2 ${lower ? 11.5 : 28.5}`}
-                fill="none"
-                stroke="#8A6F14"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </g>
-          )}
-        </svg>
-        {lower && (
-          <span
-            className={`text-[9px] font-mono leading-none mt-1.5 transition-colors ${
-              isSelected
-                ? 'text-[#8A6F14] font-semibold'
-                : 'text-[#64748B] group-hover:text-[#1F2937]'
-            }`}
-          >
-            {tooth}
-          </span>
-        )}
-      </button>
-    )
-  }
-
   return (
     <div className="bg-gradient-to-b from-[#FFFFFF] to-[#F9FAFB] border border-[#E5E7EB] rounded-xl px-6 py-5 overflow-x-auto">
       <div className="flex flex-wrap items-center gap-2 mb-3">
@@ -238,7 +135,12 @@ function Odontogram({
 
         <div className="flex items-end justify-center gap-1">
           {UPPER_TEETH.map((tooth) => (
-            <Tooth key={tooth} tooth={tooth} />
+            <DenteOdontograma
+              key={tooth}
+              numero={tooth}
+              selecionado={selected.includes(tooth)}
+              onClick={() => toggle(tooth)}
+            />
           ))}
         </div>
 
@@ -252,7 +154,12 @@ function Odontogram({
 
         <div className="flex items-start justify-center gap-1">
           {LOWER_TEETH.map((tooth) => (
-            <Tooth key={tooth} tooth={tooth} lower />
+            <DenteOdontograma
+              key={tooth}
+              numero={tooth}
+              selecionado={selected.includes(tooth)}
+              onClick={() => toggle(tooth)}
+            />
           ))}
         </div>
 
@@ -273,7 +180,10 @@ function Odontogram({
             Selecione os dentes aplicáveis
           </span>
         </div>
-        <span className="text-[11px] font-mono text-[#8A6F14]">
+        <span
+          aria-live="polite"
+          className="text-[11px] font-mono text-[#8A6F14]"
+        >
           {selected.length > 0
             ? `Selecionados: ${[...selected].sort((a, b) => a - b).join(', ')}`
             : 'Nenhum selecionado'}
