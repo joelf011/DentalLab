@@ -9,6 +9,7 @@ import 'package:app_mobile/cliente/dados/encomenda.dart';
 import 'package:app_mobile/cliente/detalhe_encomenda/pagina_detalhe_encomenda.dart';
 import 'package:app_mobile/cliente/ecra_cliente.dart';
 import 'package:app_mobile/cliente/nova_encomenda/pagina_nova_encomenda.dart';
+import 'package:app_mobile/cliente/nova_encomenda/rascunho_encomenda.dart';
 import 'package:app_mobile/colaborador/dados/trabalho.dart';
 import 'package:app_mobile/colaborador/detalhe_trabalho/pagina_detalhe_trabalho.dart';
 import 'package:app_mobile/colaborador/ecra_colaborador.dart';
@@ -30,6 +31,7 @@ class Rotas {
   // Detalhe da encomenda. extra: Encomenda
   static const detalheEncomenda = '/cliente/encomenda';
   // Nova encomenda. Devolve true se a encomenda foi enviada.
+  // extra (opcional): RascunhoEncomenda, para a reabrir como estava.
   static const novaEncomenda = '/cliente/nova-encomenda';
 
   // Vista do colaborador e do administrador
@@ -73,7 +75,9 @@ final rotas = GoRouter(
     GoRoute(
       name: 'novaEncomenda',
       path: Rotas.novaEncomenda,
-      builder: (context, state) => _soComSessao(const PaginaNovaEncomenda()),
+      builder: (context, state) => _soComSessao(
+        PaginaNovaEncomenda(rascunho: state.extra as RascunhoEncomenda?),
+      ),
     ),
     GoRoute(
       name: 'colaborador',
