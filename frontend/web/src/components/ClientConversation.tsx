@@ -1,11 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { pedido } from '../api'
 import type { ComentarioApi, FicheiroApi } from '../conversoes'
 import { enviarAnexos, textoComAnexos } from '../anexos'
-import { EscolherAnexos, TextoDaNota } from './Anexos'
+import { CartaoNota, FormularioNota } from './Notas'
 
 // Conversa entre a clínica e o laboratório sobre uma encomenda.
-// Usa-se dos dois lados: na aba "Informação" do detalhe da encomenda (clínica)
+// Usa-se dos dois lados: na aba "Notas" do detalhe da encomenda (clínica)
 // e nas Notas do detalhe do trabalho (laboratório).
 // As mensagens vêm da API (GET e POST /ordens/:id/comentarios);
 // quando um lado escreve, o outro recebe uma notificação.
@@ -36,11 +36,14 @@ export default function ClientConversation({
   ordemId,
   lado = 'clinica',
   onFicheirosMudaram,
+  onTotal,
 }: {
   ordemId: number
   lado?: 'clinica' | 'laboratorio'
   // Depois de enviar anexos (para quem mostra a lista de ficheiros a voltar a lê-la)
   onFicheirosMudaram?: () => void
+  // Quantas mensagens há (para o separador mostrar o número)
+  onTotal?: (total: number) => void
 }) {
   const [mensagens, setMensagens] = useState<Mensagem[]>([])
   const [ficheiros, setFicheiros] = useState<FicheiroApi[]>([])
@@ -62,6 +65,7 @@ export default function ClientConversation({
         if (!ativo) return
         setMensagens(lista.map(paraMensagem))
         setFicheiros(anexos)
+        onTotal?.(lista.length)
       })
       .catch((falha: Error) => {
         if (ativo) setErro(falha.message)
@@ -72,7 +76,7 @@ export default function ClientConversation({
     return () => {
       ativo = false
     }
-  }, [ordemId, versao])
+  }, [ordemId, versao, onTotal])
 
   // Primeiro os anexos (POST /ordens/:id/ficheiros), depois a mensagem com os nomes dos que foram.
   // Devolve os erros dos anexos que falharam (a mensagem vai na mesma).
@@ -105,6 +109,7 @@ export default function ClientConversation({
 }
 
 // O aspeto da conversa: as mensagens e o formulário para escrever outra
+// (o cartão e o formulário são os de components/Notas.tsx, iguais às notas internas)
 function Conversa({
   id,
   lado,
@@ -122,49 +127,25 @@ function Conversa({
   erroAoCarregar: string
   aoEnviar: (conteudo: string, anexos: File[]) => Promise<string[]>
 }) {
-  const [content, setContent] = useState('')
-  const [anexos, setAnexos] = useState<File[]>([])
-  const [error, setError] = useState('')
-  const [sent, setSent] = useState(false)
-  const [aEnviar, setAEnviar] = useState(false)
-  const outroLado = lado === 'clinica' ? 'laboratório' : 'clínica'
-
-  async function submit(event: FormEvent) {
-    event.preventDefault()
-    if ((!content.trim() && !anexos.length) || aEnviar) return
-    setAEnviar(true)
-    setError('')
-    try {
-      const erros = await aoEnviar(content.trim(), anexos)
-      setContent('')
-      setAnexos([])
-      setError(erros.join(' '))
-      setSent(true)
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : 'Não foi possível enviar a nota.',
-      )
-    } finally {
-      setAEnviar(false)
-    }
-  }
-
   return (
-    <section className="space-y-5 text-[var(--ink)]">
-      <div>
-        <h2 className="text-[16px] font-bold">
-          {lado === 'clinica'
-            ? 'Comunicação com o laboratório'
-            : 'Conversa com a clínica'}
-        </h2>
-        <p className="text-[12px] text-[var(--muted)] mt-1">
-          {lado === 'clinica'
-            ? 'Envie informações ou pedidos de alteração relativos a esta encomenda.'
-            : 'Mensagens trocadas com a clínica sobre esta encomenda. A clínica vê tudo o que aqui escrever.'}
+    <section className="space-y-4 text-[var(--ink)]">
+      {/* Do lado do laboratório, o separador já diz "Conversa com a clínica" */}
+      {lado === 'clinica' ? (
+        <div>
+          <h2 className="text-[16px] font-bold">
+            Comunicação com o laboratório
+          </h2>
+          <p className="text-[12px] text-[var(--muted)] mt-1">
+            Envie informações ou pedidos de alteração relativos a esta
+            encomenda.
+          </p>
+        </div>
+      ) : (
+        <p className="text-[12px] text-[var(--muted)]">
+          Mensagens trocadas com a clínica sobre esta encomenda. A clínica vê
+          tudo o que aqui escrever.
         </p>
-      </div>
+      )}
       <div className="space-y-3" aria-label="Notas partilhadas">
         {aCarregar && (
           <p className="text-[13px] text-[var(--muted)] py-3">
@@ -178,86 +159,28 @@ function Conversa({
         )}
         {!aCarregar && !erroAoCarregar && !mensagens.length && (
           <p className="text-[13px] text-[var(--muted)] py-3">
-            Ainda não existem notas. Pode iniciar a conversa abaixo.
+            Ainda não existem mensagens. Pode iniciar a conversa abaixo.
           </p>
         )}
         {mensagens.map((mensagem) => (
-          <article
+          <CartaoNota
             key={mensagem.id}
-            className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 break-words"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2 text-[11px]">
-              <strong className="text-[var(--gold-ink)]">
-                {mensagem.daClinica ? 'Clínica' : 'Laboratório'} ·{' '}
-                {mensagem.autor}
-              </strong>
-              <time className="text-[var(--muted)]" dateTime={mensagem.data}>
-                {new Date(mensagem.data).toLocaleString('pt-PT', {
-                  day: '2-digit',
-                  month: 'short',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-              </time>
-            </div>
-            <TextoDaNota texto={mensagem.conteudo} ficheiros={ficheiros} />
-          </article>
+            etiqueta={mensagem.daClinica ? 'Clínica' : 'Laboratório'}
+            autor={mensagem.autor}
+            data={mensagem.data}
+            texto={mensagem.conteudo}
+            ficheiros={ficheiros}
+          />
         ))}
       </div>
-      <form
-        onSubmit={submit}
-        className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-3"
-      >
-        <label
-          className="block text-[13px] font-semibold"
-          htmlFor={`note-${id}`}
-        >
-          Adicionar nota
-        </label>
-        <textarea
-          id={`note-${id}`}
-          maxLength={5000}
-          rows={4}
-          value={content}
-          onChange={(e) => {
-            setContent(e.target.value)
-            setSent(false)
-            setError('')
-          }}
-          placeholder={`Escreva a sua mensagem ${lado === 'clinica' ? 'ao laboratório' : 'à clínica'}…`}
-          className="w-full min-w-0 min-h-28 resize-y rounded-lg border border-[var(--line)] bg-[var(--paper)] p-3 text-[13px] focus:outline-2 focus:outline-[var(--gold)]"
-        />
-        <EscolherAnexos
-          anexos={anexos}
-          onChange={(lista) => {
-            setAnexos(lista)
-            setSent(false)
-          }}
-          onErro={setError}
-          disabled={aEnviar}
-        />
-        <p className="text-[11px] text-[var(--muted)]">
-          Esta nota e os anexos ficam visíveis para a clínica e para o
-          laboratório. Os anexos aparecem também nos Ficheiros.
-        </p>
-        {error && (
-          <p role="alert" className="text-[12px] text-red-600">
-            {error}
-          </p>
-        )}
-        {sent && !error && (
-          <p role="status" className="text-[12px] text-[var(--gold-ink)]">
-            Nota enviada {lado === 'clinica' ? 'ao' : 'à'} {outroLado}.
-          </p>
-        )}
-        <button
-          type="submit"
-          disabled={(!content.trim() && !anexos.length) || aEnviar}
-          className="min-h-11 w-full sm:w-auto rounded-lg bg-[var(--gold)] px-5 py-3 text-[#181B20] text-[13px] font-bold disabled:opacity-40"
-        >
-          {aEnviar ? 'A enviar…' : 'Enviar nota'}
-        </button>
-      </form>
+      <FormularioNota
+        id={`nota-${id}`}
+        rotulo="Adicionar nota"
+        placeholder={`Escreva a sua mensagem ${lado === 'clinica' ? 'ao laboratório' : 'à clínica'}…`}
+        aviso="Visível para a clínica e para o laboratório. Os anexos aparecem também nos Ficheiros."
+        sucesso={`Nota enviada ${lado === 'clinica' ? 'ao laboratório' : 'à clínica'}.`}
+        onEnviar={aoEnviar}
+      />
     </section>
   )
 }

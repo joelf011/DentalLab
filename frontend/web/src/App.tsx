@@ -1,6 +1,6 @@
 import BrandLogo from './components/BrandLogo'
 import DesktopNotifications from './components/DesktopNotifications'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useSyncExternalStore } from 'react'
 import type { User, UserRole } from './data'
 import { Avatar, RoleBadge } from './components/ui'
 import Login from './views/auth/Login'
@@ -21,6 +21,8 @@ import ClinicDesktopDashboard, {
   type ClinicDesktopView,
 } from './views/backoffice/ClinicDesktopDashboard'
 import PublicLanding from './views/institucional/PublicLanding'
+import PaginaLegal from './views/institucional/PaginaLegal'
+import { PAGINAS_LEGAIS } from './textosLegais'
 import { ThemeToggle } from './theme'
 import { pedido } from './api'
 import { paraUser, type UtilizadorSessaoApi } from './conversoes'
@@ -167,16 +169,17 @@ function useWindowWidth() {
   return width
 }
 
+// true enquanto a janela cumpre a media query (ex.: '(max-width: 1023px)').
+// useSyncExternalStore: o React lê o valor do navegador e volta a desenhar quando muda.
 function useMediaQuery(query: string) {
-  const [matches, setMatches] = useState(() => window.matchMedia(query).matches)
-  useEffect(() => {
-    const mediaQuery = window.matchMedia(query)
-    const handler = (event: MediaQueryListEvent) => setMatches(event.matches)
-    setMatches(mediaQuery.matches)
-    mediaQuery.addEventListener('change', handler)
-    return () => mediaQuery.removeEventListener('change', handler)
-  }, [query])
-  return matches
+  return useSyncExternalStore(
+    (avisar) => {
+      const mediaQuery = window.matchMedia(query)
+      mediaQuery.addEventListener('change', avisar)
+      return () => mediaQuery.removeEventListener('change', avisar)
+    },
+    () => window.matchMedia(query).matches,
+  )
 }
 
 // ─── Sidebar ──────────────────────────────────────────────────────────────────
@@ -188,6 +191,69 @@ interface SidebarProps {
   onLogout: () => void
   collapsed: boolean
   onClose?: () => void
+}
+
+function NavBtn({
+  item,
+  isActive,
+  collapsed,
+  onClick: handleClick,
+}: {
+  item: NavItem
+  isActive: boolean
+  collapsed: boolean
+  onClick: () => void
+}) {
+  if (collapsed) {
+    return (
+      <button
+        onClick={handleClick}
+        title={item.label}
+        className={`relative w-full flex items-center justify-center p-3 rounded-md transition-all border ${
+          isActive
+            ? 'bg-[#C9A227] text-[#1F2937] border-[#C9A227] shadow-sm'
+            : 'text-white/85 hover:text-white hover:bg-white/8 border-transparent'
+        }`}
+      >
+        <AppIcon
+          name={item.icon}
+          className={`h-4 w-4 ${isActive ? 'text-[#121417]' : 'text-white/70'}`}
+        />
+        {item.count !== undefined && isActive && (
+          <span className="absolute top-1 right-1 w-1.5 h-1.5 bg-[#C9A227] rounded-full" />
+        )}
+      </button>
+    )
+  }
+  return (
+    <button
+      onClick={handleClick}
+      className={`relative w-full flex items-center justify-between px-4 py-2.5 rounded-md text-left transition-all border ${
+        isActive
+          ? 'bg-[#C9A227] text-[#1F2937] border-[#C9A227] shadow-sm'
+          : 'text-white/85 hover:text-white hover:bg-white/8 border-transparent'
+      }`}
+    >
+      <span className="flex items-center gap-2.5">
+        <AppIcon
+          name={item.icon}
+          className={`h-4 w-4 ${isActive ? 'text-[#121417]' : 'text-white/70'}`}
+        />
+        <span className="text-[13px] font-medium">{item.label}</span>
+      </span>
+      {item.count !== undefined && (
+        <span
+          className={`text-[10px] font-mono px-1.5 py-0.5 rounded-sm ${
+            isActive
+              ? 'bg-black/10 text-[#121417]'
+              : 'bg-white/10 text-white/85'
+          }`}
+        >
+          {item.count}
+        </span>
+      )}
+    </button>
+  )
 }
 
 function Sidebar({
@@ -210,67 +276,19 @@ function Sidebar({
   )
   const configuracao = visibleItems.filter((i) => i.group === 'configuracao')
 
-  const NavBtn = ({ item }: { item: NavItem }) => {
-    const isActive = active === item.id
-    const handleClick = () => {
-      onNav(item.id)
-      onClose?.()
-    }
-    if (collapsed) {
-      return (
-        <button
-          onClick={handleClick}
-          title={item.label}
-          className={`relative w-full flex items-center justify-center p-3 rounded-md transition-all border ${
-            isActive
-              ? 'bg-[#C9A227] text-[#1F2937] border-[#C9A227] shadow-sm'
-              : 'text-white/85 hover:text-white hover:bg-white/8 border-transparent'
-          }`}
-        >
-          <AppIcon
-            name={item.icon}
-            className={`h-4 w-4 ${
-              isActive ? 'text-[#121417]' : 'text-white/70'
-            }`}
-          />
-          {item.count !== undefined && isActive && (
-            <span className="absolute top-1 right-1 w-1.5 h-1.5 bg-[#C9A227] rounded-full" />
-          )}
-        </button>
-      )
-    }
-    return (
-      <button
-        onClick={handleClick}
-        className={`relative w-full flex items-center justify-between px-4 py-2.5 rounded-md text-left transition-all border ${
-          isActive
-            ? 'bg-[#C9A227] text-[#1F2937] border-[#C9A227] shadow-sm'
-            : 'text-white/85 hover:text-white hover:bg-white/8 border-transparent'
-        }`}
-      >
-        <span className="flex items-center gap-2.5">
-          <AppIcon
-            name={item.icon}
-            className={`h-4 w-4 ${
-              isActive ? 'text-[#121417]' : 'text-white/70'
-            }`}
-          />
-          <span className="text-[13px] font-medium">{item.label}</span>
-        </span>
-        {item.count !== undefined && (
-          <span
-            className={`text-[10px] font-mono px-1.5 py-0.5 rounded-sm ${
-              isActive
-                ? 'bg-black/10 text-[#121417]'
-                : 'bg-white/10 text-white/85'
-            }`}
-          >
-            {item.count}
-          </span>
-        )}
-      </button>
-    )
-  }
+  // Um botão do menu (o NavBtn está fora do Sidebar, para o React não o recriar a cada desenho)
+  const botao = (item: NavItem) => (
+    <NavBtn
+      key={item.id}
+      item={item}
+      isActive={active === item.id}
+      collapsed={collapsed}
+      onClick={() => {
+        onNav(item.id)
+        onClose?.()
+      }}
+    />
+  )
 
   return (
     <aside
@@ -292,10 +310,10 @@ function Sidebar({
         } py-5 space-y-1 overflow-y-auto`}
       >
         {isCollaborator || isClinic ? (
-          visibleItems.map((item) => <NavBtn key={item.id} item={item} />)
+          visibleItems.map(botao)
         ) : (
           <>
-            <NavBtn item={visibleItems.find((i) => i.id === 'dashboard')!} />
+            {botao(visibleItems.find((i) => i.id === 'dashboard')!)}
 
             {operacional.length > 0 && (
               <>
@@ -307,9 +325,7 @@ function Sidebar({
                   )}
                   {collapsed && <div className="h-px bg-white/10" />}
                 </div>
-                {operacional.map((item) => (
-                  <NavBtn key={item.id} item={item} />
-                ))}
+                {operacional.map((item) => botao(item))}
               </>
             )}
 
@@ -323,9 +339,7 @@ function Sidebar({
                   )}
                   {collapsed && <div className="h-px bg-white/10" />}
                 </div>
-                {configuracao.map((item) => (
-                  <NavBtn key={item.id} item={item} />
-                ))}
+                {configuracao.map((item) => botao(item))}
               </>
             )}
           </>
@@ -342,9 +356,10 @@ function Sidebar({
             <button
               onClick={onLogout}
               title="Terminar sessão"
-              className="text-white/65 hover:text-red-300 transition-colors text-xs"
+              aria-label="Terminar sessão"
+              className="text-white/65 hover:text-red-300 transition-colors"
             >
-              ⎋
+              <AppIcon name="log-out" className="h-4 w-4" />
             </button>
           </div>
         ) : (
@@ -459,8 +474,8 @@ function DesktopAdminGuard({ onLogout }: { onLogout: () => void }) {
         <ThemeToggle />
       </div>
       <div className="w-full max-w-lg bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl p-8 text-center shadow-sm">
-        <div className="w-12 h-12 rounded-full bg-[#C9A227]/15 border border-[#C9A227]/30 flex items-center justify-center mx-auto text-[#8A6F14] text-xl">
-          ▣
+        <div className="w-12 h-12 rounded-full bg-[#C9A227]/15 border border-[#C9A227]/30 flex items-center justify-center mx-auto text-[#8A6F14]">
+          <AppIcon name="monitor" className="h-6 w-6" />
         </div>
         <h1 className="text-[22px] font-serif text-[#1F2937] mt-5">
           Acesso exclusivo Desktop
@@ -481,6 +496,43 @@ function DesktopAdminGuard({ onLogout }: { onLogout: () => void }) {
   )
 }
 
+// O início e as secções de cada perfil (a parte do endereço depois do #)
+const ROTAS_PERFIL = {
+  admin: {
+    prefix: '#/admin/',
+    fallback: '#/admin/dashboard',
+    sections: [
+      'dashboard',
+      'trabalhos',
+      'clientes',
+      'colaboradores',
+      'processos',
+      'tipos',
+      'configuracoes',
+      'atividades',
+    ],
+  },
+  colaborador: {
+    prefix: '#/colaborador/',
+    fallback: '#/colaborador/inicio',
+    sections: ['inicio', 'disponiveis', 'meus', 'prazos'],
+  },
+  clinica: {
+    prefix: '#/clinica/',
+    fallback: '#/clinica/inicio',
+    sections: ['inicio', 'encomendas', 'alertas', 'conta'],
+  },
+} as const
+
+// Rotas que se abrem com ou sem sessão, sem passar ao início do perfil:
+// o link de recuperação da palavra-passe e as páginas legais
+function rotaParaTodos(route: string) {
+  return (
+    route.startsWith('#/recuperar') ||
+    PAGINAS_LEGAIS.some((p) => route === `#/${p.id}`)
+  )
+}
+
 // ─── App Shell ────────────────────────────────────────────────────────────────
 
 export default function App() {
@@ -491,8 +543,12 @@ export default function App() {
   const [selectedWorkId, setSelectedWorkId] = useState<string | null>(null)
   // O cartão do painel em que se clicou: as Encomendas abrem só com essas
   const [grupoEncomendas, setGrupoEncomendas] = useState<GrupoPainel>('')
+  // Sobe a cada clique no menu: a clínica volta à lista mesmo que clique na secção onde já está
+  const [toqueMenu, setToqueMenu] = useState(0)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [route, setRoute] = useState(() => window.location.hash || '#/')
+  // A última rota (com quem entrou) que já escolheu a secção
+  const [rotaVista, setRotaVista] = useState('')
 
   const windowWidth = useWindowWidth()
   const adminDesktopBlocked = useMediaQuery('(max-width: 1023px)')
@@ -517,50 +573,32 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
 
+  // Uma rota fora do perfil (ex.: um colaborador em #/admin/...) passa para o início do perfil.
+  // O evento hashchange (acima) atualiza depois a rota.
   useEffect(() => {
     // O link de recuperação da palavra-passe abre-se mesmo com uma sessão iniciada
-    if (!user || route.startsWith('#/recuperar')) return
-
-    const routeConfig = {
-      admin: {
-        prefix: '#/admin/',
-        fallback: '#/admin/dashboard',
-        sections: [
-          'dashboard',
-          'trabalhos',
-          'clientes',
-          'colaboradores',
-          'processos',
-          'tipos',
-          'configuracoes',
-          'atividades',
-        ],
-      },
-      colaborador: {
-        prefix: '#/colaborador/',
-        fallback: '#/colaborador/inicio',
-        sections: ['inicio', 'disponiveis', 'meus', 'prazos'],
-      },
-      clinica: {
-        prefix: '#/clinica/',
-        fallback: '#/clinica/inicio',
-        sections: ['inicio', 'encomendas', 'alertas', 'conta'],
-      },
-    } as const
-
-    const config = routeConfig[user.role]
-    if (!route.startsWith(config.prefix)) {
-      window.location.hash = config.fallback
-      setRoute(config.fallback)
-      return
-    }
-
-    const segment = route.replace(config.prefix, '').split('/')[0]
-    if (config.sections.some((section) => section === segment)) {
-      setActiveSection(segment as AppSection)
-      setSelectedWorkId(null)
-    }
+    if (!user || rotaParaTodos(route)) return
+    const config = ROTAS_PERFIL[user.role]
+    if (!route.startsWith(config.prefix)) window.location.hash = config.fallback
   }, [route, user])
+
+  // Quando a rota (ou quem entrou) muda, a secção acompanha-a: #/admin/clientes → Clientes.
+  // Faz-se durante o desenho, comparando com a última rota vista (não num efeito).
+  const chaveRota = user ? `${user.id}|${route}` : ''
+  if (chaveRota !== rotaVista) {
+    setRotaVista(chaveRota)
+    if (user && !rotaParaTodos(route)) {
+      const config = ROTAS_PERFIL[user.role]
+      const segment = route.replace(config.prefix, '').split('/')[0]
+      if (
+        route.startsWith(config.prefix) &&
+        config.sections.some((section) => section === segment)
+      ) {
+        setActiveSection(segment as AppSection)
+        setSelectedWorkId(null)
+      }
+    }
+  }
 
   const navigate = (nextRoute: string) => {
     window.location.hash = nextRoute
@@ -600,6 +638,19 @@ export default function App() {
   }
 
   // Link do email "Recuperar a palavra-passe": #/recuperar?codigo=...
+  // Páginas legais (#/privacidade, #/cookies, #/termos): com ou sem sessão
+  const paginaLegal = PAGINAS_LEGAIS.find((p) => route === `#/${p.id}`)?.id
+  if (paginaLegal) {
+    return (
+      <PaginaLegal
+        pagina={paginaLegal}
+        onVoltar={() =>
+          navigate(user ? ROTAS_PERFIL[user.role].fallback : '#/')
+        }
+      />
+    )
+  }
+
   if (route.startsWith('#/recuperar')) {
     const codigo = new URLSearchParams(route.split('?')[1] ?? '').get('codigo')
     return (
@@ -627,6 +678,7 @@ export default function App() {
   }
 
   const handleNav = (section: AppSection | string) => {
+    setToqueMenu((n) => n + 1)
     setGrupoEncomendas('')
     setActiveSection(section as AppSection)
     setSelectedWorkId(null)
@@ -659,7 +711,14 @@ export default function App() {
     ? (activeSection as ClinicDesktopView)
     : 'inicio'
   const { title, subtitle } = selectedWorkId
-    ? { title: 'Encomendas', subtitle: 'Detalhe do trabalho' }
+    ? {
+        // O colaborador vê o nome da lista de onde veio (ex.: Os Meus Trabalhos)
+        title:
+          user.role === 'colaborador'
+            ? collaboratorTitles[collaboratorSection]
+            : 'Encomendas',
+        subtitle: 'Detalhe do trabalho',
+      }
     : user.role === 'colaborador'
       ? { title: collaboratorTitles[collaboratorSection], subtitle: undefined }
       : user.role === 'clinica'
@@ -728,6 +787,7 @@ export default function App() {
               <ClinicDesktopDashboard
                 user={user}
                 activeView={clinicSection}
+                toqueMenu={toqueMenu}
                 onViewChange={handleNav}
               />
             ) : (

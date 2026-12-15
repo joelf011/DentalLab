@@ -22,6 +22,8 @@ interface ClinicDesktopDashboardProps {
   user: User
   activeView: ClinicDesktopView
   onViewChange: (view: ClinicDesktopView) => void
+  // Sobe a cada clique no menu (mesmo na secção atual): fecha o detalhe aberto
+  toqueMenu: number
 }
 
 // Uma notificação de quem está ligado (GET /notificacoes)
@@ -126,6 +128,7 @@ export default function ClinicDesktopDashboard({
   user,
   activeView,
   onViewChange,
+  toqueMenu,
 }: ClinicDesktopDashboardProps) {
   const [creatingOrder, setCreatingOrder] = useState(false)
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null)
@@ -190,10 +193,14 @@ export default function ClinicDesktopDashboard({
     <p className="text-[13px] text-[#64748B]">Ainda não tem encomendas.</p>
   ) : null
 
-  // Ao mudar de separador (Início, Encomendas...), fecha o detalhe que estava aberto
-  const [vistaAnterior, setVistaAnterior] = useState(activeView)
-  if (vistaAnterior !== activeView) {
-    setVistaAnterior(activeView)
+  // Ao mudar de separador (Início, Encomendas...), ou ao clicar outra vez no menu,
+  // fecha o detalhe que estava aberto
+  const [vistaAnterior, setVistaAnterior] = useState(
+    `${activeView}|${toqueMenu}`,
+  )
+  if (vistaAnterior !== `${activeView}|${toqueMenu}`) {
+    setVistaAnterior(`${activeView}|${toqueMenu}`)
+    setCreatingOrder(false)
     setSelectedOrderId(null)
     setPagina(1)
   }

@@ -496,6 +496,9 @@
   color: var(--muted);
   margin: 15px 0 20px;
 }
+.lab-form-help a {
+  text-decoration: underline;
+}
 .lab-contact-form > .lab-button {
   width: 100%;
   justify-content: space-between;
@@ -524,7 +527,7 @@
 }
 .lab-footer-main {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
   gap: 50px;
   padding-top: 50px;
   padding-bottom: 40px;
@@ -547,11 +550,13 @@
   color: #d5b965;
   margin: 0 0 6px;
 }
-.lab-footer button {
+.lab-footer button,
+.lab-footer nav a {
   font-size: 12px;
   color: #ddd;
 }
-.lab-footer button:hover {
+.lab-footer button:hover,
+.lab-footer nav a:hover {
   color: #d5b965;
 }
 .lab-footer-bottom {
@@ -567,20 +572,6 @@
 }
 .lab-footer-bottom button {
   font-size: 10px;
-}
-.lab-privacy {
-  padding-top: 20px;
-  padding-bottom: 25px;
-  border-top: 1px solid #ffffff20;
-}
-.lab-privacy p {
-  font-size: 12px;
-  color: #c3c5c9;
-  max-width: 800px;
-}
-.lab-privacy button {
-  margin-top: 10px;
-  text-decoration: underline;
 }
 .lab-skip {
   position: fixed;

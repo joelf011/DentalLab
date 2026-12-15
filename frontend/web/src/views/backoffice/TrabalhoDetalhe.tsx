@@ -9,11 +9,8 @@ import {
 } from '../../conversoes'
 import { guardarEdicao } from '../../guardarEdicao'
 import { enviarAnexos, textoComAnexos } from '../../anexos'
-import {
-  EscolherAnexos,
-  ListaFicheiros,
-  TextoDaNota,
-} from '../../components/Anexos'
+import { EscolherAnexos, ListaFicheiros } from '../../components/Anexos'
+import { CartaoNota, FormularioNota } from '../../components/Notas'
 import DenteOdontograma from '../../components/DenteOdontograma'
 import ClientConversation from '../../components/ClientConversation'
 import { Erro } from '../../formularios'
@@ -42,6 +39,7 @@ import {
   useToast,
   WarningBanner,
   ErrorState,
+  LoadingState,
 } from '../../components/ui'
 import StepCompletion from '../../components/StepCompletion'
 import { podeAssumirTrabalho, podeConcluirEtapa } from '../../workflow'
@@ -154,7 +152,7 @@ function ProcessStep({
           className={`w-7 h-7 rounded-full border-2 flex items-center justify-center flex-shrink-0 text-[11px] font-mono ${bola}`}
         >
           {done ? (
-            <span className="text-emerald-700 text-xs">✓</span>
+            <AppIcon name="check" className="h-3.5 w-3.5 text-emerald-700" />
           ) : atual && emEspera ? (
             <span className="text-orange-700 text-xs">⏸</span>
           ) : atual ? (
@@ -494,9 +492,10 @@ function AssumeStepModal({
   onClose: () => void
   onAssume: (stepId: string) => Promise<void> | void
 }) {
-  const availableSteps = work.steps.filter(
-    (s) => s.status === 'nao_iniciado' || s.status === 'standby',
-  )
+  // Só se pode assumir a etapa atual (a primeira por concluir), se ainda não começou:
+  // as seguintes só começam depois dela (a BD recusa)
+  const etapaAtual = work.steps.find((s) => s.status !== 'concluida')
+  const availableSteps = etapaAtual && !etapaAtual.startedAt ? [etapaAtual] : []
   const [selectedStep, setSelectedStep] = useState(availableSteps[0]?.id ?? '')
   const [submitting, setSubmitting] = useState(false)
 
@@ -614,22 +613,34 @@ function NotesSection({
   userRole: UserRole
 }) {
   const [tab, setTab] = useState<'clinica' | 'interna'>('clinica')
+  // Os dois separadores ficam carregados (só um à vista), para mostrarem o número de notas
+  const [totalClinica, setTotalClinica] = useState<number | null>(null)
+  const [totalInternas, setTotalInternas] = useState<number | null>(null)
+  const separadores = [
+    {
+      id: 'clinica',
+      label: 'Conversa com a clínica',
+      icon: 'eye',
+      total: totalClinica,
+    },
+    {
+      id: 'interna',
+      label: 'Notas internas',
+      icon: 'lock',
+      total: totalInternas,
+    },
+  ] as const
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-1 border-b border-[#E5E7EB]">
-        {(
-          [
-            { id: 'clinica', label: 'Conversa com a clínica', icon: 'eye' },
-            { id: 'interna', label: 'Notas internas', icon: 'lock' },
-          ] as const
-        ).map((t) => (
+      <div className="flex items-center gap-1 border-b border-[var(--line)]">
+        {separadores.map((t) => (
           <button
             key={t.id}
             onClick={() => setTab(t.id)}
-            className={`px-3 py-2.5 text-[12px] font-medium border-b-2 transition-colors whitespace-nowrap ${
+            className={`px-4 py-3 text-[12px] font-medium border-b-2 transition-colors whitespace-nowrap ${
               tab === t.id
                 ? 'border-[#C9A227] text-[#C9A227]'
-                : 'border-transparent text-[#64748B] hover:text-[#1F2937]'
+                : 'border-transparent text-[var(--muted)] hover:text-[var(--ink)]'
             }`}
           >
             <AppIcon
@@ -637,37 +648,49 @@ function NotesSection({
               className="inline-block align-middle mr-1.5 h-3.5 w-3.5"
             />
             {t.label}
+            {t.total !== null && (
+              <span className="ml-1.5 text-[10px] font-mono opacity-70">
+                ({t.total})
+              </span>
+            )}
           </button>
         ))}
       </div>
-      {tab === 'clinica' ? (
-        <ClientConversation ordemId={ordemId} lado="laboratorio" />
-      ) : (
+      <div className={tab === 'clinica' ? '' : 'hidden'}>
+        <ClientConversation
+          ordemId={ordemId}
+          lado="laboratorio"
+          onTotal={setTotalClinica}
+        />
+      </div>
+      <div className={tab === 'interna' ? '' : 'hidden'}>
         <NotasInternas
           trabalhoId={trabalhoId}
           podeEscrever={userRole === 'admin' || userRole === 'colaborador'}
+          onTotal={setTotalInternas}
         />
-      )}
+      </div>
     </div>
   )
 }
 
+// As notas internas do trabalho (GET e POST /trabalhos/:id/notas): só o laboratório as vê.
+// Os anexos ficam como ficheiros internos do trabalho.
 function NotasInternas({
   trabalhoId,
   podeEscrever,
+  onTotal,
 }: {
   trabalhoId: string
   podeEscrever: boolean
+  onTotal: (total: number) => void
 }) {
   const [notas, setNotas] = useState<ComentarioApi[]>([])
   const [ficheiros, setFicheiros] = useState<FicheiroApi[]>([])
   const [versao, setVersao] = useState(0)
-  const [texto, setTexto] = useState('')
-  const [anexos, setAnexos] = useState<File[]>([])
   const [erro, setErro] = useState('')
-  const [aGuardar, setAGuardar] = useState(false)
 
-  // As notas internas e os ficheiros internos do trabalho (para os anexos serem links)
+  // As notas e os ficheiros internos do trabalho (para os anexos serem links)
   useEffect(() => {
     let atual = true
     Promise.all([
@@ -680,6 +703,7 @@ function NotasInternas({
         if (!atual) return
         setNotas(lista)
         setFicheiros(internos)
+        onTotal(lista.length)
       })
       .catch((causa) => {
         if (atual)
@@ -692,95 +716,54 @@ function NotasInternas({
     return () => {
       atual = false
     }
-  }, [trabalhoId, versao])
+  }, [trabalhoId, versao, onTotal])
 
   // Primeiro os anexos (POST /trabalhos/:id/ficheiros), depois a nota com os nomes dos que foram
-  async function guardar() {
-    if ((!texto.trim() && !anexos.length) || aGuardar) return
-    setAGuardar(true)
-    setErro('')
-    try {
-      const { enviados, erros } = await enviarAnexos(
-        `/trabalhos/${trabalhoId}/ficheiros`,
-        anexos,
-      )
-      const conteudo = textoComAnexos(texto.trim(), enviados)
-      if (conteudo)
-        await pedido('POST', `/trabalhos/${trabalhoId}/notas`, { conteudo })
-      setTexto('')
-      setAnexos([])
-      setErro(erros.join(' '))
-      setVersao((v) => v + 1)
-    } catch (causa) {
-      setErro(
-        causa instanceof Error
-          ? causa.message
-          : 'Não foi possível guardar a nota.',
-      )
-    } finally {
-      setAGuardar(false)
-    }
+  async function guardar(texto: string, anexos: File[]) {
+    const { enviados, erros } = await enviarAnexos(
+      `/trabalhos/${trabalhoId}/ficheiros`,
+      anexos,
+    )
+    const conteudo = textoComAnexos(texto, enviados)
+    if (conteudo)
+      await pedido('POST', `/trabalhos/${trabalhoId}/notas`, { conteudo })
+    setVersao((v) => v + 1)
+    return erros
   }
 
   return (
-    <div className="space-y-3">
-      <p className="text-[12px] text-[#64748B]">
+    <section className="space-y-4">
+      <p className="text-[12px] text-[var(--muted)]">
         Só o laboratório vê estas notas e os seus anexos.
       </p>
-      {notas.length === 0 ? (
-        <p className="text-[12px] text-[#6B7280] py-2">Sem notas internas.</p>
-      ) : (
-        notas.map((nota) => (
-          <div
+      <Erro texto={erro} />
+      <div className="space-y-3">
+        {notas.length === 0 && !erro && (
+          <p className="text-[13px] text-[var(--muted)] py-3">
+            Ainda não existem notas internas.
+          </p>
+        )}
+        {notas.map((nota) => (
+          <CartaoNota
             key={nota.id}
-            className="p-3.5 rounded-sm border bg-[#FFFFFF] border-[#E5E7EB]"
-          >
-            <TextoDaNota texto={nota.conteudo} ficheiros={ficheiros} />
-            <div className="flex items-center gap-2 mt-2.5">
-              <Avatar name={nota.autor} size="xs" />
-              <span className="text-[10px] text-[#64748B] font-mono">
-                {nota.autor} ·{' '}
-                {new Date(nota.data_criacao).toLocaleDateString('pt-PT', {
-                  day: '2-digit',
-                  month: 'short',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-              </span>
-            </div>
-          </div>
-        ))
-      )}
+            autor={nota.autor}
+            data={nota.data_criacao}
+            texto={nota.conteudo}
+            ficheiros={ficheiros}
+          />
+        ))}
+      </div>
       {podeEscrever && (
-        <div className="space-y-2.5 pt-3 border-t border-[#E5E7EB]">
-          <textarea
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-            placeholder="Adicionar nota interna..."
-            rows={2}
-            maxLength={5000}
-            className="w-full px-3 py-2.5 bg-[#FFFFFF] border border-[#E5E7EB] rounded-sm text-[12px] text-[#1F2937] placeholder-[#9CA3AF] focus:border-[#C9A227]/50 focus:outline-none resize-none"
-          />
-          <EscolherAnexos
-            anexos={anexos}
-            onChange={setAnexos}
-            onErro={setErro}
-            disabled={aGuardar}
-          />
-          <Erro texto={erro} />
-          <div className="flex justify-end">
-            <Btn
-              size="sm"
-              variant="primary"
-              onClick={() => void guardar()}
-              disabled={(!texto.trim() && !anexos.length) || aGuardar}
-            >
-              {aGuardar ? 'A guardar...' : 'Guardar nota'}
-            </Btn>
-          </div>
-        </div>
+        <FormularioNota
+          id={`nota-interna-${trabalhoId}`}
+          rotulo="Adicionar nota interna"
+          placeholder="Escreva uma nota para o laboratório…"
+          aviso="Só o laboratório vê esta nota. Os anexos ficam nos Ficheiros internos do trabalho."
+          sucesso="Nota guardada."
+          onEnviar={guardar}
+        />
       )}
-    </div>
+    </section>
   )
 }
 
@@ -929,23 +912,20 @@ export default function TrabalhoDetalhe({
 
   useEffect(() => {
     let atual = true
+    // O trabalho aparece logo que chega; o histórico (da encomenda) vem a seguir
     pedido<TrabalhoApi>('GET', `/trabalhos/${workId}`)
-      .then(async (trabalho) => {
-        const convertido = paraWorkOrder(trabalho)
-        let eventos: TimelineEvent[] = []
-        try {
-          const ordem = await pedido<OrdemApi>(
-            'GET',
-            `/ordens/${convertido.ordemId}`,
-          )
-          eventos = paraHistorico(ordem)
-        } catch {
-          // sem histórico, o resto do trabalho mostra-se na mesma
-        }
+      .then((trabalho) => {
         if (!atual) return
+        const convertido = paraWorkOrder(trabalho)
         setReal(convertido)
-        setApiEvents(eventos)
         setErroReal('')
+        pedido<OrdemApi>('GET', `/ordens/${convertido.ordemId}`)
+          .then((ordem) => {
+            if (atual) setApiEvents(paraHistorico(ordem))
+          })
+          .catch(() => {
+            // sem histórico, o resto do trabalho mostra-se na mesma
+          })
       })
       .catch((erro) => {
         if (atual)
@@ -968,11 +948,12 @@ export default function TrabalhoDetalhe({
   const [standbyWarningDismissed, setStandbyWarningDismissed] = useState(false)
   const { show, ToastEl } = useToast()
 
-  if (!work) return <ErrorState message={erroReal || 'A carregar trabalho…'} />
+  // Enquanto carrega, mostra "A carregar..." (o ErrorState tem sempre o título "Erro ao carregar")
+  if (!work)
+    return erroReal ? <ErrorState message={erroReal} /> : <LoadingState />
 
-  const days = work.prazo
-    ? Math.ceil((new Date(work.prazo).getTime() - Date.now()) / 86400000)
-    : 0
+  // Dias até ao prazo: vem da API (calculado na BD, no dia de Portugal)
+  const days = work.diasParaPrazo ?? 0
   const isLate = Boolean(work.prazo) && work.status !== 'concluido' && days < 0
   const isInternalManager = userRole === 'admin'
   const collaboratorCanAssume =
@@ -1157,7 +1138,7 @@ export default function TrabalhoDetalhe({
             )}
 
             {activeTab === 'notas' && (
-              <div className="max-w-xl">
+              <div className="max-w-3xl">
                 <NotesSection
                   trabalhoId={work.id}
                   ordemId={Number(work.ordemId)}
@@ -1166,7 +1147,7 @@ export default function TrabalhoDetalhe({
               </div>
             )}
             {activeTab === 'ficheiros' && (
-              <div className="max-w-xl">
+              <div className="max-w-3xl">
                 <FilesSection
                   trabalhoId={work.id}
                   ordemId={Number(work.ordemId)}
