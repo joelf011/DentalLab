@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 
 import 'package:app_mobile/cliente/dados/clinica.dart';
 import 'package:app_mobile/cliente/dados/servidor_cliente.dart';
-import 'package:app_mobile/comum/tema/cores_app.dart';
 import 'package:app_mobile/comum/validacoes.dart';
 import 'package:app_mobile/comum/widgets/widget_campo_texto.dart';
+import 'package:app_mobile/comum/widgets/widget_janela_formulario.dart';
 
 // Janela "Pedir alteração dos dados" (Conta da clínica).
 // Os campos começam com os dados atuais; só vão no pedido os que mudarem.
@@ -121,97 +121,41 @@ class _JanelaAlteracaoDadosState extends State<JanelaAlteracaoDados> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.only(
-          left: 24,
-          right: 24,
-          top: 16,
-          bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+    return JanelaFormulario(
+      formulario: _formulario,
+      titulo: 'Pedir alteração dos dados',
+      aviso:
+          'Os dados mudam depois de o laboratório aprovar o pedido. '
+          'O NIF não pode ser alterado.',
+      campos: [
+        CampoTexto(
+          etiqueta: 'Nome da clínica',
+          controlador: _controladorNome,
+          validador: validarObrigatorio,
         ),
-        child: SingleChildScrollView(
-          child: Form(
-            key: _formulario,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Pedir alteração dos dados',
-                        style: TextStyle(
-                          fontFamily: 'serif',
-                          fontSize: 18,
-                          color: CoresApp.textoForte,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Fechar',
-                      onPressed: _fechar,
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
-                ),
-                const Text(
-                  'Os dados mudam depois de o laboratório aprovar o pedido. '
-                  'O NIF não pode ser alterado.',
-                  style: TextStyle(fontSize: 12, color: CoresApp.textoSuave),
-                ),
-                const SizedBox(height: 16),
-                CampoTexto(
-                  etiqueta: 'Nome da clínica',
-                  controlador: _controladorNome,
-                  validador: validarObrigatorio,
-                ),
-                const SizedBox(height: 16),
-                CampoTexto(
-                  etiqueta: 'Morada de faturação',
-                  controlador: _controladorMorada,
-                  linhas: 2,
-                ),
-                const SizedBox(height: 16),
-                CampoTexto(
-                  etiqueta: 'E-mail',
-                  controlador: _controladorEmail,
-                  teclado: TextInputType.emailAddress,
-                  validador: _validarEmail,
-                ),
-                const SizedBox(height: 16),
-                CampoTexto(
-                  etiqueta: 'Telefone',
-                  controlador: _controladorTelefone,
-                  teclado: TextInputType.phone,
-                ),
-                if (_erro != null) ...[
-                  const SizedBox(height: 16),
-                  Text(_erro!, style: const TextStyle(color: CoresApp.erro)),
-                ],
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: _aEnviar ? null : _fechar,
-                        child: const Text('Cancelar'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: _aEnviar ? null : _enviar,
-                        child: Text(_aEnviar ? 'A enviar...' : 'Enviar pedido'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
+        CampoTexto(
+          etiqueta: 'Morada de faturação',
+          controlador: _controladorMorada,
+          linhas: 2,
         ),
-      ),
+        CampoTexto(
+          etiqueta: 'E-mail',
+          controlador: _controladorEmail,
+          teclado: TextInputType.emailAddress,
+          validador: _validarEmail,
+        ),
+        CampoTexto(
+          etiqueta: 'Telefone',
+          controlador: _controladorTelefone,
+          teclado: TextInputType.phone,
+        ),
+      ],
+      erro: _erro,
+      textoBotao: 'Enviar pedido',
+      textoOcupado: 'A enviar...',
+      ocupado: _aEnviar,
+      aoConfirmar: _enviar,
+      aoFechar: _fechar,
     );
   }
 }
