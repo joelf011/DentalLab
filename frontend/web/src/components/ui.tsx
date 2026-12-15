@@ -290,7 +290,9 @@ export function DeadlineBadge({
   prazo: string
   status?: WorkStatus
 }) {
-  const days = Math.ceil((new Date(prazo).getTime() - Date.now()) / 86400000)
+  // A hora de agora lê-se uma vez, quando o selo aparece (não a cada desenho)
+  const [agora] = useState(() => Date.now())
+  const days = Math.ceil((new Date(prazo).getTime() - agora) / 86400000)
   const closed = status === 'concluido'
   const isLate = !closed && days < 0
   const isUrgent = !closed && days >= 0 && days <= 2

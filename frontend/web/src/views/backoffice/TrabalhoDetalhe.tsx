@@ -494,9 +494,10 @@ function AssumeStepModal({
   onClose: () => void
   onAssume: (stepId: string) => Promise<void> | void
 }) {
-  const availableSteps = work.steps.filter(
-    (s) => s.status === 'nao_iniciado' || s.status === 'standby',
-  )
+  // Só se pode assumir a etapa atual (a primeira por concluir), se ainda não começou:
+  // as seguintes só começam depois dela (a BD recusa)
+  const etapaAtual = work.steps.find((s) => s.status !== 'concluida')
+  const availableSteps = etapaAtual && !etapaAtual.startedAt ? [etapaAtual] : []
   const [selectedStep, setSelectedStep] = useState(availableSteps[0]?.id ?? '')
   const [submitting, setSubmitting] = useState(false)
 
@@ -970,9 +971,8 @@ export default function TrabalhoDetalhe({
 
   if (!work) return <ErrorState message={erroReal || 'A carregar trabalho…'} />
 
-  const days = work.prazo
-    ? Math.ceil((new Date(work.prazo).getTime() - Date.now()) / 86400000)
-    : 0
+  // Dias até ao prazo: vem da API (calculado na BD, no dia de Portugal)
+  const days = work.diasParaPrazo ?? 0
   const isLate = Boolean(work.prazo) && work.status !== 'concluido' && days < 0
   const isInternalManager = userRole === 'admin'
   const collaboratorCanAssume =

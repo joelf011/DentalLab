@@ -32,7 +32,9 @@ const DADOS_PUBLICOS = new Set(['/api/v1/tipos-trabalho?so_ativos=true'])
 // Instalar: guarda todos os ficheiros da interface desta versão
 self.addEventListener('install', (evento) => {
   evento.waitUntil(
-    caches.open(CACHE_INTERFACE).then((cache) => cache.addAll(FICHEIROS_INTERFACE)),
+    caches
+      .open(CACHE_INTERFACE)
+      .then((cache) => cache.addAll(FICHEIROS_INTERFACE)),
   )
 })
 
@@ -41,7 +43,9 @@ self.addEventListener('activate', (evento) => {
   evento.waitUntil(
     (async () => {
       const nomes = await caches.keys()
-      const antigas = nomes.filter((nome) => nome.startsWith('interface-') && nome !== CACHE_INTERFACE)
+      const antigas = nomes.filter(
+        (nome) => nome.startsWith('interface-') && nome !== CACHE_INTERFACE,
+      )
       await Promise.all(antigas.map((nome) => caches.delete(nome)))
       await self.clients.claim()
     })(),
@@ -74,7 +78,10 @@ function copiaEAtualiza(evento) {
 // com crossorigin (com Origin); sem isto, a cópia guardada no install (sem Origin) não servia.
 async function cachePrimeiro(pedido) {
   const cache = await caches.open(CACHE_INTERFACE)
-  const guardada = await cache.match(pedido, { ignoreSearch: true, ignoreVary: true })
+  const guardada = await cache.match(pedido, {
+    ignoreSearch: true,
+    ignoreVary: true,
+  })
   if (guardada) {
     return guardada
   }
