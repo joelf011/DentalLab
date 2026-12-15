@@ -202,6 +202,7 @@ export default function ClinicDesktopDashboard({
     return (
       <ClinicDesktopOrderDetail
         orderId={selectedOrderId}
+        utilizadorId={user.id}
         onBack={() => setSelectedOrderId(null)}
       />
     )

@@ -20,6 +20,7 @@ type DetailTab =
 
 interface ClinicDesktopOrderDetailProps {
   orderId: string // id da ordem de trabalho
+  utilizadorId: string // quem tem sessão: pode apagar os ficheiros que enviou
   onBack: () => void
 }
 
@@ -146,6 +147,7 @@ function SummaryCard({
 
 export default function ClinicDesktopOrderDetail({
   orderId,
+  utilizadorId,
   onBack,
 }: ClinicDesktopOrderDetailProps) {
   const [activeTab, setActiveTab] = useState<DetailTab>('resumo')
@@ -462,6 +464,8 @@ export default function ClinicDesktopOrderDetail({
                 <ListaFicheiros
                   ficheiros={ficheiros}
                   vazio="Esta encomenda não tem ficheiros."
+                  quemSou={{ id: utilizadorId, admin: false }}
+                  onApagado={() => setVersao((v) => v + 1)}
                 />
               </SummaryCard>
             </div>
