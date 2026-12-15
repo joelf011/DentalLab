@@ -102,6 +102,10 @@ class _FormularioTrabalhoState extends State<FormularioTrabalho> {
 
   @override
   Widget build(BuildContext context) {
+    final totalSelecionados = widget.trabalho.dentes.length;
+    final rotuloSelecao = totalSelecionados == 1
+        ? 'selecionado'
+        : 'selecionados';
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
       elevation: 0,
@@ -204,7 +208,7 @@ class _FormularioTrabalhoState extends State<FormularioTrabalho> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Odontograma · ${widget.trabalho.dentes.length} selecionados',
+                            'Odontograma · $totalSelecionados $rotuloSelecao',
                           ),
                         ),
                         Icon(

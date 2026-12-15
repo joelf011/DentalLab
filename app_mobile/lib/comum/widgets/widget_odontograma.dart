@@ -1,6 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'package:app_mobile/comum/tema/cores_app.dart';
+
+import 'formas_odontograma.g.dart';
 
 // Mantém os mesmos parâmetros para o modo de leitura dos detalhes.
 class Odontograma extends StatefulWidget {
@@ -58,6 +62,12 @@ class _OdontogramaState extends State<Odontograma> {
   @override
   Widget build(BuildContext context) {
     final ordenados = widget.selecionados.toSet().toList()..sort();
+    const estiloAcao = ButtonStyle(
+      padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)),
+      textStyle: WidgetStatePropertyAll(
+        TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
@@ -65,12 +75,17 @@ class _OdontogramaState extends State<Odontograma> {
         if (widget.aoMudar != null)
           Wrap(
             spacing: 8,
+            runSpacing: 4,
             children: [
-              FilledButton(
+              OutlinedButton(
+                style: estiloAcao,
                 onPressed: _selecionarTodos,
                 child: const Text('Selecionar todos'),
               ),
-              OutlinedButton(
+              TextButton(
+                style: estiloAcao.merge(
+                  TextButton.styleFrom(foregroundColor: CoresApp.douradoEscuro),
+                ),
                 onPressed: ordenados.isEmpty ? null : _limpar,
                 child: const Text('Limpar seleção'),
               ),
@@ -116,6 +131,15 @@ class _DenteState extends State<_Dente> {
   @override
   Widget build(BuildContext context) {
     final selecionado = widget.selecionados.contains(widget.numero);
+    final inferior = widget.numero >= 30;
+    final numero = Text(
+      '${widget.numero}',
+      style: TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+        color: selecionado ? CoresApp.douradoEscuro : CoresApp.textoSuave,
+      ),
+    );
     return Semantics(
       label: 'Dente ${widget.numero}',
       selected: selecionado,
@@ -123,23 +147,31 @@ class _DenteState extends State<_Dente> {
       child: Tooltip(
         message: 'Dente ${widget.numero}',
         child: Padding(
-          padding: const EdgeInsets.all(2),
+          padding: const EdgeInsets.symmetric(horizontal: 1),
           child: Material(
-            color: selecionado ? CoresApp.dourado : CoresApp.superficie,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(6),
-              side: const BorderSide(color: CoresApp.linha),
-            ),
+            type: MaterialType.transparency,
+            borderRadius: BorderRadius.circular(6),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: widget.aoMudar == null ? null : _tocar,
-              child: SizedBox(
-                height: 44,
-                child: Center(
-                  child: Text(
-                    '${widget.numero}',
-                    style: const TextStyle(fontSize: 11),
-                  ),
+              hoverColor: CoresApp.douradoClaro,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Column(
+                  children: [
+                    if (!inferior) numero,
+                    SizedBox(
+                      height: 56,
+                      width: double.infinity,
+                      child: CustomPaint(
+                        painter: _DesenhoDente(
+                          formasOdontograma[widget.numero]!,
+                          selecionado,
+                        ),
+                      ),
+                    ),
+                    if (inferior) numero,
+                  ],
                 ),
               ),
             ),
@@ -148,4 +180,81 @@ class _DenteState extends State<_Dente> {
       ),
     );
   }
+}
+
+class _DesenhoDente extends CustomPainter {
+  const _DesenhoDente(this.forma, this.selecionado);
+
+  final FormaDente forma;
+  final bool selecionado;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final escala = math.min(
+      size.width / tamanhoDesenhoDente.width,
+      size.height / tamanhoDesenhoDente.height,
+    );
+    canvas.save();
+    canvas.translate(
+      (size.width - tamanhoDesenhoDente.width * escala) / 2,
+      (size.height - tamanhoDesenhoDente.height * escala) / 2,
+    );
+    canvas.scale(escala);
+
+    final pincel = Paint();
+    final borda = Paint()
+      ..color = selecionado ? corContornoDenteSelecionado : corContornoDente
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.02
+      ..strokeJoin = StrokeJoin.round;
+    final detalhe = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    final corDetalhe = selecionado
+        ? corDetalheDenteSelecionado
+        : corDetalheDente;
+
+    pincel.color = selecionado ? corRaizDenteSelecionado : corRaizDente;
+    canvas.drawPath(forma.contorno, pincel);
+    canvas.drawPath(forma.contorno, borda);
+    canvas.save();
+    canvas.clipPath(forma.contorno);
+    detalhe
+      ..color = corDetalhe.withValues(alpha: 0.53)
+      ..strokeWidth = 0.85;
+    canvas.drawPath(forma.detalheRaiz, detalhe);
+    canvas.restore();
+
+    pincel.color = selecionado ? corCoroaDenteSelecionado : corCoroaDente;
+    canvas.drawPath(forma.coroa, pincel);
+    canvas.drawPath(forma.coroa, borda);
+    canvas.save();
+    canvas.clipPath(forma.coroa);
+    detalhe
+      ..color = corDetalhe.withValues(alpha: 0.65)
+      ..strokeWidth = 0.9;
+    canvas.drawPath(forma.detalheCoroa, detalhe);
+    canvas.restore();
+
+    if (selecionado) {
+      pincel.color = CoresApp.superficie;
+      canvas.drawCircle(forma.marca, 7, pincel);
+      canvas.translate(forma.marca.dx, forma.marca.dy);
+      final visto = Path()
+        ..moveTo(-3.5, 0)
+        ..lineTo(-1, 2.5)
+        ..lineTo(3.7, -2.8);
+      detalhe
+        ..color = corMarcaDenteSelecionado
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = 1.8;
+      canvas.drawPath(visto, detalhe);
+    }
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_DesenhoDente oldDelegate) =>
+      oldDelegate.forma != forma || oldDelegate.selecionado != selecionado;
 }
