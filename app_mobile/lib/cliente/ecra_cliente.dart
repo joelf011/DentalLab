@@ -107,7 +107,7 @@ class _EcraClienteState extends State<EcraCliente> {
       PaginaPedidos(key: ValueKey(_versaoPedidos)),
       const SizedBox.shrink(), // "Novo" abre por cima (_abrirNovaEncomenda)
       PaginaAlertas(aoMudar: _atualizarSino),
-      PaginaConta(aoVerAlertas: _verAlertas),
+      const PaginaConta(),
     ];
 
     return Scaffold(

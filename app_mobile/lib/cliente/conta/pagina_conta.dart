@@ -14,13 +14,10 @@ import 'package:app_mobile/comum/widgets/widget_conta.dart';
 import 'package:app_mobile/comum/widgets/widget_linha_informacao.dart';
 
 // Separador "Conta" da clínica: dados da clínica e faturação,
-// pedir alteração dos dados, alterar a palavra-passe, ver as notificações
-// e terminar sessão.
-// aoVerAlertas: o EcraCliente muda para o separador Alertas.
+// pedir alteração dos dados, alterar a palavra-passe e terminar sessão.
+// As notificações estão no separador Alertas e no sino da barra de cima.
 class PaginaConta extends StatefulWidget {
-  const PaginaConta({super.key, required this.aoVerAlertas});
-
-  final VoidCallback aoVerAlertas;
+  const PaginaConta({super.key});
 
   @override
   State<PaginaConta> createState() => _PaginaContaState();
@@ -133,11 +130,6 @@ class _PaginaContaState extends State<PaginaConta> {
           titulo: 'Alterar palavra-passe',
           icone: Icons.lock_outline,
           aoTocar: _alterarPalavraPasse,
-        ),
-        OpcaoConta(
-          titulo: 'Notificações',
-          icone: Icons.notifications_none_outlined,
-          aoTocar: widget.aoVerAlertas,
         ),
         const SizedBox(height: 4),
         BotaoTerminarSessao(aoTocar: _terminarSessao),
