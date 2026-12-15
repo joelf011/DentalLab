@@ -9,6 +9,7 @@ import 'package:app_mobile/colaborador/detalhe_trabalho/janela_concluir_etapa.da
 import 'package:app_mobile/colaborador/detalhe_trabalho/janela_standby.dart';
 import 'package:app_mobile/colaborador/trabalhos/widget_cartao_trabalho.dart';
 import 'package:app_mobile/comum/widgets/widget_estado_vazio.dart';
+import 'package:app_mobile/comum/widgets/widget_pagina_atualizavel.dart';
 import 'package:app_mobile/comum/tema/cores_app.dart';
 
 // Separador "Os Meus": trabalhos atribuídos a quem tem sessão, por concluir.
@@ -27,10 +28,11 @@ class _PaginaOsMeusState extends State<PaginaOsMeus> {
   late Future<List<Trabalho>> _futuro;
   final Set<int> _ocupados = {};
 
-  void _recarregar() {
+  Future<void> _recarregar() async {
+    final dados = await _servidor.obterTrabalhos();
     if (!mounted) return;
     setState(() {
-      _futuro = _servidor.obterTrabalhos();
+      _futuro = Future.value(dados);
     });
   }
 
@@ -59,7 +61,7 @@ class _PaginaOsMeusState extends State<PaginaOsMeus> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Etapa iniciada')));
-      _recarregar();
+      await _recarregar();
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -72,12 +74,12 @@ class _PaginaOsMeusState extends State<PaginaOsMeus> {
 
   Future<void> _concluirEtapa(Trabalho trabalho) async {
     await mostrarJanelaConcluirEtapa(context, trabalho);
-    _recarregar();
+    await _recarregar();
   }
 
   Future<void> _colocarEmStandby(Trabalho trabalho) async {
     await mostrarJanelaStandby(context, trabalho);
-    _recarregar();
+    await _recarregar();
   }
 
   @override
@@ -89,7 +91,7 @@ class _PaginaOsMeusState extends State<PaginaOsMeus> {
   // Ao voltar do detalhe, volta a pedir os trabalhos (a etapa pode ter mudado).
   Future<void> _abrirTrabalho(Trabalho trabalho) async {
     await context.push(Rotas.detalheTrabalho, extra: trabalho);
-    _recarregar();
+    await _recarregar();
   }
 
   @override
@@ -112,33 +114,37 @@ class _PaginaOsMeusState extends State<PaginaOsMeus> {
   }
 
   Widget _lista(List<Trabalho> trabalhos) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        const Text(
-          'Trabalhos Atribuídos',
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: CoresApp.textoForte,
-          ),
-        ),
-        const SizedBox(height: 16),
-        if (trabalhos.isEmpty)
-          const EstadoVazio(mensagem: 'Sem trabalhos')
-        else
-          for (final trabalho in trabalhos)
-            CartaoTrabalho(
-              key: ValueKey(trabalho.id),
-              trabalho: trabalho,
-              variante: _variante(trabalho),
-              aoAbrir: _abrirTrabalho,
-              aoIniciar: _iniciarEtapa,
-              aoConcluir: _concluirEtapa,
-              aoStandby: _colocarEmStandby,
-              ocupado: _ocupados.contains(trabalho.id),
+    return PaginaAtualizavel(
+      onRefresh: _recarregar,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Text(
+            'Trabalhos Atribuídos',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: CoresApp.textoForte,
             ),
-      ],
+          ),
+          const SizedBox(height: 16),
+          if (trabalhos.isEmpty)
+            const EstadoVazio(mensagem: 'Sem trabalhos')
+          else
+            for (final trabalho in trabalhos)
+              CartaoTrabalho(
+                key: ValueKey(trabalho.id),
+                trabalho: trabalho,
+                variante: _variante(trabalho),
+                aoAbrir: _abrirTrabalho,
+                aoIniciar: _iniciarEtapa,
+                aoConcluir: _concluirEtapa,
+                aoStandby: _colocarEmStandby,
+                ocupado: _ocupados.contains(trabalho.id),
+              ),
+        ],
+      ),
     );
   }
 }

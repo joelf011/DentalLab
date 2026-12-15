@@ -8,6 +8,7 @@ import 'package:app_mobile/cliente/dados/notificacao.dart';
 import 'package:app_mobile/cliente/dados/servidor_cliente.dart';
 import 'package:app_mobile/comum/tema/cores_app.dart';
 import 'package:app_mobile/comum/widgets/widget_estado_vazio.dart';
+import 'package:app_mobile/comum/widgets/widget_pagina_atualizavel.dart';
 
 // Separador "Alertas" da clínica: notificações lidas e por ler.
 // Ao tocar numa notificação, fica lida e abre-se a encomenda.
@@ -32,9 +33,11 @@ class _PaginaAlertasState extends State<PaginaAlertas> {
   }
 
   // Volta a pedir as notificações e atualiza o sino.
-  void _recarregar() {
+  Future<void> _recarregar() async {
+    final dados = await _servidor.obterNotificacoes();
+    if (!mounted) return;
     setState(() {
-      _futuro = _servidor.obterNotificacoes();
+      _futuro = Future.value(dados);
     });
     widget.aoMudar();
   }
@@ -47,7 +50,7 @@ class _PaginaAlertasState extends State<PaginaAlertas> {
       return;
     }
     if (!mounted) return;
-    _recarregar();
+    await _recarregar();
   }
 
   Future<void> _abrirNotificacao(Notificacao notificacao) async {
@@ -63,10 +66,11 @@ class _PaginaAlertasState extends State<PaginaAlertas> {
       return;
     }
     if (!mounted) return;
-    _recarregar();
     if (encomenda != null) {
-      context.push(Rotas.detalheEncomenda, extra: encomenda);
+      await context.push(Rotas.detalheEncomenda, extra: encomenda);
+      if (!mounted) return;
     }
+    await _recarregar();
   }
 
   // Mostra em baixo a mensagem do erro (ex.: sem ligação ao servidor).
@@ -94,54 +98,58 @@ class _PaginaAlertasState extends State<PaginaAlertas> {
 
   Widget _lista(List<Notificacao> notificacoes) {
     final porLer = notificacoes.where((n) => !n.lida).length;
-    return ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Notificações',
-                    style: TextStyle(
-                      fontFamily: 'serif',
-                      fontSize: 22,
-                      color: CoresApp.textoForte,
-                    ),
-                  ),
-                  if (porLer > 0)
-                    Text(
-                      porLer == 1 ? '1 não lida' : '$porLer não lidas',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: CoresApp.douradoEscuro,
+    return PaginaAtualizavel(
+      onRefresh: _recarregar,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(24),
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Notificações',
+                      style: TextStyle(
+                        fontFamily: 'serif',
+                        fontSize: 22,
+                        color: CoresApp.textoForte,
                       ),
                     ),
-                ],
+                    if (porLer > 0)
+                      Text(
+                        porLer == 1 ? '1 não lida' : '$porLer não lidas',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: CoresApp.douradoEscuro,
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            if (porLer > 0)
-              TextButton(
-                onPressed: _marcarTodasLidas,
-                child: const Text('Marcar todas como lidas'),
+              if (porLer > 0)
+                TextButton(
+                  onPressed: _marcarTodasLidas,
+                  child: const Text('Marcar todas como lidas'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (notificacoes.isEmpty)
+            const EstadoVazio(
+              mensagem: 'Sem notificações',
+              icone: Icons.notifications_off_outlined,
+            )
+          else
+            for (final notificacao in notificacoes)
+              CartaoNotificacao(
+                notificacao: notificacao,
+                aoAbrir: _abrirNotificacao,
               ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        if (notificacoes.isEmpty)
-          const EstadoVazio(
-            mensagem: 'Sem notificações',
-            icone: Icons.notifications_off_outlined,
-          )
-        else
-          for (final notificacao in notificacoes)
-            CartaoNotificacao(
-              notificacao: notificacao,
-              aoAbrir: _abrirNotificacao,
-            ),
-      ],
+        ],
+      ),
     );
   }
 }

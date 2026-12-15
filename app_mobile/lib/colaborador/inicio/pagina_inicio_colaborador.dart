@@ -5,6 +5,7 @@ import 'package:app_mobile/app_go_router.dart';
 import 'package:app_mobile/autenticacao/dados/sessao.dart';
 import 'package:app_mobile/comum/tema/cores_app.dart';
 import 'package:app_mobile/comum/widgets/widget_estado_vazio.dart';
+import 'package:app_mobile/comum/widgets/widget_pagina_atualizavel.dart';
 import 'package:app_mobile/cliente/inicio/widget_contador.dart';
 import 'package:app_mobile/colaborador/trabalhos/widget_cartao_trabalho.dart';
 import 'package:app_mobile/colaborador/dados/servidor_colaborador.dart';
@@ -34,6 +35,15 @@ class _PaginaInicioColaboradorState extends State<PaginaInicioColaborador> {
     _futuro = _servidor.obterTrabalhos();
   }
 
+  Future<void> _recarregar() async {
+    final proximoFuturo = _servidor.obterTrabalhos();
+    final dados = await proximoFuturo;
+    if (!mounted) return;
+    setState(() {
+      _futuro = Future.value(dados);
+    });
+  }
+
   void _verPrazos() {
     context.push(Rotas.prazos);
   }
@@ -42,9 +52,7 @@ class _PaginaInicioColaboradorState extends State<PaginaInicioColaborador> {
   Future<void> _abrirTrabalho(Trabalho trabalho) async {
     await context.push(Rotas.detalheTrabalho, extra: trabalho);
     if (!mounted) return;
-    setState(() {
-      _futuro = _servidor.obterTrabalhos();
-    });
+    await _recarregar();
   }
 
   // Primeiro os que estão em processamento, depois pelo prazo mais próximo
@@ -93,79 +101,84 @@ class _PaginaInicioColaboradorState extends State<PaginaInicioColaborador> {
         .length;
 
     final urgentes = trabalhos.where((trabalho) => trabalho.eUrgente).length;
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Text(
-          'Olá, ${Sessao.atual!.nome}',
-          style: const TextStyle(
-            fontSize: 22,
-            color: CoresApp.textoForte,
-            fontFamily: 'serif',
+
+    return PaginaAtualizavel(
+      onRefresh: _recarregar,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(20),
+        children: [
+          Text(
+            'Olá, ${Sessao.atual!.nome}',
+            style: const TextStyle(
+              fontSize: 22,
+              color: CoresApp.textoForte,
+              fontFamily: 'serif',
+            ),
           ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          Sessao.atual!.cargo,
-          style: const TextStyle(fontSize: 13, color: CoresApp.textoSuave),
-        ),
-        const SizedBox(height: 20),
-        Contador(
-          texto: 'Ativos',
-          valor: ativos,
-          cor: CoresApp.douradoEscuro,
-          fundo: CoresApp.douradoClaro,
-          aoTocar: widget.aoVerOsMeus,
-        ),
-        Contador(
-          texto: 'Em execução',
-          valor: emExecucao,
-          cor: CoresApp.info,
-          corValor: CoresApp.info,
-          fundo: CoresApp.infoClaro,
-          aoTocar: widget.aoVerOsMeus,
-        ),
-        Contador(
-          texto: 'Urgentes',
-          valor: urgentes,
-          cor: CoresApp.erro,
-          corValor: CoresApp.erro,
-          fundo: CoresApp.avisoClaro,
-          aoTocar: _verPrazos,
-        ),
-        const SizedBox(height: 20),
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Prioridades e Urgências',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: CoresApp.textoForte,
+          const SizedBox(height: 4),
+          Text(
+            Sessao.atual!.cargo,
+            style: const TextStyle(fontSize: 13, color: CoresApp.textoSuave),
+          ),
+          const SizedBox(height: 20),
+          Contador(
+            texto: 'Ativos',
+            valor: ativos,
+            cor: CoresApp.douradoEscuro,
+            fundo: CoresApp.douradoClaro,
+            aoTocar: widget.aoVerOsMeus,
+          ),
+          Contador(
+            texto: 'Em execução',
+            valor: emExecucao,
+            cor: CoresApp.info,
+            corValor: CoresApp.info,
+            fundo: CoresApp.infoClaro,
+            aoTocar: widget.aoVerOsMeus,
+          ),
+          Contador(
+            texto: 'Urgentes',
+            valor: urgentes,
+            cor: CoresApp.erro,
+            corValor: CoresApp.erro,
+            fundo: CoresApp.avisoClaro,
+            aoTocar: _verPrazos,
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Prioridades e Urgências',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: CoresApp.textoForte,
+                  ),
                 ),
               ),
-            ),
-            TextButton(
-              onPressed: _verPrazos,
-              style: TextButton.styleFrom(
-                foregroundColor: CoresApp.douradoEscuro,
-                textStyle: const TextStyle(fontSize: 12),
+              TextButton(
+                onPressed: _verPrazos,
+                style: TextButton.styleFrom(
+                  foregroundColor: CoresApp.douradoEscuro,
+                  textStyle: const TextStyle(fontSize: 12),
+                ),
+                child: const Text('Ver todos →'),
               ),
-              child: const Text('Ver todos →'),
-            ),
-          ],
-        ),
-        if (prioridades.isEmpty)
-          const EstadoVazio(mensagem: 'Sem trabalhos atribuídos.')
-        else
-          for (final trabalho in prioridades)
-            CartaoTrabalho(
-              key: ValueKey(trabalho.id),
-              trabalho: trabalho,
-              aoAbrir: _abrirTrabalho,
-            ),
-      ],
+            ],
+          ),
+          if (prioridades.isEmpty)
+            const EstadoVazio(mensagem: 'Sem trabalhos atribuídos.')
+          else
+            for (final trabalho in prioridades)
+              CartaoTrabalho(
+                key: ValueKey(trabalho.id),
+                trabalho: trabalho,
+                aoAbrir: _abrirTrabalho,
+              ),
+        ],
+      ),
     );
   }
 }

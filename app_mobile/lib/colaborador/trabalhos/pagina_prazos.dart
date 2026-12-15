@@ -6,6 +6,7 @@ import 'package:app_mobile/colaborador/dados/servidor_colaborador.dart';
 import 'package:app_mobile/colaborador/dados/trabalho.dart';
 import 'package:app_mobile/colaborador/trabalhos/widget_cartao_trabalho.dart';
 import 'package:app_mobile/comum/widgets/widget_estado_vazio.dart';
+import 'package:app_mobile/comum/widgets/widget_pagina_atualizavel.dart';
 
 // "Gestão de Prazos": todos os trabalhos urgentes (Trabalho.eUrgente),
 // do prazo mais próximo para o mais distante.
@@ -27,13 +28,19 @@ class _PaginaPrazosState extends State<PaginaPrazos> {
     _futuro = _servidor.obterTrabalhos();
   }
 
+  Future<void> _recarregar() async {
+    final dados = await _servidor.obterTrabalhos();
+    if (!mounted) return;
+    setState(() {
+      _futuro = Future.value(dados);
+    });
+  }
+
   // Ao voltar do detalhe, volta a pedir os trabalhos (a etapa pode ter mudado).
   Future<void> _abrirTrabalho(Trabalho trabalho) async {
     await context.push(Rotas.detalheTrabalho, extra: trabalho);
     if (!mounted) return;
-    setState(() {
-      _futuro = _servidor.obterTrabalhos();
-    });
+    await _recarregar();
   }
 
   // Os urgentes têm sempre prazo (Trabalho.eUrgente).
@@ -67,19 +74,33 @@ class _PaginaPrazosState extends State<PaginaPrazos> {
 
   Widget _lista(List<Trabalho> trabalhos) {
     if (trabalhos.isEmpty) {
-      return const EstadoVazio(mensagem: 'Sem trabalhos urgentes.');
+      return PaginaAtualizavel(
+        onRefresh: _recarregar,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          children: const [
+            SizedBox(height: 120),
+            EstadoVazio(mensagem: 'Sem trabalhos urgentes.'),
+          ],
+        ),
+      );
     }
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: trabalhos.length,
-      itemBuilder: (context, indice) {
-        final trabalho = trabalhos[indice];
-        return CartaoTrabalho(
-          key: ValueKey(trabalho.id),
-          trabalho: trabalho,
-          aoAbrir: _abrirTrabalho,
-        );
-      },
+    return PaginaAtualizavel(
+      onRefresh: _recarregar,
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        itemCount: trabalhos.length,
+        itemBuilder: (context, indice) {
+          final trabalho = trabalhos[indice];
+          return CartaoTrabalho(
+            key: ValueKey(trabalho.id),
+            trabalho: trabalho,
+            aoAbrir: _abrirTrabalho,
+          );
+        },
+      ),
     );
   }
 }

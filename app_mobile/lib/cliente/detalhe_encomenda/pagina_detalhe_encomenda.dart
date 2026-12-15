@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:app_mobile/cliente/dados/encomenda.dart';
+import 'package:app_mobile/cliente/dados/servidor_cliente.dart';
 import 'package:app_mobile/cliente/detalhe_encomenda/widget_aba_historico.dart';
 import 'package:app_mobile/cliente/detalhe_encomenda/widget_aba_mensagens.dart';
 import 'package:app_mobile/cliente/detalhe_encomenda/widget_aba_progresso.dart';
@@ -9,6 +10,7 @@ import 'package:app_mobile/cliente/detalhe_encomenda/widget_aba_resumo.dart';
 import 'package:app_mobile/comum/tema/cores_app.dart';
 import 'package:app_mobile/comum/widgets/widget_etiqueta_estado.dart';
 import 'package:app_mobile/comum/widgets/widget_etiqueta_prazo.dart';
+import 'package:app_mobile/comum/widgets/widget_pagina_atualizavel.dart';
 
 // Detalhe de uma encomenda da clínica, com 4 abas:
 // Resumo · Progresso · Informação (comentários) · Histórico.
@@ -22,13 +24,32 @@ class PaginaDetalheEncomenda extends StatefulWidget {
 }
 
 class _PaginaDetalheEncomendaState extends State<PaginaDetalheEncomenda> {
+  final _servidor = const ServidorCliente();
+  late Encomenda _encomenda;
+
+  @override
+  void initState() {
+    super.initState();
+    _encomenda = widget.encomenda;
+  }
+
+  Future<void> _recarregarEncomenda() async {
+    final atualizada = await _servidor.obterEncomenda(_encomenda.id);
+    if (!mounted) return;
+    if (atualizada != null) {
+      setState(() {
+        _encomenda = atualizada;
+      });
+    }
+  }
+
   void _voltar() {
     context.pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    final encomenda = widget.encomenda;
+    final encomenda = _encomenda;
     final prazo = encomenda.prazoEntrega;
 
     return DefaultTabController(
@@ -83,10 +104,22 @@ class _PaginaDetalheEncomendaState extends State<PaginaDetalheEncomenda> {
             Expanded(
               child: TabBarView(
                 children: [
-                  AbaResumo(encomenda: encomenda),
-                  AbaProgresso(encomenda: encomenda),
-                  AbaMensagens(encomenda: encomenda),
-                  AbaHistorico(encomenda: encomenda),
+                  PaginaAtualizavel(
+                    onRefresh: _recarregarEncomenda,
+                    child: AbaResumo(encomenda: encomenda),
+                  ),
+                  PaginaAtualizavel(
+                    onRefresh: _recarregarEncomenda,
+                    child: AbaProgresso(encomenda: encomenda),
+                  ),
+                  PaginaAtualizavel(
+                    onRefresh: _recarregarEncomenda,
+                    child: AbaMensagens(encomenda: encomenda),
+                  ),
+                  PaginaAtualizavel(
+                    onRefresh: _recarregarEncomenda,
+                    child: AbaHistorico(encomenda: encomenda),
+                  ),
                 ],
               ),
             ),

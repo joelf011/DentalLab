@@ -8,6 +8,7 @@ import 'package:app_mobile/cliente/pedidos/widget_cartao_encomenda.dart';
 import 'package:app_mobile/comum/tema/cores_app.dart';
 import 'package:app_mobile/comum/widgets/widget_estado_vazio.dart';
 import 'package:app_mobile/comum/widgets/widget_etiqueta_estado.dart';
+import 'package:app_mobile/comum/widgets/widget_pagina_atualizavel.dart';
 
 // Separador "Pedidos" da clínica: todas as encomendas da clínica.
 class PaginaPedidos extends StatefulWidget {
@@ -38,6 +39,14 @@ class _PaginaPedidosState extends State<PaginaPedidos> {
     _controladorPesquisa.removeListener(_atualizarPesquisa);
     _controladorPesquisa.dispose();
     super.dispose();
+  }
+
+  Future<void> _recarregar() async {
+    final dados = await _servidor.obterEncomendas();
+    if (!mounted) return;
+    setState(() {
+      _futuro = Future.value(dados);
+    });
   }
 
   void _atualizarPesquisa() => setState(() {});
@@ -141,81 +150,86 @@ class _PaginaPedidosState extends State<PaginaPedidos> {
       _tipo,
       _prazo,
     ].where((valor) => valor.isNotEmpty).length;
-    return ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
-        const Text(
-          'Encomendas',
-          style: TextStyle(
-            fontFamily: 'serif',
-            fontSize: 22,
-            color: CoresApp.textoForte,
+
+    return PaginaAtualizavel(
+      onRefresh: _recarregar,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(24),
+        children: [
+          const Text(
+            'Encomendas',
+            style: TextStyle(
+              fontFamily: 'serif',
+              fontSize: 22,
+              color: CoresApp.textoForte,
+            ),
           ),
-        ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _controladorPesquisa,
-          decoration: const InputDecoration(
-            hintText: 'Pesquisar por identificador, ref...',
-            labelText: 'Pesquisar por número, paciente ou médico',
-            prefixIcon: Icon(Icons.search, color: CoresApp.textoSuave),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _controladorPesquisa,
+            decoration: const InputDecoration(
+              hintText: 'Pesquisar por identificador, ref...',
+              labelText: 'Pesquisar por número, paciente ou médico',
+              prefixIcon: Icon(Icons.search, color: CoresApp.textoSuave),
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            spacing: 8,
+          const SizedBox(height: 12),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              spacing: 8,
+              children: [
+                _filtroEstado('Todos', _selecionarTodos),
+                _filtroEstado('Iniciar', _selecionarIniciar),
+                _filtroEstado('Processamento', _selecionarProcessamento),
+                _filtroEstado('Concluído', _selecionarConcluido),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(top: 12, bottom: 12),
+            title: Text(
+              numeroFiltros == 0
+                  ? 'Filtros avançados'
+                  : 'Filtros avançados · $numeroFiltros',
+            ),
             children: [
-              _filtroEstado('Todos', _selecionarTodos),
-              _filtroEstado('Iniciar', _selecionarIniciar),
-              _filtroEstado('Processamento', _selecionarProcessamento),
-              _filtroEstado('Concluído', _selecionarConcluido),
+              _seletor('Tipo', _tipo, {
+                '': 'Todos os tipos',
+                for (final tipo in tipos) tipo: tipo,
+              }, _selecionarTipo),
+              const SizedBox(height: 12),
+              _seletor('Prazo', _prazo, {
+                '': 'Todos os prazos',
+                'excedido': 'Prazo excedido',
+                'proximos': 'Próximos 7 dias',
+              }, _selecionarPrazo),
+              if (numeroFiltros > 0 || _estado != 'Todos')
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: _limparFiltros,
+                    child: const Text('Limpar filtros'),
+                  ),
+                ),
             ],
           ),
-        ),
-        const SizedBox(height: 12),
-        ExpansionTile(
-          tilePadding: EdgeInsets.zero,
-          childrenPadding: const EdgeInsets.only(top: 12, bottom: 12),
-          title: Text(
-            numeroFiltros == 0
-                ? 'Filtros avançados'
-                : 'Filtros avançados · $numeroFiltros',
-          ),
-          children: [
-            _seletor('Tipo', _tipo, {
-              '': 'Todos os tipos',
-              for (final tipo in tipos) tipo: tipo,
-            }, _selecionarTipo),
-            const SizedBox(height: 12),
-            _seletor('Prazo', _prazo, {
-              '': 'Todos os prazos',
-              'excedido': 'Prazo excedido',
-              'proximos': 'Próximos 7 dias',
-            }, _selecionarPrazo),
-            if (numeroFiltros > 0 || _estado != 'Todos')
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  onPressed: _limparFiltros,
-                  child: const Text('Limpar filtros'),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        if (encomendas.isEmpty)
-          const EstadoVazio(mensagem: 'Ainda não há encomendas.')
-        else if (filtradas.isEmpty)
-          const EstadoVazio(
-            mensagem: 'Sem resultados',
-            dica: 'Tente ajustar a pesquisa ou filtros',
-          )
-        else
-          for (final encomenda in filtradas)
-            CartaoEncomenda(encomenda: encomenda, aoAbrir: _abrirEncomenda),
-      ],
+          const SizedBox(height: 12),
+          if (encomendas.isEmpty)
+            const EstadoVazio(mensagem: 'Ainda não há encomendas.')
+          else if (filtradas.isEmpty)
+            const EstadoVazio(
+              mensagem: 'Sem resultados',
+              dica: 'Tente ajustar a pesquisa ou filtros',
+            )
+          else
+            for (final encomenda in filtradas)
+              CartaoEncomenda(encomenda: encomenda, aoAbrir: _abrirEncomenda),
+        ],
+      ),
     );
   }
 
