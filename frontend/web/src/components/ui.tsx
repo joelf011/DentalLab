@@ -477,7 +477,10 @@ export function Select({
         onChange={(e) => onChange(e.target.value)}
         className="w-full min-h-11 px-3 py-2 bg-[var(--surface)] border border-[var(--input-line)] rounded-[5px] text-[13px] text-[var(--ink)] focus:border-[var(--gold-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--gold-ink)] focus:ring-offset-2 transition-colors appearance-none"
       >
-        <option value="">Selecionar...</option>
+        {/* "Selecionar..." só quando as opções não trazem já uma vazia (ex.: "Todos os tipos") */}
+        {!options.some((o) => o.value === '') && (
+          <option value="">Selecionar...</option>
+        )}
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}

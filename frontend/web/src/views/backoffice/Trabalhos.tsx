@@ -41,6 +41,7 @@ import {
 import {
   DEADLINE_OPTIONS,
   matchesDeadline,
+  semAcentos,
   type DeadlineFilter,
 } from '../../workFilters'
 import EditWorkModal, {
@@ -277,17 +278,21 @@ export default function Trabalhos({
   // (Cada trabalho traz a natureza da sua encomenda: todos têm a mesma.)
   const filtered = useMemo(() => {
     let data = encomendas
-    const q = search.toLowerCase()
+    // Sem acentos nem maiúsculas: "clinica" encontra "Clínica"
+    const q = semAcentos(search.trim())
     if (q)
       data = data.filter((e) =>
-        e.trabalhos.some(
-          (w) =>
-            w.ref.toLowerCase().includes(q) ||
-            w.identificadorPaciente.toLowerCase().includes(q) ||
-            w.clienteName.toLowerCase().includes(q) ||
-            w.medico.toLowerCase().includes(q) ||
-            w.tipoName.toLowerCase().includes(q) ||
-            w.etapaAtual.toLowerCase().includes(q),
+        e.trabalhos.some((w) =>
+          [
+            w.ref,
+            w.identificadorPaciente,
+            w.clienteName,
+            w.medico,
+            w.tipoName,
+            w.etapaAtual,
+            w.estadoOrdem ?? '',
+            w.natureza === 'digital' ? 'Digital' : 'Físico',
+          ].some((campo) => semAcentos(campo).includes(q)),
         ),
       )
     if (grupo) data = data.filter((e) => GRUPOS_PAINEL[grupo].regra(e.dados))
@@ -362,12 +367,14 @@ export default function Trabalhos({
     )
 
   const paged = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE)
+  // Filtros ativos (contando o do painel, se se veio de um cartão)
   const activeFilters = [
     filterStatus,
     filterNat,
     filterCliente,
     filterType,
     filterDeadline,
+    grupo,
   ].filter(Boolean).length
 
   return (
@@ -489,6 +496,7 @@ export default function Trabalhos({
                 setFilterCliente('')
                 setFilterType('')
                 setFilterDeadline('')
+                setGrupo('')
                 setPage(1)
               }}
               className="inline-flex items-center gap-1 text-[11px] text-[var(--muted)] hover:text-[var(--badge-standby-text)] transition-colors"
