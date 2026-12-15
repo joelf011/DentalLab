@@ -22,7 +22,19 @@ class TemaApp {
       filled: true,
       fillColor: CoresApp.superficie,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      hintStyle: const TextStyle(color: CoresApp.textoSuave),
+      helperStyle: const TextStyle(fontSize: 12, color: CoresApp.textoSuave),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      // Todos os campos (texto, listas e datas) com o mesmo contorno claro,
+      // dourado ao escrever, como o CampoTexto e o site
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: CoresApp.linha),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: CoresApp.dourado),
+      ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(

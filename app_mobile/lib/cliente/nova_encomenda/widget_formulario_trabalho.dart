@@ -162,24 +162,31 @@ class _FormularioTrabalhoState extends State<FormularioTrabalho> {
                 spacing: 16,
                 children: [
                   const Divider(),
-                  DropdownButtonFormField<int>(
-                    initialValue: widget.trabalho.tipo?.id,
-                    decoration: InputDecoration(
-                      errorText: widget.validar && widget.trabalho.tipo == null
-                          ? 'Selecione o tipo de trabalho.'
-                          : null,
-                      labelText: 'Tipo de trabalho',
-                    ),
-                    hint: const Text('Selecionar tipo'),
-                    isExpanded: true,
-                    items: [
-                      for (final tipo in widget.tipos)
-                        DropdownMenuItem(
-                          value: tipo.id,
-                          child: Text(tipo.nome),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 8,
+                    children: [
+                      const EtiquetaCampo('Tipo de trabalho'),
+                      DropdownButtonFormField<int>(
+                        initialValue: widget.trabalho.tipo?.id,
+                        decoration: InputDecoration(
+                          errorText:
+                              widget.validar && widget.trabalho.tipo == null
+                              ? 'Selecione o tipo de trabalho.'
+                              : null,
                         ),
+                        hint: const Text('Selecionar tipo'),
+                        isExpanded: true,
+                        items: [
+                          for (final tipo in widget.tipos)
+                            DropdownMenuItem(
+                              value: tipo.id,
+                              child: Text(tipo.nome),
+                            ),
+                        ],
+                        onChanged: _mudarTipo,
+                      ),
                     ],
-                    onChanged: _mudarTipo,
                   ),
                   OutlinedButton(
                     onPressed: _alternarOdontograma,

@@ -10,7 +10,7 @@ import 'package:app_mobile/cliente/dados/pedido_alteracao.dart';
 import 'package:app_mobile/cliente/dados/servidor_cliente.dart';
 import 'package:app_mobile/comum/formatar_datas.dart';
 import 'package:app_mobile/comum/tema/cores_app.dart';
-import 'package:app_mobile/comum/widgets/widget_avatar.dart';
+import 'package:app_mobile/comum/widgets/widget_conta.dart';
 import 'package:app_mobile/comum/widgets/widget_linha_informacao.dart';
 
 // Separador "Conta" da clínica: dados da clínica e faturação,
@@ -78,105 +78,70 @@ class _PaginaContaState extends State<PaginaConta> {
     );
   }
 
+  // As mesmas peças do Perfil do colaborador (widget_conta.dart).
   Widget _conteudo(Clinica clinica) {
     return ListView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(20),
       children: [
-        Row(
+        CabecalhoConta(
+          nome: clinica.nome,
+          etiquetas: [
+            const EtiquetaConta(texto: 'Clínica'),
+            if (clinica.ativo)
+              const EtiquetaConta(
+                texto: 'Conta ativa',
+                cor: CoresApp.sucesso,
+                corFundo: CoresApp.sucessoClaro,
+                comPonto: true,
+              )
+            else
+              const EtiquetaConta(
+                texto: 'Conta inativa',
+                cor: CoresApp.erro,
+                corFundo: CoresApp.erroClaro,
+                comPonto: true,
+              ),
+          ],
+        ),
+        SeccaoConta(
+          titulo: 'Dados da Clínica',
+          inicialmenteAberta: true,
           children: [
-            Avatar(nome: clinica.nome),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    clinica.nome,
-                    style: const TextStyle(
-                      fontFamily: 'serif',
-                      fontSize: 18,
-                      color: CoresApp.textoForte,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    clinica.ativo ? 'Conta ativa' : 'Conta inativa',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: clinica.ativo ? CoresApp.sucesso : CoresApp.erro,
-                    ),
-                  ),
-                ],
+            LinhaInformacao(etiqueta: 'NIF', valor: clinica.nif),
+            LinhaInformacao(etiqueta: 'E-mail', valor: clinica.email),
+            LinhaInformacao(etiqueta: 'Telefone', valor: clinica.telefone),
+            LinhaInformacao(etiqueta: 'Morada', valor: clinica.moradaFaturacao),
+          ],
+        ),
+        SeccaoConta(
+          titulo: 'Faturação',
+          children: [
+            LinhaInformacao(etiqueta: 'NIF', valor: clinica.nif),
+            LinhaInformacao(etiqueta: 'Morada', valor: clinica.moradaFaturacao),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                'A faturação é gerida pelo laboratório em sistema externo.',
+                style: TextStyle(fontSize: 12, color: CoresApp.textoSuave),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 24),
-        Card(
-          child: ExpansionTile(
-            initiallyExpanded: true,
-            title: const Text('Dados da Clínica'),
-            childrenPadding: const EdgeInsets.symmetric(horizontal: 16),
-            children: [
-              LinhaInformacao(etiqueta: 'NIF', valor: clinica.nif),
-              LinhaInformacao(etiqueta: 'E-mail', valor: clinica.email),
-              LinhaInformacao(etiqueta: 'Telefone', valor: clinica.telefone),
-              LinhaInformacao(
-                etiqueta: 'Morada',
-                valor: clinica.moradaFaturacao,
-              ),
-            ],
-          ),
-        ),
-        Card(
-          child: ExpansionTile(
-            title: const Text('Faturação'),
-            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            children: [
-              LinhaInformacao(etiqueta: 'NIF', valor: clinica.nif),
-              LinhaInformacao(
-                etiqueta: 'Morada',
-                valor: clinica.moradaFaturacao,
-              ),
-              const Text(
-                'A faturação é gerida pelo laboratório em sistema externo.',
-                style: TextStyle(fontSize: 12, color: CoresApp.textoSuave),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 4),
         _pedidoAlteracao(),
-        Card(
-          child: ListTile(
-            title: const Text('Alterar palavra-passe'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: _alterarPalavraPasse,
-          ),
+        OpcaoConta(
+          titulo: 'Alterar palavra-passe',
+          icone: Icons.lock_outline,
+          aoTocar: _alterarPalavraPasse,
         ),
-        Card(
-          child: ListTile(
-            title: const Text('Notificações'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: widget.aoVerAlertas,
-          ),
+        OpcaoConta(
+          titulo: 'Notificações',
+          icone: Icons.notifications_none_outlined,
+          aoTocar: widget.aoVerAlertas,
         ),
-        const SizedBox(height: 16),
-        OutlinedButton.icon(
-          onPressed: _terminarSessao,
-          style: OutlinedButton.styleFrom(
-            foregroundColor: CoresApp.erro,
-            side: const BorderSide(color: CoresApp.erro),
-          ),
-          icon: const Icon(Icons.logout),
-          label: const Text('Terminar sessão'),
-        ),
-        const SizedBox(height: 24),
-        const Text(
-          'Laboratório Catarina Domingos · v1.0',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 11, color: CoresApp.textoSuave),
-        ),
+        const SizedBox(height: 4),
+        BotaoTerminarSessao(aoTocar: _terminarSessao),
+        const RodapeConta(),
       ],
     );
   }
@@ -189,14 +154,12 @@ class _PaginaContaState extends State<PaginaConta> {
       builder: (context, snapshot) {
         final pedido = snapshot.data;
         final pendente = pedido != null && pedido.estado == 'pendente';
-        return Card(
-          child: ListTile(
-            title: const Text('Pedir alteração dos dados'),
-            subtitle: pedido == null ? null : _estadoPedido(pedido),
-            trailing: const Icon(Icons.chevron_right),
-            enabled: !pendente,
-            onTap: _pedirAlteracaoDados,
-          ),
+        return OpcaoConta(
+          titulo: 'Pedir alteração dos dados',
+          icone: Icons.edit_outlined,
+          subtitulo: pedido == null ? null : _estadoPedido(pedido),
+          ativa: !pendente,
+          aoTocar: _pedirAlteracaoDados,
         );
       },
     );
