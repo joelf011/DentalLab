@@ -22,7 +22,6 @@ import ClinicDesktopDashboard, {
 } from './views/backoffice/ClinicDesktopDashboard'
 import PublicLanding from './views/institucional/PublicLanding'
 import { ThemeToggle } from './theme'
-import { useMockWorkState } from './mockWorkStore'
 import { pedido } from './api'
 import { paraUser, type UtilizadorSessaoApi } from './conversoes'
 import { AppIcon, type IconName } from './components/icons'
@@ -485,7 +484,6 @@ function DesktopAdminGuard({ onLogout }: { onLogout: () => void }) {
 // ─── App Shell ────────────────────────────────────────────────────────────────
 
 export default function App() {
-  useMockWorkState()
   const [user, setUser] = useState<User | null>(null)
   // true enquanto se pergunta à API se já há sessão (ao abrir o site)
   const [checkingSession, setCheckingSession] = useState(true)
