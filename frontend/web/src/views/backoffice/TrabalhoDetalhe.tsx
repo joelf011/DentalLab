@@ -1,9 +1,15 @@
 import { pedido } from '../../api'
-import { paraWorkOrder, type TrabalhoApi } from '../../conversoes'
+import {
+  paraHistorico,
+  paraWorkOrder,
+  type ComentarioApi,
+  type OrdemApi,
+  type TrabalhoApi,
+} from '../../conversoes'
 import { guardarEdicao } from '../../guardarEdicao'
 import { AppIcon, fileIconName, type IconName } from '../../components/icons'
 import OrderTimeline from '../../components/OrderTimeline'
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import {
   WORK_ORDERS,
   TIMELINE_EVENTS,
@@ -11,6 +17,9 @@ import {
   type WorkOrder,
   type WorkOrderStep,
   type InternalNote,
+  type TimelineEvent,
+  type UserRole,
+  type User,
 } from '../../data'
 import {
   StatusBadge,
@@ -29,7 +38,6 @@ import {
   VisibilityBadge,
   ErrorState,
 } from '../../components/ui'
-import type { UserRole, User } from '../../data'
 import StepCompletion from '../../components/StepCompletion'
 import {
   canManageMockStep,
@@ -262,18 +270,32 @@ function AcceptWorkModal({
 }: {
   work: WorkOrder
   onClose: () => void
-  onAccept: (prazo: string) => void
+  onAccept: (prazo: string) => Promise<void> | void
 }) {
   const [prazo, setPrazo] = useState(work.prazo)
   const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
-  const handleAccept = () => {
+  const handleAccept = async () => {
+    if (submitting) return
     if (!prazo) {
       setError('O prazo é obrigatório para aceitar o trabalho.')
       return
     }
-    onAccept(prazo)
-    onClose()
+    setSubmitting(true)
+    setError('')
+    try {
+      await onAccept(prazo)
+      onClose()
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'Não foi possível aceitar o trabalho.',
+      )
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -297,11 +319,12 @@ function AcceptWorkModal({
             Processo atribuído
           </label>
           <div className="px-3 py-2 bg-[#FFFFFF] border border-[#E5E7EB] rounded-sm">
-            <p className="text-[12px] text-[#1F2937]">
-              Processo Padrão — Prótese Fixa
-            </p>
+            <p className="text-[12px] text-[#1F2937]">{work.tipoName}</p>
             <p className="text-[10px] text-[#64748B] font-mono mt-0.5">
-              7 etapas · Receção → Expedição
+              {work.steps.length} etapa{work.steps.length === 1 ? '' : 's'}
+              {work.steps.length > 0
+                ? ` · ${work.steps[0].name} → ${work.steps[work.steps.length - 1].name}`
+                : ''}
             </p>
           </div>
         </div>
@@ -328,11 +351,15 @@ function AcceptWorkModal({
         </div>
 
         <div className="flex justify-end gap-2 pt-2">
-          <Btn variant="ghost" onClick={onClose}>
+          <Btn variant="ghost" onClick={onClose} disabled={submitting}>
             Cancelar
           </Btn>
-          <Btn variant="primary" onClick={handleAccept}>
-            Aceitar Trabalho
+          <Btn
+            variant="primary"
+            onClick={() => void handleAccept()}
+            disabled={submitting}
+          >
+            {submitting ? 'A aceitar...' : 'Aceitar Trabalho'}
           </Btn>
         </div>
       </div>
@@ -347,12 +374,17 @@ function ReopenWorkModal({
 }: {
   work: WorkOrder
   onClose: () => void
-  onReopen: (prazo: string, stepIds: string[]) => void
+  onReopen: (
+    prazo: string,
+    stepIds: string[],
+    reason: string,
+  ) => Promise<void> | void
 }) {
   const [prazo, setPrazo] = useState(work.prazo)
   const [reason, setReason] = useState('')
   const [selectedSteps, setSelectedSteps] = useState<string[]>([])
   const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
   const toggleStep = (stepId: string) => {
     setSelectedSteps((current) =>
@@ -363,7 +395,8 @@ function ReopenWorkModal({
     setError('')
   }
 
-  const handleReopen = () => {
+  const handleReopen = async () => {
+    if (submitting) return
     if (!prazo) {
       setError('Defina o novo prazo de entrega.')
       return
@@ -376,8 +409,20 @@ function ReopenWorkModal({
       setError('Indique o motivo da reabertura.')
       return
     }
-    onReopen(prazo, selectedSteps)
-    onClose()
+    setSubmitting(true)
+    setError('')
+    try {
+      await onReopen(prazo, selectedSteps, reason.trim())
+      onClose()
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'Não foi possível reabrir o trabalho.',
+      )
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -446,11 +491,15 @@ function ReopenWorkModal({
         {error && <p className="text-[11px] text-red-700">! {error}</p>}
 
         <div className="flex justify-end gap-2">
-          <Btn variant="ghost" onClick={onClose}>
+          <Btn variant="ghost" onClick={onClose} disabled={submitting}>
             Cancelar
           </Btn>
-          <Btn variant="primary" onClick={handleReopen}>
-            Confirmar Reabertura
+          <Btn
+            variant="primary"
+            onClick={() => void handleReopen()}
+            disabled={submitting}
+          >
+            {submitting ? 'A reabrir...' : 'Confirmar Reabertura'}
           </Btn>
         </div>
       </div>
@@ -460,17 +509,33 @@ function ReopenWorkModal({
 
 function AssumeStepModal({
   work,
+  currentUser,
   onClose,
   onAssume,
 }: {
   work: WorkOrder
+  currentUser: User
   onClose: () => void
-  onAssume: (stepId: string) => void
+  onAssume: (stepId: string) => Promise<void> | void
 }) {
-  const [selectedStep, setSelectedStep] = useState('')
   const availableSteps = work.steps.filter(
     (s) => s.status === 'nao_iniciado' || s.status === 'standby',
   )
+  const [selectedStep, setSelectedStep] = useState(availableSteps[0]?.id ?? '')
+  const [submitting, setSubmitting] = useState(false)
+
+  const handleConfirm = async () => {
+    if (!selectedStep || submitting) return
+    setSubmitting(true)
+    try {
+      await onAssume(selectedStep)
+      onClose()
+    } catch {
+      // a mensagem já aparece no aviso; o modal fica aberto
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   return (
     <Modal title="Assumir Etapa" subtitle={work.ref} onClose={onClose}>
@@ -478,8 +543,10 @@ function AssumeStepModal({
         <div className="bg-[#FFFFFF] rounded-sm border border-[#E5E7EB] p-4">
           <p className="text-[13px] text-[#1F2937]">{work.descricao}</p>
           <p className="text-[11px] text-[#64748B] mt-1">
-            {work.clienteName} · Prazo:{' '}
-            {new Date(work.prazo).toLocaleDateString('pt-PT')}
+            {work.clienteName}
+            {work.prazo
+              ? ` · Prazo: ${new Date(work.prazo).toLocaleDateString('pt-PT')}`
+              : ''}
           </p>
         </div>
 
@@ -493,6 +560,7 @@ function AssumeStepModal({
             availableSteps.map((s) => (
               <button
                 key={s.id}
+                type="button"
                 onClick={() => setSelectedStep(s.id)}
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-sm border text-left transition-colors ${
                   selectedStep === s.id
@@ -521,8 +589,10 @@ function AssumeStepModal({
         <div className="space-y-1">
           <SectionTitle>Colaborador atual</SectionTitle>
           <div className="flex items-center gap-2">
-            <Avatar name="Ana Martins" size="xs" />
-            <span className="text-[12px] text-[#1F2937]">Ana Martins</span>
+            <Avatar name={currentUser.name} size="xs" />
+            <span className="text-[12px] text-[#1F2937]">
+              {currentUser.name}
+            </span>
             <span className="text-[10px] text-[#64748B] font-mono">
               — a assumir etapa
             </span>
@@ -537,18 +607,15 @@ function AssumeStepModal({
         </div>
 
         <div className="flex justify-end gap-2">
-          <Btn variant="ghost" onClick={onClose}>
+          <Btn variant="ghost" onClick={onClose} disabled={submitting}>
             Cancelar
           </Btn>
           <Btn
             variant="primary"
-            disabled={!selectedStep}
-            onClick={() => {
-              onAssume(selectedStep)
-              onClose()
-            }}
+            disabled={!selectedStep || submitting}
+            onClick={() => void handleConfirm()}
           >
-            Confirmar e Assumir
+            {submitting ? 'A assumir...' : 'Confirmar e Assumir'}
           </Btn>
         </div>
       </div>
@@ -560,25 +627,81 @@ function AssumeStepModal({
 
 function NotesSection({
   workId,
+  isRealWork,
   userRole,
   author,
 }: {
   workId: string
+  isRealWork: boolean
   userRole: UserRole
   author: string
 }) {
   useMockWorkState()
-  const notes = NOTES.filter((n) => n.workId === workId)
+  const mockNotes = NOTES.filter((n) => n.workId === workId)
+  const [apiNotes, setApiNotes] = useState<InternalNote[]>([])
+  const [versao, setVersao] = useState(0)
+  const recarregar = () => setVersao((v) => v + 1)
   const [content, setContent] = useState('')
   const [visibility, setVisibility] = useState<'interna' | 'cliente'>('interna')
   const [tab, setTab] = useState<'all' | 'interna' | 'cliente'>('all')
+  const [saving, setSaving] = useState(false)
+  const { show } = useToast()
 
-  const add = () => {
-    if (!content.trim()) return
+  useEffect(() => {
+    if (!isRealWork) return
+    let atual = true
+    pedido<ComentarioApi[]>('GET', `/trabalhos/${workId}/notas`)
+      .then((lista) => {
+        if (!atual) return
+        setApiNotes(
+          lista.map((item) => ({
+            id: String(item.id),
+            workId,
+            content: item.conteudo,
+            author: item.autor,
+            authorRole: item.da_clinica ? 'clinica' : 'laboratorio',
+            date: item.data_criacao,
+            visibility: item.da_clinica ? 'cliente' : 'interna',
+          })),
+        )
+      })
+      .catch(() => {
+        // Mantém lista atual se falhar
+      })
+    return () => {
+      atual = false
+    }
+  }, [isRealWork, workId, versao])
+
+  const notes = isRealWork ? apiNotes : mockNotes
+
+  const add = async () => {
+    if (!content.trim() || saving) return
+    const texto = content.trim()
+    if (isRealWork) {
+      setSaving(true)
+      try {
+        await pedido('POST', `/trabalhos/${workId}/notas`, {
+          conteudo: texto,
+        })
+        setContent('')
+        recarregar()
+      } catch (error) {
+        show(
+          error instanceof Error
+            ? error.message
+            : 'Não foi possível guardar a nota.',
+          'error',
+        )
+      } finally {
+        setSaving(false)
+      }
+      return
+    }
     const note: InternalNote = {
       id: `n${Date.now()}`,
       workId,
-      content,
+      content: texto,
       author,
       authorRole: 'laboratorio',
       date: new Date().toISOString(),
@@ -589,6 +712,7 @@ function NotesSection({
   }
 
   const toggleNoteVisibility = (id: string) => {
+    if (isRealWork) return
     updateMockNotes((prev) =>
       prev.map((n) =>
         n.id === id
@@ -603,11 +727,10 @@ function NotesSection({
 
   const filtered =
     tab === 'all' ? notes : notes.filter((n) => n.visibility === tab)
-  const canEdit = userRole === 'admin'
+  const canEdit = userRole === 'admin' || userRole === 'colaborador'
 
   return (
     <div className="space-y-4">
-      {/* Filter tabs */}
       <div className="flex items-center gap-1 border-b border-[#E5E7EB]">
         {(
           [
@@ -647,7 +770,6 @@ function NotesSection({
         ))}
       </div>
 
-      {/* Note list */}
       {filtered.length === 0 ? (
         <p className="text-[12px] text-[#6B7280] py-4">
           Sem notas nesta categoria.
@@ -662,21 +784,24 @@ function NotesSection({
                 : 'bg-[#FFFFFF] border-[#E5E7EB] hover:border-[#9CA3AF]'
             }`}
           >
-            {/* Visibility indicator + toggle */}
             <div className="flex items-center justify-between gap-2 mb-2">
               <VisibilityBadge
                 visibility={n.visibility}
                 onChange={
-                  canEdit && n.authorRole !== 'clinica'
+                  !isRealWork &&
+                  userRole === 'admin' &&
+                  n.authorRole !== 'clinica'
                     ? () => toggleNoteVisibility(n.id)
                     : undefined
                 }
               />
-              {canEdit && n.authorRole !== 'clinica' && (
-                <span className="text-[9px] text-[#9CA3AF] font-mono">
-                  clique para alterar
-                </span>
-              )}
+              {!isRealWork &&
+                userRole === 'admin' &&
+                n.authorRole !== 'clinica' && (
+                  <span className="text-[9px] text-[#9CA3AF] font-mono">
+                    clique para alterar
+                  </span>
+                )}
             </div>
             <p className="text-[12px] text-[#1F2937] leading-relaxed">
               {n.content}
@@ -697,22 +822,25 @@ function NotesSection({
         ))
       )}
 
-      {/* Add note form */}
       {canEdit && (
         <div className="space-y-2.5 pt-3 border-t border-[#E5E7EB]">
           <textarea
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder="Adicionar nota..."
+            placeholder="Adicionar nota interna..."
             rows={2}
             className="w-full px-3 py-2.5 bg-[#FFFFFF] border border-[#E5E7EB] rounded-sm text-[12px] text-[#1F2937] placeholder-[#9CA3AF] focus:border-[#C9A227]/50 focus:outline-none resize-none"
           />
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
-              <span className="text-[10px] text-[#6B7280]">Guardar como:</span>
-              {(['interna', 'cliente'] as const).map((v) => (
+              <span className="text-[10px] text-[#6B7280]">Visibilidade:</span>
+              {(isRealWork
+                ? (['interna'] as const)
+                : (['interna', 'cliente'] as const)
+              ).map((v) => (
                 <button
                   key={v}
+                  type="button"
                   onClick={() => setVisibility(v)}
                   className={`text-[10px] font-mono px-2 py-1 rounded-sm border transition-all ${
                     visibility === v
@@ -733,10 +861,10 @@ function NotesSection({
             <Btn
               size="sm"
               variant="primary"
-              onClick={add}
-              disabled={!content.trim()}
+              onClick={() => void add()}
+              disabled={!content.trim() || saving}
             >
-              Guardar nota
+              {saving ? 'A guardar...' : 'Guardar nota'}
             </Btn>
           </div>
         </div>
@@ -896,7 +1024,6 @@ function FilesSection({ natureza }: { natureza: 'fisico' | 'digital' }) {
 
   return (
     <div className="space-y-6">
-      {/* Summary banner */}
       <div className="flex items-center gap-3 px-4 py-3 bg-[#FFFFFF] border border-[#E5E7EB] rounded-sm">
         <div className="flex-1">
           <p className="text-[11px] text-[#475569]">
@@ -990,7 +1117,7 @@ function FilesSection({ natureza }: { natureza: 'fisico' | 'digital' }) {
                     <button
                       aria-label={`Descarregar ${f.name}`}
                       title={`Descarregar ${f.name}`}
-                      className="text-[var(--muted)] hover:text-[var(--gold-ink)] transition-colors flex-shrink-0 p-2"
+                      className="text-[var(--muted)] hover:text-[var(--gold-ink)] transition-colors flex-shrink-0"
                     >
                       <AppIcon name="download" className="h-4 w-4" />
                     </button>
@@ -1026,32 +1153,54 @@ export default function TrabalhoDetalhe({
   collaboratorView,
 }: Props) {
   useMockWorkState()
+  const isNumericId = /^\d+$/.test(workId)
   const [real, setReal] = useState<WorkOrder>()
   const [erroReal, setErroReal] = useState('')
+  const [apiEvents, setApiEvents] = useState<TimelineEvent[]>([])
+  const [versao, setVersao] = useState(0)
+  const recarregar = () => setVersao((v) => v + 1)
+
   useEffect(() => {
+    if (!isNumericId) return
     let atual = true
-    if (/^\d+$/.test(workId))
-      pedido<TrabalhoApi>('GET', '/trabalhos/' + workId)
-        .then((trabalho) => {
-          if (atual) {
-            setReal(paraWorkOrder(trabalho))
-            setErroReal('')
-          }
-        })
-        .catch((erro) => {
-          if (atual) setErroReal(erro.message)
-        })
+    pedido<TrabalhoApi>('GET', `/trabalhos/${workId}`)
+      .then(async (trabalho) => {
+        const convertido = paraWorkOrder(trabalho)
+        let eventos: TimelineEvent[] = []
+        try {
+          const ordem = await pedido<OrdemApi>(
+            'GET',
+            `/ordens/${convertido.ordemId}`,
+          )
+          eventos = paraHistorico(ordem)
+        } catch {
+          // sem histórico, o resto do trabalho mostra-se na mesma
+        }
+        if (!atual) return
+        setReal(convertido)
+        setApiEvents(eventos)
+        setErroReal('')
+      })
+      .catch((erro) => {
+        if (atual)
+          setErroReal(
+            erro instanceof Error ? erro.message : 'Erro ao carregar trabalho.',
+          )
+      })
     return () => {
       atual = false
     }
-  }, [workId])
-  const work = /^\d+$/.test(workId)
+  }, [isNumericId, workId, versao])
+
+  const work = isNumericId
     ? real?.id === workId
       ? real
       : undefined
     : WORK_ORDERS.find((trabalho) => trabalho.id === workId)
+
   const setWork = (updater: (previous: WorkOrder) => WorkOrder) =>
     work?.ordemId ? setReal(updater(work)) : updateMockWork(workId, updater)
+
   const [activeTab, setActiveTab] = useState('processo')
   const [modal, setModal] = useState<
     'accept' | 'assume' | 'complete' | 'reopen' | 'edit' | null
@@ -1061,10 +1210,10 @@ export default function TrabalhoDetalhe({
 
   if (!work) return <ErrorState message={erroReal || 'A carregar trabalho…'} />
 
-  const days = Math.ceil(
-    (new Date(work.prazo).getTime() - Date.now()) / 86400000,
-  )
-  const isLate = work.status !== 'concluido' && days < 0
+  const days = work.prazo
+    ? Math.ceil((new Date(work.prazo).getTime() - Date.now()) / 86400000)
+    : 0
+  const isLate = Boolean(work.prazo) && work.status !== 'concluido' && days < 0
   const isInternalManager = userRole === 'admin'
   const collaboratorCanAssume =
     userRole === 'colaborador' &&
@@ -1081,15 +1230,14 @@ export default function TrabalhoDetalhe({
     { id: 'ficheiros', label: 'Ficheiros' },
   ]
 
-  const events = TIMELINE_EVENTS.filter((e) => e.workId === workId).sort(
-    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
-  )
+  const events = (
+    isNumericId ? apiEvents : TIMELINE_EVENTS.filter((e) => e.workId === workId)
+  ).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       {ToastEl}
 
-      {/* Warning banners */}
       {userRole !== 'colaborador' && isLate && (
         <WarningBanner
           message={`Prazo excedido em ${Math.abs(days)} dias — este trabalho necessita de atenção imediata.`}
@@ -1104,7 +1252,6 @@ export default function TrabalhoDetalhe({
           />
         )}
 
-      {/* Header */}
       <div
         className={`flex-shrink-0 border-b ${
           isLate ? 'border-b-red-500/40' : 'border-b-[#E5E7EB]'
@@ -1132,15 +1279,17 @@ export default function TrabalhoDetalhe({
               </span>
             </div>
             <h1 className="text-[20px] font-serif text-[#1F2937] leading-tight mt-1">
-              {work.descricao}
+              {work.descricao || work.tipoName}
             </h1>
             <p className="text-[12px] text-[#64748B] mt-1">
               {work.clienteName} · {work.medico} · Identificação:{' '}
-              {work.identificadorPaciente}
+              {work.identificadorPaciente || '—'}
             </p>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0 flex-wrap justify-end">
-            <DeadlineBadge prazo={work.prazo} status={work.status} />
+            {work.prazo && (
+              <DeadlineBadge prazo={work.prazo} status={work.status} />
+            )}
             {userRole === 'admin' && work.status === 'por_receber' && (
               <Btn
                 variant="primary"
@@ -1192,11 +1341,8 @@ export default function TrabalhoDetalhe({
         </div>
       </div>
 
-      {/* Content */}
       <div className="flex-1 overflow-hidden flex">
-        {/* Main content */}
         <div className="flex-1 flex flex-col overflow-hidden">
-          {/* Tabs */}
           <div className="flex items-center border-b border-[#E5E7EB] px-7 flex-shrink-0 overflow-x-auto">
             {tabs.map((t) => (
               <button
@@ -1248,6 +1394,7 @@ export default function TrabalhoDetalhe({
               <div className="max-w-xl">
                 <NotesSection
                   workId={work.id}
+                  isRealWork={isNumericId}
                   userRole={userRole}
                   author={currentUser.name}
                 />
@@ -1261,7 +1408,6 @@ export default function TrabalhoDetalhe({
           </div>
         </div>
 
-        {/* Right info panel */}
         <div className="w-72 flex-shrink-0 border-l border-[#E5E7EB] overflow-y-auto">
           <div className="p-5 space-y-5">
             <div className="space-y-3">
@@ -1271,14 +1417,18 @@ export default function TrabalhoDetalhe({
               <Field label="Requisitado por" value={work.requisitadoPor} />
               <Field
                 label="Identificação"
-                value={work.identificadorPaciente}
+                value={work.identificadorPaciente || '—'}
                 mono
               />
               <Field
                 label="Sexo / Idade"
                 value={`${
-                  work.sexo === 'M' ? 'Masculino' : 'Feminino'
-                } · ${work.idade} anos`}
+                  work.sexo === 'M'
+                    ? 'Masculino'
+                    : work.sexo === 'F'
+                      ? 'Feminino'
+                      : 'Não indicado'
+                } · ${work.idade != null ? `${work.idade} anos` : '—'}`}
               />
             </div>
 
@@ -1291,8 +1441,7 @@ export default function TrabalhoDetalhe({
                 label="Natureza"
                 value={<NatureBadge natureza={work.natureza} />}
               />
-
-              <Field label="Cor" value={work.cor} mono />
+              <Field label="Cor" value={work.cor || '—'} mono />
             </div>
 
             <GoldDivider />
@@ -1302,18 +1451,28 @@ export default function TrabalhoDetalhe({
               <Field
                 label="Prazo de entrega"
                 value={
-                  <DeadlineBadge prazo={work.prazo} status={work.status} />
+                  work.prazo ? (
+                    <DeadlineBadge prazo={work.prazo} status={work.status} />
+                  ) : (
+                    '—'
+                  )
                 }
               />
               <Field
                 label="Próxima consulta"
-                value={new Date(work.proximaConsulta).toLocaleDateString(
-                  'pt-PT',
-                )}
+                value={
+                  work.proximaConsulta
+                    ? new Date(work.proximaConsulta).toLocaleDateString('pt-PT')
+                    : '—'
+                }
               />
               <Field
                 label="Criado em"
-                value={new Date(work.criadoEm).toLocaleDateString('pt-PT')}
+                value={
+                  work.criadoEm
+                    ? new Date(work.criadoEm).toLocaleDateString('pt-PT')
+                    : '—'
+                }
               />
             </div>
 
@@ -1329,7 +1488,7 @@ export default function TrabalhoDetalhe({
                       {work.responsavelName}
                     </p>
                     <p className="text-[10px] text-[#64748B] font-mono">
-                      Etapa: {work.etapaAtual}
+                      Etapa: {work.etapaAtual || '—'}
                     </p>
                   </div>
                 </div>
@@ -1361,13 +1520,19 @@ export default function TrabalhoDetalhe({
         </div>
       </div>
 
-      {/* Modals */}
       {modal === 'accept' && (
         <AcceptWorkModal
           work={work}
           onClose={() => setModal(null)}
-          onAccept={(prazo) => {
-            setWork((prev) => ({ ...prev, prazo, status: 'em_producao' }))
+          onAccept={async (prazo) => {
+            if (isNumericId) {
+              await pedido('POST', `/ordens/${work.ordemId}/aceitar`, {
+                prazo_entrega: prazo,
+              })
+              recarregar()
+            } else {
+              setWork((prev) => ({ ...prev, prazo, status: 'em_producao' }))
+            }
             show('Trabalho aceite com sucesso')
           }}
         />
@@ -1375,10 +1540,16 @@ export default function TrabalhoDetalhe({
       {modal === 'assume' && (
         <AssumeStepModal
           work={work}
+          currentUser={currentUser}
           onClose={() => setModal(null)}
-          onAssume={(stepId) => {
+          onAssume={async (stepId) => {
             try {
-              claimMockStep(work.id, currentUser, stepId)
+              if (isNumericId) {
+                await pedido('POST', `/etapas-trabalho/${stepId}/assumir`)
+                recarregar()
+              } else {
+                claimMockStep(work.id, currentUser, stepId)
+              }
               show('Etapa assumida')
             } catch (error) {
               show(
@@ -1387,6 +1558,7 @@ export default function TrabalhoDetalhe({
                   : 'Não foi possível assumir a etapa.',
                 'error',
               )
+              throw error
             }
           }}
         />
@@ -1398,6 +1570,7 @@ export default function TrabalhoDetalhe({
           onClose={() => setModal(null)}
           onDone={() => {
             setModal(null)
+            recarregar()
             show('Etapa atualizada com sucesso')
           }}
         />
@@ -1406,31 +1579,40 @@ export default function TrabalhoDetalhe({
         <ReopenWorkModal
           work={work}
           onClose={() => setModal(null)}
-          onReopen={(prazo, stepIds) => {
-            const firstReopenedStep = work.steps.find((step) =>
-              stepIds.includes(step.id),
-            )
-            setWork((prev) => ({
-              ...prev,
-              prazo,
-              status: 'em_producao',
-              etapaAtual: firstReopenedStep?.name ?? prev.etapaAtual,
-              responsavelId: undefined,
-              responsavelName: undefined,
-              steps: prev.steps.map((step) =>
-                stepIds.includes(step.id)
-                  ? {
-                      ...step,
-                      status: 'nao_iniciado',
-                      collaboratorId: undefined,
-                      collaboratorName: undefined,
-                      startedAt: undefined,
-                      completedAt: undefined,
-                      standbyReason: undefined,
-                    }
-                  : step,
-              ),
-            }))
+          onReopen={async (prazo, stepIds, reason) => {
+            if (isNumericId) {
+              await pedido('POST', `/trabalhos/${work.id}/reabrir`, {
+                motivo: reason,
+                prazo_entrega: prazo,
+                etapas: stepIds.map((id) => Number(id)),
+              })
+              recarregar()
+            } else {
+              const firstReopenedStep = work.steps.find((step) =>
+                stepIds.includes(step.id),
+              )
+              setWork((prev) => ({
+                ...prev,
+                prazo,
+                status: 'em_producao',
+                etapaAtual: firstReopenedStep?.name ?? prev.etapaAtual,
+                responsavelId: undefined,
+                responsavelName: undefined,
+                steps: prev.steps.map((step) =>
+                  stepIds.includes(step.id)
+                    ? {
+                        ...step,
+                        status: 'nao_iniciado',
+                        collaboratorId: undefined,
+                        collaboratorName: undefined,
+                        startedAt: undefined,
+                        completedAt: undefined,
+                        standbyReason: undefined,
+                      }
+                    : step,
+                ),
+              }))
+            }
             show('Trabalho reaberto e etapas reiniciadas')
           }}
         />
@@ -1441,11 +1623,7 @@ export default function TrabalhoDetalhe({
           onClose={() => setModal(null)}
           onSave={async (metadata) => {
             await guardarEdicao(work, metadata)
-            setReal(
-              paraWorkOrder(
-                await pedido<TrabalhoApi>('GET', '/trabalhos/' + work.id),
-              ),
-            )
+            recarregar()
             setModal(null)
             show('Dados do trabalho atualizados')
           }}
