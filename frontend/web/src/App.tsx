@@ -6,7 +6,7 @@ import { Avatar, RoleBadge } from './components/ui'
 import Login from './views/auth/Login'
 import RecuperarPalavraPasse from './views/auth/RecuperarPalavraPasse'
 import Dashboard from './views/backoffice/Dashboard'
-import Trabalhos from './views/backoffice/Trabalhos'
+import Trabalhos, { type GrupoPainel } from './views/backoffice/Trabalhos'
 import TrabalhoDetalhe from './views/backoffice/TrabalhoDetalhe'
 import Clientes from './views/backoffice/Clientes'
 import Colaboradores from './views/backoffice/Colaboradores'
@@ -491,6 +491,8 @@ export default function App() {
   const [checkingSession, setCheckingSession] = useState(true)
   const [activeSection, setActiveSection] = useState<AppSection>('dashboard')
   const [selectedWorkId, setSelectedWorkId] = useState<string | null>(null)
+  // O cartão do painel em que se clicou: as Encomendas abrem só com essas
+  const [grupoEncomendas, setGrupoEncomendas] = useState<GrupoPainel>('')
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [route, setRoute] = useState(() => window.location.hash || '#/')
 
@@ -627,6 +629,7 @@ export default function App() {
   }
 
   const handleNav = (section: AppSection | string) => {
+    setGrupoEncomendas('')
     setActiveSection(section as AppSection)
     setSelectedWorkId(null)
     setDrawerOpen(false)
@@ -731,11 +734,20 @@ export default function App() {
               />
             ) : (
               activeSection === 'dashboard' && (
-                <Dashboard onSelectWork={handleSelectWork} onNav={handleNav} />
+                <Dashboard
+                  onSelectWork={handleSelectWork}
+                  onNav={handleNav}
+                  onVerEncomendas={(grupo) => {
+                    handleNav('trabalhos')
+                    setGrupoEncomendas(grupo)
+                  }}
+                />
               )
             )}
             {activeSection === 'trabalhos' && (
               <Trabalhos
+                key={grupoEncomendas}
+                grupoInicial={grupoEncomendas}
                 onSelectWork={handleSelectWork}
                 canEdit={user.role === 'admin'}
               />

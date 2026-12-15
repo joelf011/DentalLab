@@ -259,7 +259,8 @@ export default function CollaboratorDashboard({
     return () => {
       atual = false
     }
-  }, [versao])
+    // activeView: ao mudar de separador volta a pedir os trabalhos (outra pessoa pode ter assumido uma etapa)
+  }, [versao, activeView])
 
   const [completionWorkId, setCompletionWorkId] = useState<string | null>(null)
   const [completionAction, setCompletionAction] =

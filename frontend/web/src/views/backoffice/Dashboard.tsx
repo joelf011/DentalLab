@@ -3,6 +3,7 @@ import type { WorkOrder } from '../../data'
 import { DeadlineBadge, Avatar, WarningBanner } from '../../components/ui'
 import { pedido } from '../../api'
 import EstadoOrdemBadge from '../../components/EstadoOrdemBadge'
+import type { GrupoPainel } from './Trabalhos'
 import {
   paraWorkOrder,
   type ColaboradorCargaApi,
@@ -14,6 +15,8 @@ import {
 interface DashboardProps {
   onSelectWork: (id: string) => void
   onNav: (section: string) => void
+  // Abre as Encomendas só com as do cartão em que se clicou
+  onVerEncomendas: (grupo: GrupoPainel) => void
 }
 
 // Uma linha do Registo de Atividades (GET /auditoria), só com o que o painel mostra
@@ -47,11 +50,13 @@ function KpiCard({
   value,
   sub,
   tone = 'neutral',
+  onClick,
 }: {
   label: string
   value: number
   sub: string
   tone?: 'neutral' | 'amber' | 'orange' | 'red' | 'green'
+  onClick: () => void
 }) {
   const styles = {
     neutral: 'bg-white border-[#E5E7EB]',
@@ -72,7 +77,11 @@ function KpiCard({
             : 'text-[#1F2937]'
 
   return (
-    <div className={`rounded-xl border p-5 space-y-2 shadow-sm ${styles}`}>
+    <button
+      onClick={onClick}
+      title="Ver estas encomendas"
+      className={`w-full text-left rounded-xl border p-5 space-y-2 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer ${styles}`}
+    >
       <p className="text-[10px] font-mono text-[#6B7280] uppercase tracking-widest">
         {label}
       </p>
@@ -82,7 +91,7 @@ function KpiCard({
         {value}
       </p>
       <p className="text-[11px] text-[#64748B] font-mono">{sub}</p>
-    </div>
+    </button>
   )
 }
 
@@ -290,7 +299,11 @@ function StaffLoad({
   )
 }
 
-export default function Dashboard({ onSelectWork, onNav }: DashboardProps) {
+export default function Dashboard({
+  onSelectWork,
+  onNav,
+  onVerEncomendas,
+}: DashboardProps) {
   const [dados, setDados] = useState<DadosPainel | null>(null)
   const [erro, setErro] = useState('')
 
@@ -350,24 +363,28 @@ export default function Dashboard({ onSelectWork, onNav }: DashboardProps) {
             label="Por Receber"
             value={resumo.por_receber}
             sub="aguardam aceitação"
+            onClick={() => onVerEncomendas('por_receber')}
           />
           <KpiCard
             label="Em Produção"
             value={resumo.em_producao}
             sub="trabalhos activos"
             tone="amber"
+            onClick={() => onVerEncomendas('em_producao')}
           />
           <KpiCard
             label="Em Standby"
             value={resumo.em_espera}
             sub="aguardam retoma"
             tone="orange"
+            onClick={() => onVerEncomendas('em_espera')}
           />
           <KpiCard
             label="Próx. do Prazo"
             value={resumo.perto_prazo}
             sub="nos próximos 3 dias"
             tone={resumo.perto_prazo > 2 ? 'red' : 'neutral'}
+            onClick={() => onVerEncomendas('perto_prazo')}
           />
           <KpiCard
             label="Concluídos (mês)"
@@ -378,6 +395,7 @@ export default function Dashboard({ onSelectWork, onNav }: DashboardProps) {
               timeZone: 'Europe/Lisbon',
             })}
             tone="green"
+            onClick={() => onVerEncomendas('concluidas')}
           />
         </div>
 

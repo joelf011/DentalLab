@@ -842,6 +842,17 @@ interface PaginationProps {
   perPage: number
   onChange: (p: number) => void
 }
+// Os números de página a mostrar: a primeira, a última e as vizinhas da atual.
+// O 0 marca um salto ("…"). Ex.: página 6 de 12 → 1 … 5 6 7 … 12
+function paginasVisiveis(atual: number, total: number) {
+  const lista: number[] = []
+  for (let p = 1; p <= total; p++) {
+    if (p === 1 || p === total || Math.abs(p - atual) <= 1) lista.push(p)
+    else if (lista[lista.length - 1] !== 0) lista.push(0)
+  }
+  return lista
+}
+
 export function Pagination({
   page,
   total,
@@ -865,8 +876,15 @@ export function Pagination({
         >
           ‹
         </button>
-        {Array.from({ length: Math.min(pages, 7) }, (_, i) => i + 1).map(
-          (p) => (
+        {paginasVisiveis(page, pages).map((p, i) =>
+          p === 0 ? (
+            <span
+              key={`r${i}`}
+              className="px-1 text-[11px] text-[var(--muted)]"
+            >
+              …
+            </span>
+          ) : (
             <button
               key={p}
               onClick={() => onChange(p)}
