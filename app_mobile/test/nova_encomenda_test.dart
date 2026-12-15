@@ -333,6 +333,26 @@ void main() {
     expect(encomendasDemo.length, numeroEncomendas + 1);
   });
 
+  testWidgets('a contagem do odontograma usa singular apenas para um dente', (
+    tester,
+  ) async {
+    await abrirNova(tester);
+    await preencherEncomenda(tester);
+    expect(find.text('Odontograma · 0 selecionados'), findsOneWidget);
+
+    await dente(tester);
+    expect(find.text('Odontograma · 1 selecionado'), findsOneWidget);
+
+    final segundoDente = find.descendant(
+      of: find.byType(Odontograma),
+      matching: find.text('26'),
+    );
+    await tester.ensureVisible(segundoDente);
+    await tester.tap(segundoDente);
+    await tester.pumpAndSettle();
+    expect(find.text('Odontograma · 2 selecionados'), findsOneWidget);
+  });
+
   testWidgets('odontograma seleciona os 32 dentes, limpa e respeita leitura', (
     tester,
   ) async {

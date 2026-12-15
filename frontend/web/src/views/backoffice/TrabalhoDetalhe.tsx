@@ -14,6 +14,7 @@ import {
   ListaFicheiros,
   TextoDaNota,
 } from '../../components/Anexos'
+import DenteOdontograma from '../../components/DenteOdontograma'
 import ClientConversation from '../../components/ClientConversation'
 import { Erro } from '../../formularios'
 import { AppIcon } from '../../components/icons'
@@ -55,87 +56,28 @@ const FDI_TEETH = {
   lowerRight: [48, 47, 46, 45, 44, 43, 42, 41],
 }
 
-function ToothIcon({
-  n,
+function OdontogramRow({
+  teeth,
   selected,
-  onClick,
 }: {
-  n: number
-  selected: boolean
-  onClick: () => void
-}) {
-  const molar = n % 10 >= 6 || n % 10 === 8
-  const premolar = n % 10 >= 4 && n % 10 <= 5
-  return (
-    <button
-      onClick={onClick}
-      title={`Dente ${n}`}
-      className="flex h-14 w-11 flex-col items-center justify-center gap-1 group transition-all"
-    >
-      <span className="text-[10px] font-mono font-semibold text-[#6B7280] group-hover:text-[#C9A227] transition-colors">
-        {n}
-      </span>
-      <svg
-        width={molar ? 34 : premolar ? 28 : 23}
-        height={30}
-        viewBox="0 0 22 22"
-      >
-        <rect
-          x="2"
-          y="4"
-          width={molar ? 18 : premolar ? 14 : 10}
-          height="16"
-          rx="4"
-          className={`transition-all ${
-            selected
-              ? 'fill-[#C9A227] stroke-[#D4AF37]'
-              : 'fill-[#F9FAFB] stroke-[#9CA3AF] group-hover:fill-[#C9A227]/20 group-hover:stroke-[#C9A227]/60'
-          }`}
-          strokeWidth="1.5"
-        />
-        {molar && (
-          <rect
-            x="7"
-            y="8"
-            width="8"
-            height="8"
-            rx="2"
-            className={selected ? 'fill-[#1F2937]/30' : 'fill-[#E5E7EB]'}
-          />
-        )}
-      </svg>
-    </button>
-  )
-}
-
-function Odontogram({
-  selected,
-  onChange,
-  readOnly,
-}: {
+  teeth: number[]
   selected: number[]
-  onChange?: (t: number[]) => void
-  readOnly?: boolean
 }) {
-  const toggle = (n: number) => {
-    if (readOnly || !onChange) return
-    onChange(
-      selected.includes(n) ? selected.filter((x) => x !== n) : [...selected, n],
-    )
-  }
-  const Row = ({ teeth }: { teeth: number[] }) => (
-    <div className="flex justify-center gap-1">
+  return (
+    <div className="flex flex-1 justify-center gap-1">
       {teeth.map((n) => (
-        <ToothIcon
+        <DenteOdontograma
           key={n}
-          n={n}
-          selected={selected.includes(n)}
-          onClick={() => toggle(n)}
+          numero={n}
+          selecionado={selected.includes(n)}
+          laboratorio
         />
       ))}
     </div>
   )
+}
 
+function Odontogram({ selected }: { selected: number[] }) {
   return (
     <div className="min-w-[760px] space-y-2 rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] px-6 py-5">
       <div className="flex justify-center gap-8 mb-1">
@@ -147,15 +89,15 @@ function Odontogram({
         </span>
       </div>
       <div className="flex justify-center gap-1">
-        <Row teeth={FDI_TEETH.upperRight} />
+        <OdontogramRow teeth={FDI_TEETH.upperRight} selected={selected} />
         <div className="w-px bg-[#E5E7EB] self-stretch mx-1" />
-        <Row teeth={FDI_TEETH.upperLeft} />
+        <OdontogramRow teeth={FDI_TEETH.upperLeft} selected={selected} />
       </div>
       <div className="h-px bg-[#E5E7EB] my-3" />
       <div className="flex justify-center gap-1">
-        <Row teeth={FDI_TEETH.lowerRight.slice().reverse()} />
+        <OdontogramRow teeth={FDI_TEETH.lowerRight} selected={selected} />
         <div className="w-px bg-[#E5E7EB] self-stretch mx-1" />
-        <Row teeth={FDI_TEETH.lowerLeft} />
+        <OdontogramRow teeth={FDI_TEETH.lowerLeft} selected={selected} />
       </div>
       <div className="flex justify-center gap-8 mt-1">
         <span className="text-[9px] font-mono text-[#9CA3AF] uppercase">
@@ -1187,7 +1129,7 @@ export default function TrabalhoDetalhe({
 
             {activeTab === 'odontograma' && (
               <div className="max-w-5xl overflow-x-auto pb-2">
-                <Odontogram selected={work.dentes} readOnly />
+                <Odontogram selected={work.dentes} />
               </div>
             )}
 
