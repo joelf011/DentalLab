@@ -5,7 +5,9 @@ const destino = new URL(
   '../../../app_mobile/lib/comum/widgets/formas_odontograma.g.dart',
   import.meta.url,
 )
-const { largura, altura, cores, dentes } = JSON.parse(readFileSync(fonte, 'utf8'))
+const { largura, altura, cores, dentes } = JSON.parse(
+  readFileSync(fonte, 'utf8'),
+)
 
 // O Flutter desenha os mesmos contornos SVG com a API de Path, sem um pacote SVG.
 const comandos = {
@@ -20,7 +22,11 @@ function gerarPath(caminho, nome) {
   for (const [, comando, argumentos] of caminho.matchAll(/([A-Z])([^A-Z]*)/g)) {
     const [metodo, total] = comandos[comando] ?? []
     const pontos = argumentos.trim().split(/\s+/).filter(Boolean)
-    if (!metodo || pontos.length !== total || pontos.some((p) => !Number.isFinite(Number(p)))) {
+    if (
+      !metodo ||
+      pontos.length !== total ||
+      pontos.some((p) => !Number.isFinite(Number(p)))
+    ) {
       throw new Error('Comando SVG inválido: ' + comando + argumentos)
     }
     codigo.push('      ..' + metodo + '(' + pontos.join(', ') + ')')
@@ -76,7 +82,9 @@ linhas.push('};', '')
 const codigo = linhas.join('\n')
 if (process.argv.includes('--check')) {
   if (readFileSync(destino, 'utf8').replace(/\r\n/g, '\n') !== codigo) {
-    console.error('Geometria do Flutter desatualizada. Execute este script sem --check.')
+    console.error(
+      'Geometria do Flutter desatualizada. Execute este script sem --check.',
+    )
     process.exitCode = 1
   }
 } else {
