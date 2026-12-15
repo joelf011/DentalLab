@@ -42,6 +42,7 @@ import {
   useToast,
   WarningBanner,
   ErrorState,
+  LoadingState,
 } from '../../components/ui'
 import StepCompletion from '../../components/StepCompletion'
 import { podeAssumirTrabalho, podeConcluirEtapa } from '../../workflow'
@@ -930,23 +931,20 @@ export default function TrabalhoDetalhe({
 
   useEffect(() => {
     let atual = true
+    // O trabalho aparece logo que chega; o histórico (da encomenda) vem a seguir
     pedido<TrabalhoApi>('GET', `/trabalhos/${workId}`)
-      .then(async (trabalho) => {
-        const convertido = paraWorkOrder(trabalho)
-        let eventos: TimelineEvent[] = []
-        try {
-          const ordem = await pedido<OrdemApi>(
-            'GET',
-            `/ordens/${convertido.ordemId}`,
-          )
-          eventos = paraHistorico(ordem)
-        } catch {
-          // sem histórico, o resto do trabalho mostra-se na mesma
-        }
+      .then((trabalho) => {
         if (!atual) return
+        const convertido = paraWorkOrder(trabalho)
         setReal(convertido)
-        setApiEvents(eventos)
         setErroReal('')
+        pedido<OrdemApi>('GET', `/ordens/${convertido.ordemId}`)
+          .then((ordem) => {
+            if (atual) setApiEvents(paraHistorico(ordem))
+          })
+          .catch(() => {
+            // sem histórico, o resto do trabalho mostra-se na mesma
+          })
       })
       .catch((erro) => {
         if (atual)
@@ -969,7 +967,9 @@ export default function TrabalhoDetalhe({
   const [standbyWarningDismissed, setStandbyWarningDismissed] = useState(false)
   const { show, ToastEl } = useToast()
 
-  if (!work) return <ErrorState message={erroReal || 'A carregar trabalho…'} />
+  // Enquanto carrega, mostra "A carregar..." (o ErrorState tem sempre o título "Erro ao carregar")
+  if (!work)
+    return erroReal ? <ErrorState message={erroReal} /> : <LoadingState />
 
   // Dias até ao prazo: vem da API (calculado na BD, no dia de Portugal)
   const days = work.diasParaPrazo ?? 0
