@@ -200,6 +200,9 @@ export interface ComentarioApi {
   data_criacao: string
   data_edicao: string | null
   da_clinica: boolean // true: escrito pela clínica; false: pelo laboratório
+  // Nota de transição: a etapa concluída quando foi escrita (null nas outras notas)
+  etapa_trabalho_id: number | null
+  etapa: string | null
 }
 
 // Uma notificação de quem está ligado (GET /notificacoes). Criam-se sozinhas na BD.

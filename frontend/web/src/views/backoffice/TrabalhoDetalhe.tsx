@@ -117,16 +117,46 @@ function Odontogram({ selected }: { selected: number[] }) {
 
 // ─── Process stepper ──────────────────────────────────────────────────────────
 
+// Uma nota de transição (a nota escrita ao concluir uma etapa, para quem faz a seguinte)
+function NotaTransicao({
+  nota,
+  titulo,
+}: {
+  nota: ComentarioApi
+  titulo: string
+}) {
+  return (
+    <div className="mt-2 px-3 py-2 rounded-md border border-[var(--line)] bg-[var(--surface)]">
+      <p className="text-[10px] font-mono uppercase tracking-wider text-[var(--muted)]">
+        {titulo} · {nota.autor} ·{' '}
+        {new Date(nota.data_criacao).toLocaleString('pt-PT', {
+          day: '2-digit',
+          month: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+        })}
+      </p>
+      <p className="mt-1 text-[12px] text-[var(--ink)] whitespace-pre-wrap">
+        {nota.conteudo}
+      </p>
+    </div>
+  )
+}
+
 function ProcessStep({
   step,
   isLast,
   atual,
   emEspera,
+  notas,
+  notasAnteriores,
 }: {
   step: WorkOrderStep
   isLast: boolean
   atual: boolean
   emEspera: boolean
+  notas: ComentarioApi[] // notas de transição escritas ao concluir esta etapa
+  notasAnteriores: ComentarioApi[] // na etapa atual: as da etapa anterior
 }) {
   // Três aspetos: concluída (verde), a etapa atual (destacada) e as seguintes (cinzento)
   const done = step.status === 'concluida'
@@ -230,6 +260,17 @@ function ProcessStep({
             </p>
           </div>
         )}
+        {atual &&
+          notasAnteriores.map((nota) => (
+            <NotaTransicao
+              key={nota.id}
+              nota={nota}
+              titulo={`Nota da etapa anterior (${nota.etapa})`}
+            />
+          ))}
+        {notas.map((nota) => (
+          <NotaTransicao key={nota.id} nota={nota} titulo="Nota de transição" />
+        ))}
       </div>
     </div>
   )
@@ -746,6 +787,7 @@ function NotasInternas({
         {notas.map((nota) => (
           <CartaoNota
             key={nota.id}
+            etiqueta={nota.etapa ? `Transição · ${nota.etapa}` : undefined}
             autor={nota.autor}
             data={nota.data_criacao}
             texto={nota.conteudo}
@@ -907,6 +949,8 @@ export default function TrabalhoDetalhe({
   const [real, setReal] = useState<WorkOrder>()
   const [erroReal, setErroReal] = useState('')
   const [apiEvents, setApiEvents] = useState<TimelineEvent[]>([])
+  // As notas de transição do trabalho (notas internas ligadas a uma etapa)
+  const [notasTransicao, setNotasTransicao] = useState<ComentarioApi[]>([])
   const [versao, setVersao] = useState(0)
   const recarregar = () => setVersao((v) => v + 1)
 
@@ -919,6 +963,16 @@ export default function TrabalhoDetalhe({
         const convertido = paraWorkOrder(trabalho)
         setReal(convertido)
         setErroReal('')
+        pedido<ComentarioApi[]>('GET', `/trabalhos/${workId}/notas`)
+          .then((lista) => {
+            if (atual)
+              setNotasTransicao(
+                lista.filter((nota) => nota.etapa_trabalho_id !== null),
+              )
+          })
+          .catch(() => {
+            // Sem as notas, o processo mostra-se na mesma
+          })
         pedido<OrdemApi>('GET', `/ordens/${convertido.ordemId}`)
           .then((ordem) => {
             if (atual) setApiEvents(paraHistorico(ordem))
@@ -1114,6 +1168,18 @@ export default function TrabalhoDetalhe({
                         work.steps.find((e) => e.status !== 'concluida')?.id
                     }
                     emEspera={work.estadoOrdem === 'Em espera'}
+                    notas={notasTransicao.filter(
+                      (n) => String(n.etapa_trabalho_id) === step.id,
+                    )}
+                    notasAnteriores={
+                      i > 0
+                        ? notasTransicao.filter(
+                            (n) =>
+                              String(n.etapa_trabalho_id) ===
+                              work.steps[i - 1].id,
+                          )
+                        : []
+                    }
                   />
                 ))}
               </div>
