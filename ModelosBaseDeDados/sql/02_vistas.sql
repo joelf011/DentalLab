@@ -279,10 +279,14 @@ SELECT c.id, c.ordem_trabalho_id, c.trabalho_id,
        ca.designacao AS cargo_autor,
        c.conteudo, c.data_criacao, c.data_edicao,
        -- no fim (acrescentado depois): escrito pela clínica (true) ou pelo laboratório (false)
-       ca.designacao = 'Cliente' AS da_clinica
+       ca.designacao = 'Cliente' AS da_clinica,
+       -- no fim (atualização 14): nota de transição de uma etapa (id e nome da etapa concluída)
+       c.etapa_trabalho_id,
+       et.nome AS etapa
 FROM comentario c
 JOIN utilizador u ON u.id = c.utilizador_id
 JOIN cargo ca     ON ca.id = u.cargo_id
+LEFT JOIN etapa_trabalho et ON et.id = c.etapa_trabalho_id
 WHERE c.eliminado_em IS NULL;
 
 

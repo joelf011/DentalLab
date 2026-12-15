@@ -310,7 +310,9 @@ AS $BODY$
 DECLARE
     v_conta utilizador%ROWTYPE;
 BEGIN
-    SELECT * INTO v_conta FROM utilizador WHERE id = p_id;
+    -- Bloqueia a conta até ao fim da transação (dois administradores a aprovar ao mesmo tempo:
+    -- o segundo espera e depois vê-a aprovada)
+    SELECT * INTO v_conta FROM utilizador WHERE id = p_id FOR UPDATE;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'O utilizador % não existe', p_id
             USING ERRCODE = 'no_data_found';
@@ -602,7 +604,9 @@ DECLARE
     v_pedido alteracao_cliente%ROWTYPE;
     n        integer;
 BEGIN
-    SELECT * INTO v_pedido FROM alteracao_cliente WHERE id = p_id;
+    -- Bloqueia o pedido até ao fim da transação (aprovar e rejeitar ao mesmo tempo:
+    -- o segundo espera e depois vê-o decidido)
+    SELECT * INTO v_pedido FROM alteracao_cliente WHERE id = p_id FOR UPDATE;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'O pedido de alteração % não existe', p_id
             USING ERRCODE = 'no_data_found';
@@ -1094,13 +1098,17 @@ $BODY$;
 -- Comentário de uma ordem (p_ordem_trabalho_id: a clínica vê-o) ou de um trabalho
 -- (p_trabalho_id: nota interna do laboratório). Indica-se um dos dois, nunca os dois.
 -- Em UPDATE só muda o conteúdo (o trigger preenche data_edicao). DELETE é lógico: preenche eliminado_em.
+-- p_etapa_trabalho_id (só com p_trabalho_id): nota de transição da etapa concluída (pr_concluir_etapa).
+DROP FUNCTION IF EXISTS public.fn_comentario_crud(character varying, bigint, bigint, bigint, bigint, text);
+
 CREATE OR REPLACE FUNCTION public.fn_comentario_crud(
     p_operacao          character varying,
     p_id                bigint,
     p_ordem_trabalho_id bigint  DEFAULT NULL,
     p_trabalho_id       bigint  DEFAULT NULL,
     p_utilizador_id     bigint  DEFAULT NULL,
-    p_conteudo          text    DEFAULT NULL)
+    p_conteudo          text    DEFAULT NULL,
+    p_etapa_trabalho_id bigint  DEFAULT NULL)
 RETURNS bigint
 LANGUAGE 'plpgsql'
 AS $BODY$
@@ -1143,9 +1151,18 @@ BEGIN
             END IF;
         END IF;
 
+        -- a etapa de uma nota de transição tem de ser do mesmo trabalho
+        IF p_etapa_trabalho_id IS NOT NULL THEN
+            SELECT count(*) INTO n FROM etapa_trabalho
+            WHERE id = p_etapa_trabalho_id AND trabalho_id = p_trabalho_id;
+            IF n = 0 THEN
+                RAISE EXCEPTION 'A etapa % não é deste trabalho', p_etapa_trabalho_id;
+            END IF;
+        END IF;
+
         -- ordem ou trabalho, nunca os dois (regra ck_comentario_associacao da tabela)
-        INSERT INTO comentario(ordem_trabalho_id, trabalho_id, utilizador_id, conteudo)
-        VALUES (p_ordem_trabalho_id, p_trabalho_id, p_utilizador_id, p_conteudo)
+        INSERT INTO comentario(ordem_trabalho_id, trabalho_id, utilizador_id, conteudo, etapa_trabalho_id)
+        VALUES (p_ordem_trabalho_id, p_trabalho_id, p_utilizador_id, p_conteudo, p_etapa_trabalho_id)
         RETURNING id INTO v_id;
 
     ELSIF v_operacao = 'UPDATE' THEN

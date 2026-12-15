@@ -365,7 +365,7 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `GET /api/v1/trabalhos` | Trabalhos com as etapas de produção, os dados da ordem e quem tem a etapa atual; `?abertos=true` só os de ordens por acabar (laboratório) |
 | `GET /api/v1/trabalhos/:id` | Um trabalho, com as etapas (laboratório) |
 | `POST /api/v1/etapas-trabalho/:id/assumir` | Assume e começa a etapa (laboratório; uma etapa atribuída a outra pessoa só ela a assume; quem está ausente não assume) |
-| `POST /api/v1/etapas-trabalho/:id/concluir` | Conclui a etapa: `{ "atribuicao": "livre" \| "eu" \| "outro", "colaborador_id", "destino": "avancar" \| "prova" }` (quem a assumiu, ou o Administrador). Tudo no `pr_concluir_etapa` |
+| `POST /api/v1/etapas-trabalho/:id/concluir` | Conclui a etapa: `{ "atribuicao": "livre" \| "eu" \| "outro", "colaborador_id", "destino": "avancar" \| "prova", "nota" }` (quem a assumiu, ou o Administrador). Com "eu" e "avancar" a etapa seguinte fica logo iniciada; a `nota` (opcional) fica como nota interna ligada à etapa. Tudo no `pr_concluir_etapa` |
 | `GET /api/v1/ordens/:id/comentarios` | Mensagens da ordem, entre a clínica e o laboratório (Cliente: só as suas ordens) |
 | `POST /api/v1/ordens/:id/comentarios` | Escreve uma mensagem na ordem: `{ "conteudo" }`. Responde 201 com a mensagem |
 | `GET /api/v1/trabalhos/:id/notas` | Notas internas do trabalho; a clínica não as vê (laboratório) |

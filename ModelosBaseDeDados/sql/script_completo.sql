@@ -288,12 +288,16 @@ CREATE TABLE comentario (
     data_criacao        TIMESTAMPTZ NOT NULL DEFAULT now(),
     data_edicao         TIMESTAMPTZ,
     eliminado_em        TIMESTAMPTZ,
-    CONSTRAINT ck_comentario_associacao CHECK (num_nonnulls(ordem_trabalho_id, trabalho_id) = 1)
+    -- nota de transição: a etapa concluída quando a nota foi escrita (só em notas de um trabalho)
+    etapa_trabalho_id   BIGINT      REFERENCES etapa_trabalho (id),
+    CONSTRAINT ck_comentario_associacao CHECK (num_nonnulls(ordem_trabalho_id, trabalho_id) = 1),
+    CONSTRAINT ck_comentario_etapa CHECK (etapa_trabalho_id IS NULL OR trabalho_id IS NOT NULL)
 );
 
 CREATE INDEX ix_comentario_ordem      ON comentario (ordem_trabalho_id);
 CREATE INDEX ix_comentario_trabalho   ON comentario (trabalho_id);
 CREATE INDEX ix_comentario_utilizador ON comentario (utilizador_id);
+CREATE INDEX ix_comentario_etapa      ON comentario (etapa_trabalho_id);
 
 -- Notificações dentro do sistema (sininho), não push
 CREATE TABLE notificacao (
@@ -669,10 +673,14 @@ SELECT c.id, c.ordem_trabalho_id, c.trabalho_id,
        ca.designacao AS cargo_autor,
        c.conteudo, c.data_criacao, c.data_edicao,
        -- no fim (acrescentado depois): escrito pela clínica (true) ou pelo laboratório (false)
-       ca.designacao = 'Cliente' AS da_clinica
+       ca.designacao = 'Cliente' AS da_clinica,
+       -- no fim (atualização 14): nota de transição de uma etapa (id e nome da etapa concluída)
+       c.etapa_trabalho_id,
+       et.nome AS etapa
 FROM comentario c
 JOIN utilizador u ON u.id = c.utilizador_id
 JOIN cargo ca     ON ca.id = u.cargo_id
+LEFT JOIN etapa_trabalho et ON et.id = c.etapa_trabalho_id
 WHERE c.eliminado_em IS NULL;
 
 
@@ -1196,7 +1204,9 @@ AS $BODY$
 DECLARE
     v_conta utilizador%ROWTYPE;
 BEGIN
-    SELECT * INTO v_conta FROM utilizador WHERE id = p_id;
+    -- Bloqueia a conta até ao fim da transação (dois administradores a aprovar ao mesmo tempo:
+    -- o segundo espera e depois vê-a aprovada)
+    SELECT * INTO v_conta FROM utilizador WHERE id = p_id FOR UPDATE;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'O utilizador % não existe', p_id
             USING ERRCODE = 'no_data_found';
@@ -1488,7 +1498,9 @@ DECLARE
     v_pedido alteracao_cliente%ROWTYPE;
     n        integer;
 BEGIN
-    SELECT * INTO v_pedido FROM alteracao_cliente WHERE id = p_id;
+    -- Bloqueia o pedido até ao fim da transação (aprovar e rejeitar ao mesmo tempo:
+    -- o segundo espera e depois vê-o decidido)
+    SELECT * INTO v_pedido FROM alteracao_cliente WHERE id = p_id FOR UPDATE;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'O pedido de alteração % não existe', p_id
             USING ERRCODE = 'no_data_found';
@@ -1980,13 +1992,17 @@ $BODY$;
 -- Comentário de uma ordem (p_ordem_trabalho_id: a clínica vê-o) ou de um trabalho
 -- (p_trabalho_id: nota interna do laboratório). Indica-se um dos dois, nunca os dois.
 -- Em UPDATE só muda o conteúdo (o trigger preenche data_edicao). DELETE é lógico: preenche eliminado_em.
+-- p_etapa_trabalho_id (só com p_trabalho_id): nota de transição da etapa concluída (pr_concluir_etapa).
+DROP FUNCTION IF EXISTS public.fn_comentario_crud(character varying, bigint, bigint, bigint, bigint, text);
+
 CREATE OR REPLACE FUNCTION public.fn_comentario_crud(
     p_operacao          character varying,
     p_id                bigint,
     p_ordem_trabalho_id bigint  DEFAULT NULL,
     p_trabalho_id       bigint  DEFAULT NULL,
     p_utilizador_id     bigint  DEFAULT NULL,
-    p_conteudo          text    DEFAULT NULL)
+    p_conteudo          text    DEFAULT NULL,
+    p_etapa_trabalho_id bigint  DEFAULT NULL)
 RETURNS bigint
 LANGUAGE 'plpgsql'
 AS $BODY$
@@ -2029,9 +2045,18 @@ BEGIN
             END IF;
         END IF;
 
+        -- a etapa de uma nota de transição tem de ser do mesmo trabalho
+        IF p_etapa_trabalho_id IS NOT NULL THEN
+            SELECT count(*) INTO n FROM etapa_trabalho
+            WHERE id = p_etapa_trabalho_id AND trabalho_id = p_trabalho_id;
+            IF n = 0 THEN
+                RAISE EXCEPTION 'A etapa % não é deste trabalho', p_etapa_trabalho_id;
+            END IF;
+        END IF;
+
         -- ordem ou trabalho, nunca os dois (regra ck_comentario_associacao da tabela)
-        INSERT INTO comentario(ordem_trabalho_id, trabalho_id, utilizador_id, conteudo)
-        VALUES (p_ordem_trabalho_id, p_trabalho_id, p_utilizador_id, p_conteudo)
+        INSERT INTO comentario(ordem_trabalho_id, trabalho_id, utilizador_id, conteudo, etapa_trabalho_id)
+        VALUES (p_ordem_trabalho_id, p_trabalho_id, p_utilizador_id, p_conteudo, p_etapa_trabalho_id)
         RETURNING id INTO v_id;
 
     ELSIF v_operacao = 'UPDATE' THEN
@@ -2284,6 +2309,10 @@ DECLARE
     v_estado_atual character varying;
     v_valido       boolean;
 BEGIN
+    -- Bloqueia a ordem até ao fim da transação: se duas pessoas mudarem a mesma ordem ao mesmo
+    -- tempo, a segunda espera pela primeira e depois já vê o estado novo (e recebe o erro certo).
+    PERFORM 1 FROM ordem_trabalho WHERE id = p_ordem_id FOR UPDATE;
+
     SELECT id INTO v_estado_id FROM estado_ordem WHERE designacao = p_estado;
     IF v_estado_id IS NULL THEN
         RAISE EXCEPTION 'O estado "%" não existe', p_estado;
@@ -2345,6 +2374,10 @@ AS $BODY$
 DECLARE
     v_estado character varying;
 BEGIN
+    -- Bloqueia a ordem até ao fim da transação: se duas pessoas aceitarem a mesma ordem ao mesmo
+    -- tempo, a segunda espera pela primeira e depois já vê o estado novo (e recebe o erro certo).
+    PERFORM 1 FROM ordem_trabalho WHERE id = p_ordem_id FOR UPDATE;
+
     SELECT e.designacao INTO v_estado
     FROM ordem_trabalho o
     JOIN estado_ordem e ON e.id = o.estado_ordem_id
@@ -2533,6 +2566,10 @@ DECLARE
     v_inicio timestamptz;
     n        integer;
 BEGIN
+    -- Bloqueia a etapa até ao fim da transação: se duas pessoas a assumirem ao mesmo tempo,
+    -- a segunda espera pela primeira e depois já a vê iniciada (e recebe o erro).
+    PERFORM 1 FROM etapa_trabalho WHERE id = p_etapa_trabalho_id FOR UPDATE;
+
     SELECT count(*), max(data_inicio) INTO n, v_inicio
     FROM etapa_trabalho WHERE id = p_etapa_trabalho_id;
     IF n = 0 THEN
@@ -2558,14 +2595,18 @@ $BODY$;
 
 -- O responsável dá a etapa por concluída. Só se concluem etapas já iniciadas.
 -- Suporta atribuição da próxima etapa ('livre', 'eu', 'outro') e destino ('avancar', 'prova').
+-- Com 'eu' e 'avancar', a etapa seguinte fica logo iniciada por quem concluiu (não é preciso assumi-la).
+-- p_nota: nota de transição (opcional), guardada como nota interna do trabalho, ligada à etapa concluída.
 DROP PROCEDURE IF EXISTS public.pr_concluir_etapa(bigint, bigint);
+DROP PROCEDURE IF EXISTS public.pr_concluir_etapa(bigint, bigint, character varying, bigint, character varying);
 
 CREATE OR REPLACE PROCEDURE public.pr_concluir_etapa(
     IN p_etapa_trabalho_id bigint,
     IN p_utilizador_id bigint,
     IN p_atribuicao character varying DEFAULT 'livre',
     IN p_colaborador_id bigint DEFAULT NULL,
-    IN p_destino character varying DEFAULT 'avancar'
+    IN p_destino character varying DEFAULT 'avancar',
+    IN p_nota text DEFAULT NULL
 )
 LANGUAGE plpgsql
 AS $procedure$
@@ -2576,11 +2617,14 @@ DECLARE
     v_seguinte_id bigint;
     v_novo_responsavel_id bigint;
 BEGIN
-    -- 1. Verificar se a etapa existe e obter o seu estado atual
+    -- 1. Verificar se a etapa existe e obter o seu estado atual.
+    --    FOR UPDATE: bloqueia a etapa até ao fim da transação (concluir duas vezes ao mesmo tempo:
+    --    o segundo pedido espera e depois já a vê concluída).
     SELECT *
       INTO v_etapa
       FROM etapa_trabalho
-     WHERE id = p_etapa_trabalho_id;
+     WHERE id = p_etapa_trabalho_id
+       FOR UPDATE;
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'A etapa de trabalho % não existe', p_etapa_trabalho_id
@@ -2642,6 +2686,18 @@ BEGIN
         p_data_conclusao => now()
     );
 
+    -- 6b. A nota de transição (se vier) fica como nota interna do trabalho, ligada à etapa concluída
+    IF p_nota IS NOT NULL AND trim(p_nota) <> '' THEN
+        PERFORM fn_comentario_crud(
+            p_operacao          => 'CREATE',
+            p_id                => NULL,
+            p_trabalho_id       => v_etapa.trabalho_id,
+            p_utilizador_id     => p_utilizador_id,
+            p_conteudo          => trim(p_nota),
+            p_etapa_trabalho_id => p_etapa_trabalho_id
+        );
+    END IF;
+
     -- 7. Se não ficar 'livre', atribuir a próxima etapa por concluir do mesmo trabalho
     IF p_atribuicao <> 'livre' THEN
         SELECT id
@@ -2659,11 +2715,17 @@ BEGIN
                 ELSE p_colaborador_id
             END;
 
-            -- fn_etapa_trabalho_crud confirma que o responsável é do laboratório e está ativo
+            -- fn_etapa_trabalho_crud confirma que o responsável é do laboratório e está ativo.
+            -- Com 'eu' e 'avancar', a etapa seguinte fica logo iniciada (como no pr_iniciar_etapa);
+            -- o trigger trg_etapa_trabalho_validar_inicio confirma que a anterior está concluída.
+            -- Com 'outro', ou se vai à prova, fica só atribuída (a pessoa inicia-a quando puder).
             PERFORM fn_etapa_trabalho_crud(
                 p_operacao       => 'UPDATE',
                 p_id             => v_seguinte_id,
-                p_responsavel_id => v_novo_responsavel_id
+                p_responsavel_id => v_novo_responsavel_id,
+                p_data_inicio    => CASE
+                    WHEN p_atribuicao = 'eu' AND p_destino = 'avancar' THEN now()
+                END
             );
         END IF;
     END IF;
