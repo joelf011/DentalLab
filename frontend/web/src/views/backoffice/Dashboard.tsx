@@ -351,9 +351,13 @@ export default function Dashboard({
     )
 
   const { resumo } = dados
-  // Prioritários: os trabalhos por acabar já aceites, do prazo mais próximo para o mais distante
-  // (a API já os devolve por prazo; os que estão "Em avaliação" ainda não têm prazo)
-  const urgentes = dados.trabalhos.filter((w) => w.prazo)
+  // Prioritários: os trabalhos em produção com prazo, do prazo mais próximo (os atrasados
+  // primeiro) para o mais distante. A API já os devolve por prazo. Ficam de fora os "Em avaliação"
+  // (ainda sem prazo) e os "Em espera" (têm a secção Em Standby). Mostram-se os 8 primeiros.
+  const comPrazo = dados.trabalhos.filter(
+    (w) => w.prazo && w.estadoOrdem !== 'Em espera',
+  )
+  const urgentes = comPrazo.slice(0, 8)
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -423,11 +427,11 @@ export default function Dashboard({
                   Trabalhos Prioritários
                 </h2>
                 <span className="text-[10px] font-mono font-medium px-2 py-1 bg-orange-50 text-orange-800 rounded-md">
-                  {urgentes.length} activos
+                  {comPrazo.length} com prazo
                 </span>
               </div>
               <button
-                onClick={() => onNav('trabalhos')}
+                onClick={() => onVerEncomendas('prioritarios')}
                 className="text-[11px] text-[#64748B] hover:text-[#C9A227] transition-colors"
               >
                 Ver todos →
@@ -461,7 +465,7 @@ export default function Dashboard({
               <div>
                 {urgentes.length === 0 ? (
                   <div className="flex items-center justify-center py-12 text-[#9CA3AF] text-[12px]">
-                    Sem trabalhos ativos
+                    Sem trabalhos em produção com prazo
                   </div>
                 ) : (
                   urgentes.map((o) => (
@@ -544,9 +548,8 @@ export default function Dashboard({
                 dados.emEspera.map((o) => (
                   <div
                     key={o.id}
-                    onClick={() =>
-                      o.trabalhos[0] && onSelectWork(String(o.trabalhos[0].id))
-                    }
+                    onClick={() => onVerEncomendas('em_espera')}
+                    title="Ver as encomendas em espera"
                     className="px-5 py-3.5 border-b border-[#E5E7EB] last:border-b-0 cursor-pointer hover:bg-slate-50 transition-colors"
                   >
                     <div className="flex items-center justify-between">

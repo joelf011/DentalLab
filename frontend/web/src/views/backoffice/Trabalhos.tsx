@@ -60,6 +60,7 @@ export type GrupoPainel =
   | 'em_espera'
   | 'perto_prazo'
   | 'concluidas'
+  | 'prioritarios'
 
 const GRUPOS_PAINEL: Record<
   Exclude<GrupoPainel, ''>,
@@ -87,6 +88,14 @@ const GRUPOS_PAINEL: Record<
       w.diasParaPrazo != null &&
       w.diasParaPrazo >= 0 &&
       w.diasParaPrazo <= 3,
+  },
+  prioritarios: {
+    texto: 'Prioritários (em produção, com prazo, do mais urgente)',
+    regra: (w) =>
+      Boolean(w.prazo) &&
+      ['Por iniciar', 'Em processamento', 'Em prova'].includes(
+        w.estadoOrdem ?? '',
+      ),
   },
   concluidas: {
     texto: 'Concluídas e entregues',
@@ -208,7 +217,10 @@ export default function Trabalhos({
   const [filterCliente, setFilterCliente] = useState('')
   const [filterType, setFilterType] = useState('')
   const [filterDeadline, setFilterDeadline] = useState<DeadlineFilter>('')
-  const [sortKey, setSortKey] = useState<SortKey>('padrao')
+  // Vindo de "Trabalhos Prioritários", ordena pelo prazo (o mais urgente primeiro)
+  const [sortKey, setSortKey] = useState<SortKey>(
+    grupoInicial === 'prioritarios' ? 'prazo' : 'padrao',
+  )
   const [sortDir, setSortDir] = useState<SortDir>('asc')
   const [page, setPage] = useState(1)
   const [showFilters, setShowFilters] = useState(false)
