@@ -7,6 +7,7 @@ import 'package:app_mobile/cliente/alertas/pagina_alertas.dart';
 import 'package:app_mobile/cliente/conta/pagina_conta.dart';
 import 'package:app_mobile/cliente/dados/servidor_cliente.dart';
 import 'package:app_mobile/cliente/inicio/pagina_inicio_cliente.dart';
+import 'package:app_mobile/cliente/nova_encomenda/rascunho_encomenda.dart';
 import 'package:app_mobile/cliente/pedidos/pagina_pedidos.dart';
 import 'package:app_mobile/cliente/widget_barra_cliente.dart';
 import 'package:app_mobile/comum/tema/cores_app.dart';
@@ -42,6 +43,18 @@ class _EcraClienteState extends State<EcraCliente> {
   void initState() {
     super.initState();
     _futuroPorLer = _servidor.contarNotificacoesPorLer();
+    _retomarNovaEncomenda();
+  }
+
+  // Se o Android fechou a app com a Nova encomenda a meio (por exemplo, com a
+  // câmara aberta), a app arranca de novo aqui: reabre a encomenda como estava.
+  Future<void> _retomarNovaEncomenda() async {
+    final rascunho = await RascunhoEncomenda.retomar(
+      clinicaId: Sessao.atual!.clinica!.id,
+    );
+    if (rascunho != null && mounted) {
+      await _abrirNovaEncomenda(rascunho: rascunho);
+    }
   }
 
   // Chamado pelos Alertas quando uma notificação fica lida.
@@ -69,9 +82,13 @@ class _EcraClienteState extends State<EcraCliente> {
     _selecionarDestino(_separadorAlertas);
   }
 
-  // Abre a Nova encomenda. Se foi enviada, mostra os Pedidos.
-  Future<void> _abrirNovaEncomenda() async {
-    final enviada = await context.push<bool>(Rotas.novaEncomenda);
+  // Abre a Nova encomenda (vazia ou com o rascunho). Se foi enviada, mostra
+  // os Pedidos.
+  Future<void> _abrirNovaEncomenda({RascunhoEncomenda? rascunho}) async {
+    final enviada = await context.push<bool>(
+      Rotas.novaEncomenda,
+      extra: rascunho,
+    );
     if (enviada == true && mounted) {
       setState(() {
         _indiceAtual = _separadorPedidos;

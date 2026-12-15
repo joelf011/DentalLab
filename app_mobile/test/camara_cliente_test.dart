@@ -20,10 +20,14 @@ void main() {
   );
   Map<String, Anexo>? recebido;
   MethodCall? pedido;
+  // Por ordem: 'sair' (antes de abrir), o método pedido ao image_picker e
+  // 'voltar' (depois de fechar).
+  final passos = <String>[];
 
   setUp(() {
     recebido = null;
     pedido = null;
+    passos.clear();
   });
 
   tearDown(() {
@@ -35,6 +39,7 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(canal, (chamada) async {
           pedido = chamada;
+          passos.add(chamada.method);
           return resposta();
         });
   }
@@ -51,6 +56,8 @@ void main() {
             fotografias: fotografias,
             ficheiros: ficheiros,
             aoMudar: (novos) => recebido = novos,
+            aoSairDaApp: () async => passos.add('sair'),
+            aoVoltarAApp: () => passos.add('voltar'),
           ),
         ),
       ),
@@ -96,6 +103,8 @@ void main() {
     final argumentos = pedido?.arguments as Map;
     expect(argumentos['source'], ImageSource.camera.index);
     expect(argumentos['imageQuality'], 85);
+    // O rascunho é guardado antes de a câmara abrir e apagado depois
+    expect(passos, ['sair', 'pickImage', 'voltar']);
 
     expect(recebido, isNotNull);
     expect(recebido!['/galeria/a.png'], same(galeria));
@@ -111,6 +120,20 @@ void main() {
     await tester.tap(find.text('Câmara'));
     await tester.pumpAndSettle();
 
+    expect(recebido, isNull);
+    expect(passos, ['sair', 'pickImage', 'voltar']);
+  });
+
+  testWidgets('a galeria também guarda o rascunho antes de abrir', (
+    tester,
+  ) async {
+    simularCamara(() => <String>[]);
+    await mostrar(tester);
+
+    await tester.tap(find.text('Galeria'));
+    await tester.pumpAndSettle();
+
+    expect(passos, ['sair', 'pickMultiImage', 'voltar']);
     expect(recebido, isNull);
   });
 

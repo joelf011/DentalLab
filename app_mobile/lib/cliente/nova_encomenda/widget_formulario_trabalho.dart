@@ -16,6 +16,8 @@ class FormularioTrabalho extends StatefulWidget {
     required this.tipos,
     required this.aoMudar,
     required this.aoRemover,
+    this.aoSairDaApp,
+    this.aoVoltarAApp,
   });
 
   final int numero;
@@ -24,6 +26,10 @@ class FormularioTrabalho extends StatefulWidget {
   final List<TipoTrabalho> tipos;
   final VoidCallback aoMudar;
   final ValueChanged<RascunhoTrabalho> aoRemover;
+  // Antes de a câmara, a galeria ou os ficheiros abrirem por cima da app
+  // (com este trabalho) e quando fecham. Ver ZonaFicheiros.
+  final Future<void> Function(RascunhoTrabalho trabalho)? aoSairDaApp;
+  final VoidCallback? aoVoltarAApp;
 
   @override
   State<FormularioTrabalho> createState() => _FormularioTrabalhoState();
@@ -80,6 +86,10 @@ class _FormularioTrabalhoState extends State<FormularioTrabalho> {
         ..clear()
         ..addAll(ficheiros);
     });
+  }
+
+  Future<void> _sairDaApp() async {
+    await widget.aoSairDaApp?.call(widget.trabalho);
   }
 
   void _mudarFotografias(Map<String, Anexo> fotografias) {
@@ -235,11 +245,15 @@ class _FormularioTrabalhoState extends State<FormularioTrabalho> {
                     fotografias: false,
                     ficheiros: widget.trabalho.ficheiros,
                     aoMudar: _mudarFicheiros,
+                    aoSairDaApp: _sairDaApp,
+                    aoVoltarAApp: widget.aoVoltarAApp,
                   ),
                   ZonaFicheiros(
                     fotografias: true,
                     ficheiros: widget.trabalho.fotografias,
                     aoMudar: _mudarFotografias,
+                    aoSairDaApp: _sairDaApp,
+                    aoVoltarAApp: widget.aoVoltarAApp,
                   ),
                 ],
               ),
