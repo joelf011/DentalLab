@@ -39,6 +39,7 @@ interface DadosConclusao {
   atribuicao: 'livre' | 'eu' | 'outro';
   colaborador_id?: number;
   destino: 'avancar' | 'prova';
+  nota?: string;
 }
 
 // Uma etapa de um trabalho e o seu responsável (para assumir)
@@ -114,18 +115,21 @@ export async function rotasTrabalhos(app: FastifyInstance) {
   // POST /api/v1/etapas-trabalho/1/concluir com { "atribuicao": "livre", "destino": "avancar" }
   // Tudo é feito pelo pr_concluir_etapa, numa só transação:
   // - só quem assumiu a etapa, ou um Administrador, a pode concluir (senão, 403);
-  // - conclui a etapa e, se a atribuição não for "livre", dá a etapa seguinte a quem foi escolhido;
-  // - com "destino": "prova", a ordem passa a "Em prova".
+  // - conclui a etapa e, se a atribuição não for "livre", dá a etapa seguinte a quem foi escolhido
+  //   (com "eu" e "avancar", a etapa seguinte fica logo iniciada por quem concluiu);
+  // - com "destino": "prova", a ordem passa a "Em prova";
+  // - a "nota" (opcional) fica como nota interna do trabalho, ligada à etapa concluída (nota de transição).
   // Se a etapa não existir, o procedimento responde 404; se já estiver concluída ou ainda não tiver começado, 409.
   app.post('/etapas-trabalho/:id/concluir', { schema: concluirEtapa, preHandler: laboratorio }, async (request) => {
     const { id } = request.params as { id: number };
     const dados = request.body as DadosConclusao;
-    await escreverComo(request.user.id, 'CALL pr_concluir_etapa($1, $2, $3, $4, $5)', [
+    await escreverComo(request.user.id, 'CALL pr_concluir_etapa($1, $2, $3, $4, $5, $6)', [
       id,
       request.user.id,
       dados.atribuicao,
       dados.colaborador_id ?? null,
       dados.destino,
+      dados.nota ?? null,
     ]);
     return { id };
   });
