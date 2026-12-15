@@ -23,6 +23,7 @@ export type IconName =
   | 'eye'
   | 'download'
   | 'upload'
+  | 'paperclip'
 
 const paths: Record<IconName, React.ReactNode> = {
   file: (
@@ -70,6 +71,11 @@ const paths: Record<IconName, React.ReactNode> = {
   download: (
     <>
       <path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" />
+    </>
+  ),
+  paperclip: (
+    <>
+      <path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l8.6-8.6a4 4 0 0 1 5.7 5.7l-8.6 8.6a2 2 0 0 1-2.8-2.8l8.5-8.5" />
     </>
   ),
   upload: (
