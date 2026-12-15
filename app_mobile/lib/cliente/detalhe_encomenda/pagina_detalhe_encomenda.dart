@@ -34,12 +34,17 @@ class _PaginaDetalheEncomendaState extends State<PaginaDetalheEncomenda> {
     return DefaultTabController(
       length: 4,
       child: Scaffold(
+        backgroundColor: CoresApp.fundo,
         appBar: AppBar(
+          backgroundColor: CoresApp.superficie,
+          surfaceTintColor: CoresApp.superficie,
+          scrolledUnderElevation: 0,
           leading: IconButton(
             tooltip: 'Voltar às encomendas',
             onPressed: _voltar,
             icon: const Icon(Icons.arrow_back),
           ),
+          titleSpacing: 0,
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -47,56 +52,34 @@ class _PaginaDetalheEncomendaState extends State<PaginaDetalheEncomenda> {
                 'Encomenda n.º ${encomenda.id}',
                 style: const TextStyle(
                   fontSize: 12,
+                  fontWeight: FontWeight.w500,
                   color: CoresApp.textoSuave,
                 ),
               ),
+              const SizedBox(height: 2),
               Text(
                 encomenda.resumoTrabalhos,
-                style: const TextStyle(fontSize: 16),
-              ),
-              // Descrição curta: as observações da encomenda.
-              if (encomenda.observacoes != null &&
-                  encomenda.observacoes!.isNotEmpty)
-                Text(
-                  encomenda.observacoes!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: CoresApp.textoSuave,
-                  ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: CoresApp.textoForte,
                 ),
+              ),
             ],
           ),
           actions: [
             if (prazo != null)
-              EtiquetaPrazo(prazo: prazo, estado: encomenda.estado),
-            const SizedBox(width: 16),
+              Padding(
+                padding: const EdgeInsets.only(right: 16),
+                child: EtiquetaPrazo(prazo: prazo, estado: encomenda.estado),
+              ),
           ],
-          bottom: const TabBar(
-            isScrollable: true,
-            labelColor: CoresApp.douradoEscuro,
-            indicatorColor: CoresApp.dourado,
-            tabs: [
-              Tab(text: 'Resumo'),
-              Tab(text: 'Progresso'),
-              Tab(text: 'Informação'),
-              Tab(text: 'Histórico'),
-            ],
-          ),
         ),
         body: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: EtiquetaEstado(
-                  estado: encomenda.estado,
-                  paraClinica: true,
-                ),
-              ),
-            ),
+            _Cabecalho(encomenda: encomenda),
             Expanded(
               child: TabBarView(
                 children: [
@@ -109,6 +92,77 @@ class _PaginaDetalheEncomendaState extends State<PaginaDetalheEncomenda> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// Parte branca de cima: estado e identificação do paciente, e as abas.
+class _Cabecalho extends StatelessWidget {
+  const _Cabecalho({required this.encomenda});
+
+  final Encomenda encomenda;
+
+  @override
+  Widget build(BuildContext context) {
+    // Sem identificação do paciente, mostra o médico.
+    final identificacao = encomenda.paciente ?? encomenda.medico;
+    return Material(
+      color: CoresApp.superficie,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Divider(height: 1, color: CoresApp.linha),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Row(
+              children: [
+                EtiquetaEstado(estado: encomenda.estado, paraClinica: true),
+                const SizedBox(width: 12),
+                const Icon(
+                  Icons.person_outline,
+                  size: 16,
+                  color: CoresApp.textoSuave,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    identificacao,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: CoresApp.textoSuave,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            labelColor: CoresApp.douradoEscuro,
+            unselectedLabelColor: CoresApp.textoSuave,
+            labelStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+            unselectedLabelStyle: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+            ),
+            indicatorSize: TabBarIndicatorSize.label,
+            indicator: UnderlineTabIndicator(
+              borderSide: BorderSide(color: CoresApp.dourado, width: 2),
+            ),
+            dividerColor: CoresApp.linha,
+            tabs: [
+              Tab(text: 'Resumo'),
+              Tab(text: 'Progresso'),
+              Tab(text: 'Informação'),
+              Tab(text: 'Histórico'),
+            ],
+          ),
+        ],
       ),
     );
   }

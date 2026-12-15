@@ -192,4 +192,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('ETAPA ATIVA'), findsOneWidget);
   });
+
+  testWidgets('encomenda: a nota só se envia com texto', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PaginaDetalheEncomenda(encomenda: encomendasDemo.first),
+      ),
+    );
+    await tester.tap(find.text('Informação'));
+    await tester.pumpAndSettle();
+
+    final enviar = find.widgetWithText(FilledButton, 'Enviar nota');
+    expect(tester.widget<FilledButton>(enviar).onPressed, isNull);
+
+    await tester.enterText(find.byType(TextField), 'Confirmar a cor A2');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(enviar).onPressed, isNotNull);
+
+    await tester.ensureVisible(enviar);
+    await tester.pumpAndSettle();
+    await tester.tap(enviar);
+    await tester.pumpAndSettle();
+    expect(find.text('Nota enviada ao laboratório.'), findsOneWidget);
+    // A nota passa para a conversa e o campo fica vazio
+    expect(find.text('Confirmar a cor A2'), findsOneWidget);
+    expect(tester.widget<FilledButton>(enviar).onPressed, isNull);
+  });
 }

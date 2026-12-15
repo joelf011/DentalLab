@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:app_mobile/cliente/dados/encomenda.dart';
 import 'package:app_mobile/comum/tema/cores_app.dart';
+import 'package:app_mobile/comum/widgets/widget_cartao_seccao.dart';
 import 'package:app_mobile/comum/widgets/widget_etiqueta_estado.dart';
 
 // Aba "Progresso": avanço da encomenda a partir do estado da ordem.
@@ -25,72 +26,59 @@ class AbaProgresso extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final percentagem = _percentagem();
+    const legenda = TextStyle(fontSize: 12, color: CoresApp.textoSuave);
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'ESTADO ATUAL',
-                  style: TextStyle(fontSize: 12, color: CoresApp.textoSuave),
+        CartaoSeccao(
+          titulo: 'Progresso da Encomenda',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'ESTADO ATUAL',
+                style: TextStyle(
+                  fontSize: 11,
+                  letterSpacing: 0.6,
+                  color: CoresApp.textoSuave,
                 ),
-                const SizedBox(height: 8),
-                Row(
+              ),
+              const SizedBox(height: 6),
+              // "Processamento 50%": a percentagem em dourado, como no protótipo
+              Text.rich(
+                TextSpan(
                   children: [
-                    Expanded(
-                      child: Text(
-                        textoDoEstado(encomenda.estado, paraClinica: true),
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                    TextSpan(
+                      text: textoDoEstado(encomenda.estado, paraClinica: true),
                     ),
-                    Text(
-                      '$percentagem%',
-                      style: const TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.bold,
-                        color: CoresApp.douradoEscuro,
-                      ),
+                    TextSpan(
+                      text: ' $percentagem%',
+                      style: const TextStyle(color: CoresApp.douradoEscuro),
                     ),
                   ],
                 ),
-                const SizedBox(height: 20),
-                LinearProgressIndicator(
-                  value: percentagem / 100,
-                  minHeight: 12,
-                  borderRadius: BorderRadius.circular(8),
-                  backgroundColor: CoresApp.linha,
-                  color: CoresApp.dourado,
+                style: const TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w600,
+                  color: CoresApp.textoForte,
                 ),
-                const SizedBox(height: 12),
-                const Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Encomenda recebida',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: CoresApp.textoSuave,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      'Conclusão',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: CoresApp.textoSuave,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 20),
+              LinearProgressIndicator(
+                value: percentagem / 100,
+                minHeight: 10,
+                borderRadius: BorderRadius.circular(8),
+                backgroundColor: CoresApp.linha,
+                color: CoresApp.dourado,
+              ),
+              const SizedBox(height: 10),
+              const Row(
+                children: [
+                  Expanded(child: Text('Encomenda recebida', style: legenda)),
+                  Text('Conclusão', style: legenda),
+                ],
+              ),
+            ],
           ),
         ),
       ],
