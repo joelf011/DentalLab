@@ -19,6 +19,18 @@ class MyApp extends StatelessWidget {
       supportedLocales: const [Locale('pt', 'PT')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: rotas,
+      builder: (context, child) {
+        return GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: () {
+            final focoAtual = FocusScope.of(context);
+            if (!focoAtual.hasPrimaryFocus && focoAtual.focusedChild != null) {
+              FocusManager.instance.primaryFocus?.unfocus();
+            }
+          },
+          child: child,
+        );
+      },
     );
   }
 }
