@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'package:app_mobile/autenticacao/dados/servidor_autenticacao.dart';
-import 'package:app_mobile/comum/tema/cores_app.dart';
 import 'package:app_mobile/comum/validacoes.dart';
 import 'package:app_mobile/comum/widgets/widget_campo_texto.dart';
+import 'package:app_mobile/comum/widgets/widget_janela_formulario.dart';
 
 // Janela "Alterar palavra-passe" (Conta da clínica e Perfil do colaborador).
 //
@@ -97,89 +97,36 @@ class _JanelaPalavraPasseState extends State<JanelaPalavraPasse> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.only(
-          left: 24,
-          right: 24,
-          top: 16,
-          bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+    return JanelaFormulario(
+      formulario: _formulario,
+      titulo: 'Alterar palavra-passe',
+      campos: [
+        CampoTexto(
+          etiqueta: 'Palavra-passe atual',
+          controlador: _controladorAtual,
+          oculto: true,
+          validador: validarObrigatorio,
         ),
-        child: SingleChildScrollView(
-          child: Form(
-            key: _formulario,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Alterar palavra-passe',
-                        style: TextStyle(
-                          fontFamily: 'serif',
-                          fontSize: 18,
-                          color: CoresApp.textoForte,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Fechar',
-                      onPressed: _fechar,
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                CampoTexto(
-                  etiqueta: 'Palavra-passe atual',
-                  controlador: _controladorAtual,
-                  oculto: true,
-                  validador: validarObrigatorio,
-                ),
-                const SizedBox(height: 16),
-                CampoTexto(
-                  etiqueta: 'Nova palavra-passe',
-                  controlador: _controladorNova,
-                  dica: 'Mínimo 8 caracteres',
-                  oculto: true,
-                  validador: _validarNova,
-                ),
-                const SizedBox(height: 16),
-                CampoTexto(
-                  etiqueta: 'Confirmar nova palavra-passe',
-                  controlador: _controladorConfirmar,
-                  oculto: true,
-                  validador: _validarConfirmacao,
-                ),
-                if (_erro != null) ...[
-                  const SizedBox(height: 16),
-                  Text(_erro!, style: const TextStyle(color: CoresApp.erro)),
-                ],
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: _aGuardar ? null : _fechar,
-                        child: const Text('Cancelar'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: _aGuardar ? null : _guardar,
-                        child: Text(_aGuardar ? 'A guardar...' : 'Guardar'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
+        CampoTexto(
+          etiqueta: 'Nova palavra-passe',
+          controlador: _controladorNova,
+          dica: 'Mínimo 8 caracteres',
+          oculto: true,
+          validador: _validarNova,
         ),
-      ),
+        CampoTexto(
+          etiqueta: 'Confirmar nova palavra-passe',
+          controlador: _controladorConfirmar,
+          oculto: true,
+          validador: _validarConfirmacao,
+        ),
+      ],
+      erro: _erro,
+      textoBotao: 'Guardar',
+      textoOcupado: 'A guardar...',
+      ocupado: _aGuardar,
+      aoConfirmar: _guardar,
+      aoFechar: _fechar,
     );
   }
 }

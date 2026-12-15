@@ -13,6 +13,7 @@ import 'package:app_mobile/cliente/nova_encomenda/rascunho_encomenda.dart';
 import 'package:app_mobile/colaborador/dados/trabalho.dart';
 import 'package:app_mobile/colaborador/detalhe_trabalho/pagina_detalhe_trabalho.dart';
 import 'package:app_mobile/colaborador/ecra_colaborador.dart';
+import 'package:app_mobile/colaborador/notificacoes/pagina_notificacoes.dart';
 import 'package:app_mobile/colaborador/trabalhos/pagina_prazos.dart';
 
 // Rotas da app (package go_router).
@@ -40,6 +41,8 @@ class Rotas {
   static const detalheTrabalho = '/colaborador/trabalho';
   // Gestão de prazos
   static const prazos = '/colaborador/prazos';
+  // Notificações do colaborador (sino da barra de cima)
+  static const notificacoes = '/colaborador/notificacoes';
 }
 
 final rotas = GoRouter(
@@ -95,6 +98,11 @@ final rotas = GoRouter(
       name: 'prazos',
       path: Rotas.prazos,
       builder: (context, state) => _soComSessao(const PaginaPrazos()),
+    ),
+    GoRoute(
+      name: 'notificacoes',
+      path: Rotas.notificacoes,
+      builder: (context, state) => _soComSessao(const PaginaNotificacoes()),
     ),
   ],
 );

@@ -6,15 +6,18 @@ import 'package:app_mobile/comum/tema/cores_app.dart';
 
 // Uma notificação: mensagem, encomenda e data. As que estão por ler têm
 // fundo dourado claro e um ponto dourado. Ao tocar chama aoAbrir(notificacao).
+// nomeDaOrdem: "Encomenda" para a clínica, "Ordem" para o laboratório.
 class CartaoNotificacao extends StatelessWidget {
   const CartaoNotificacao({
     super.key,
     required this.notificacao,
     required this.aoAbrir,
+    this.nomeDaOrdem = 'Encomenda',
   });
 
   final Notificacao notificacao;
   final ValueChanged<Notificacao> aoAbrir;
+  final String nomeDaOrdem;
 
   void _abrir() {
     aoAbrir(notificacao);
@@ -61,7 +64,7 @@ class CartaoNotificacao extends StatelessWidget {
                     Text(
                       encomenda == null
                           ? data
-                          : 'Encomenda n.º $encomenda · $data',
+                          : '$nomeDaOrdem n.º $encomenda · $data',
                       style: const TextStyle(
                         fontSize: 12,
                         color: CoresApp.textoSuave,

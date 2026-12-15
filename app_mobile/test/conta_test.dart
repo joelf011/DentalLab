@@ -7,10 +7,13 @@ import 'package:app_mobile/autenticacao/dados/sessao.dart';
 import 'package:app_mobile/cliente/alertas/widget_cartao_notificacao.dart';
 import 'package:app_mobile/cliente/dados/dados_demo_cliente.dart';
 import 'package:app_mobile/cliente/dados/notificacao.dart';
+import 'package:app_mobile/colaborador/dados/dados_demo_colaborador.dart';
 
-// Testes de Alertas, Conta e Perfil (com os dados de demonstração).
+// Testes de Alertas, Notificações do colaborador, Conta e Perfil (com os
+// dados de demonstração).
 void main() {
   late List<Notificacao> notificacoesIniciais;
+  late List<Notificacao> notificacoesColaboradorIniciais;
 
   // Os testes marcam notificações como lidas e fazem pedidos de alteração:
   // no fim repõem-se os dados originais.
@@ -18,12 +21,16 @@ void main() {
     Sessao.atual = null;
     rotas.go(Rotas.login);
     notificacoesIniciais = List.of(notificacoesDemo);
+    notificacoesColaboradorIniciais = List.of(notificacoesColaboradorDemo);
   });
 
   tearDown(() {
     notificacoesDemo
       ..clear()
       ..addAll(notificacoesIniciais);
+    notificacoesColaboradorDemo
+      ..clear()
+      ..addAll(notificacoesColaboradorIniciais);
     pedidosAlteracaoDemo.clear();
   });
 
@@ -73,6 +80,65 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 não lida'), findsOneWidget);
     expect(numeroNoSino('1'), findsOneWidget);
+  });
+
+  testWidgets('notificações do colaborador: tocar abre o trabalho', (
+    tester,
+  ) async {
+    await entrar(tester, 'colaborador');
+    expect(numeroNoSino('1'), findsOneWidget);
+    // Só o sino na barra de cima: para sair é no Perfil.
+    expect(find.text('Sair'), findsNothing);
+
+    await tester.tap(find.byTooltip('Notificações'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 não lida'), findsOneWidget);
+    expect(find.byType(CartaoNotificacao), findsNWidgets(2));
+    expect(find.textContaining('Ordem n.º 12 · '), findsOneWidget);
+
+    await tester.tap(find.byType(CartaoNotificacao).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Ordem n.º 12'), findsOneWidget);
+    expect(find.text('Coroa'), findsWidgets);
+
+    await tester.tap(find.byTooltip('Voltar'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 não lida'), findsNothing);
+
+    await tester.tap(find.byTooltip('Voltar'));
+    await tester.pumpAndSettle();
+    expect(numeroNoSino('1'), findsNothing);
+  });
+
+  testWidgets('notificações do colaborador: marcar todas como lidas', (
+    tester,
+  ) async {
+    await entrar(tester, 'colaborador');
+    await tester.tap(find.byTooltip('Notificações'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Marcar todas como lidas'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 não lida'), findsNothing);
+    expect(find.text('Marcar todas como lidas'), findsNothing);
+
+    await tester.tap(find.byTooltip('Voltar'));
+    await tester.pumpAndSettle();
+    expect(numeroNoSino('1'), findsNothing);
+  });
+
+  testWidgets('notificações do colaborador: sem notificações, ao centro', (
+    tester,
+  ) async {
+    notificacoesColaboradorDemo.clear();
+    await entrar(tester, 'colaborador');
+    expect(numeroNoSino('0'), findsNothing);
+
+    await tester.tap(find.byTooltip('Notificações'));
+    await tester.pumpAndSettle();
+    final mensagem = find.text('Sem notificações');
+    expect(mensagem, findsOneWidget);
+    expect(tester.getCenter(mensagem).dx, 300);
   });
 
   testWidgets('conta: dados da clínica e terminar sessão', (tester) async {

@@ -18,6 +18,17 @@ class TemaApp {
       surfaceTintColor: CoresApp.superficie,
       foregroundColor: CoresApp.textoForte,
     ),
+    // Janelas que abrem de baixo (showModalBottomSheet): brancas, como os
+    // cartões. Sem isto, o Material 3 pinta-as com um tom tirado do dourado,
+    // que não é nenhuma das cores da app.
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: CoresApp.superficie,
+      modalBackgroundColor: CoresApp.superficie,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: CoresApp.superficie,
