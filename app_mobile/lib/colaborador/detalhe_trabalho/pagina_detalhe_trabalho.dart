@@ -15,6 +15,10 @@ import 'package:app_mobile/comum/widgets/widget_etiqueta_prazo.dart';
 import 'package:app_mobile/comum/widgets/widget_pagina_atualizavel.dart';
 import 'package:app_mobile/configuracao.dart';
 
+// Ecrã de execução de um trabalho (colaborador): etapa ativa, etapas do
+// processo e ações (Assumir Etapa, nota, fotografia, standby, Concluir Etapa).
+// Rota: Rotas.detalheTrabalho (extra: Trabalho).
+// Quem tem sessão: Sessao.atual!.id (para saber se pode assumir ou concluir).
 class PaginaDetalheTrabalho extends StatefulWidget {
   const PaginaDetalheTrabalho({super.key, required this.trabalho});
 
@@ -88,6 +92,7 @@ class _PaginaDetalheTrabalhoState extends State<PaginaDetalheTrabalho> {
     }
   }
 
+  // Assume a etapa atual (fica com o colaborador e começa agora).
   Future<void> _assumirEtapa() async {
     final etapa = _trabalho.etapaAtual;
     if (etapa == null) return;
@@ -200,6 +205,7 @@ class _PaginaDetalheTrabalhoState extends State<PaginaDetalheTrabalho> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
           children: [
+            // Estado da ordem e clínica
             Row(
               children: [
                 EtiquetaEstado(estado: trabalho.estadoOrdem),
@@ -219,11 +225,13 @@ class _PaginaDetalheTrabalhoState extends State<PaginaDetalheTrabalho> {
             ),
             const SizedBox(height: 20),
 
+            // Cartão "Etapa ativa"
             if (etapa != null) ...[
               _CartaoEtapaAtiva(etapa: etapa),
               const SizedBox(height: 20),
             ],
 
+            // Secção que abre e fecha com todas as etapas
             Card(
               elevation: 0,
               color: CoresApp.superficie,
@@ -271,6 +279,7 @@ class _PaginaDetalheTrabalhoState extends State<PaginaDetalheTrabalho> {
             ),
             const SizedBox(height: 32),
 
+            // Ações
             const Text(
               'AÇÕES',
               style: TextStyle(
@@ -360,6 +369,7 @@ class _PaginaDetalheTrabalhoState extends State<PaginaDetalheTrabalho> {
     );
   }
 
+  // ✓ concluída, ◷ em curso, ○ por iniciar.
   Widget _iconeDaEtapa(EtapaTrabalho etapa) {
     return switch (etapa.estado) {
       'Concluída' => const Icon(
@@ -381,11 +391,13 @@ class _PaginaDetalheTrabalhoState extends State<PaginaDetalheTrabalho> {
   }
 }
 
+// Primeiro nome do colaborador, ou "Por atribuir".
 String _primeiroNome(String? nome) {
   if (nome == null || nome.isEmpty) return 'Por atribuir';
   return nome.split(' ').first;
 }
 
+// Cartão com borda dourada: nome da etapa atual e quando começou.
 class _CartaoEtapaAtiva extends StatelessWidget {
   const _CartaoEtapaAtiva({required this.etapa});
 
@@ -488,6 +500,7 @@ class _CartaoEtapaAtiva extends StatelessWidget {
   }
 }
 
+// Botão pequeno com ícone (Nota, Foto, Standby).
 class _BotaoAcao extends StatelessWidget {
   const _BotaoAcao({
     required this.texto,

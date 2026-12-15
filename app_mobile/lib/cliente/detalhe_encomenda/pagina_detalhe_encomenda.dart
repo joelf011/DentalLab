@@ -12,6 +12,8 @@ import 'package:app_mobile/comum/widgets/widget_etiqueta_estado.dart';
 import 'package:app_mobile/comum/widgets/widget_etiqueta_prazo.dart';
 import 'package:app_mobile/comum/widgets/widget_pagina_atualizavel.dart';
 
+// Detalhe de uma encomenda da clínica, com 4 abas:
+// Resumo · Progresso · Informação (comentários) · Histórico.
 class PaginaDetalheEncomenda extends StatefulWidget {
   const PaginaDetalheEncomenda({super.key, required this.encomenda});
 
@@ -128,6 +130,7 @@ class _PaginaDetalheEncomendaState extends State<PaginaDetalheEncomenda> {
   }
 }
 
+// Parte branca de cima: estado e identificação do paciente, e as abas.
 class _Cabecalho extends StatelessWidget {
   const _Cabecalho({required this.encomenda});
 
@@ -135,6 +138,7 @@ class _Cabecalho extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Sem identificação do paciente, mostra o médico.
     final identificacao = encomenda.paciente ?? encomenda.medico;
     return Material(
       color: CoresApp.superficie,

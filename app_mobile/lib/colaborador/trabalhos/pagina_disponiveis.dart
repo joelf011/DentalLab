@@ -9,6 +9,8 @@ import 'package:app_mobile/comum/widgets/widget_estado_vazio.dart';
 import 'package:app_mobile/comum/widgets/widget_pagina_atualizavel.dart';
 import 'package:app_mobile/comum/tema/cores_app.dart';
 
+// Separador "Disponíveis": trabalhos cuja etapa seguinte ninguém assumiu
+// (regra em Trabalho.estaDisponivel).
 class PaginaDisponiveis extends StatefulWidget {
   const PaginaDisponiveis({super.key});
 
@@ -34,6 +36,7 @@ class _PaginaDisponiveisState extends State<PaginaDisponiveis> {
     });
   }
 
+  // Ao voltar do detalhe, volta a pedir os trabalhos (a etapa pode ter mudado).
   Future<void> _abrirTrabalho(Trabalho trabalho) async {
     await context.push(Rotas.detalheTrabalho, extra: trabalho);
     if (!mounted) return;

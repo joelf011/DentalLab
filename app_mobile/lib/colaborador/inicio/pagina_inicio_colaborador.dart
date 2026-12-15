@@ -11,6 +11,10 @@ import 'package:app_mobile/colaborador/trabalhos/widget_cartao_trabalho.dart';
 import 'package:app_mobile/colaborador/dados/servidor_colaborador.dart';
 import 'package:app_mobile/colaborador/dados/trabalho.dart';
 
+// Separador "Início" do colaborador: "Olá, nome", contadores (Ativos /
+// Em execução / Urgentes) e as 3 prioridades.
+//   Tocar em "Ativos" ou "Em execução" -> widget.aoVerOsMeus()
+//   Tocar em "Urgentes" ou "Ver todos" -> context.push(Rotas.prazos)
 class PaginaInicioColaborador extends StatefulWidget {
   const PaginaInicioColaborador({super.key, required this.aoVerOsMeus});
 
@@ -44,12 +48,15 @@ class _PaginaInicioColaboradorState extends State<PaginaInicioColaborador> {
     context.push(Rotas.prazos);
   }
 
+  // Ao voltar do detalhe, volta a pedir os trabalhos (a etapa pode ter mudado).
   Future<void> _abrirTrabalho(Trabalho trabalho) async {
     await context.push(Rotas.detalheTrabalho, extra: trabalho);
     if (!mounted) return;
     await _recarregar();
   }
 
+  // Primeiro os que estão em processamento, depois pelo prazo mais próximo
+  // (os que não têm prazo ficam no fim).
   int _compararPrioridade(Trabalho primeiro, Trabalho segundo) {
     final prioridadePrimeiro = primeiro.estadoOrdem == 'Em processamento'
         ? 0

@@ -12,6 +12,10 @@ import 'package:app_mobile/comum/widgets/widget_estado_vazio.dart';
 import 'package:app_mobile/comum/widgets/widget_pagina_atualizavel.dart';
 import 'package:app_mobile/comum/tema/cores_app.dart';
 
+// Separador "Os Meus": trabalhos atribuídos a quem tem sessão, por concluir.
+// Os botões dos cartões abrem as janelas do detalhe do trabalho:
+//   mostrarJanelaConcluirEtapa(context, trabalho) -> "Concluir Etapa"
+//   mostrarJanelaStandby(context, trabalho)       -> "Standby"
 class PaginaOsMeus extends StatefulWidget {
   const PaginaOsMeus({super.key});
 
@@ -32,6 +36,8 @@ class _PaginaOsMeusState extends State<PaginaOsMeus> {
     });
   }
 
+  // Em execução por mim: "em processamento". Atribuída a mim mas ainda por
+  // iniciar (com a ordem em produção): "em espera", com o botão Iniciar Etapa.
   VarianteCartaoTrabalho _variante(Trabalho trabalho) {
     if (trabalho.estaEmExecucaoPor(Sessao.atual!.id)) {
       return VarianteCartaoTrabalho.emProcessamento;
@@ -82,6 +88,7 @@ class _PaginaOsMeusState extends State<PaginaOsMeus> {
     _futuro = _servidor.obterTrabalhos();
   }
 
+  // Ao voltar do detalhe, volta a pedir os trabalhos (a etapa pode ter mudado).
   Future<void> _abrirTrabalho(Trabalho trabalho) async {
     await context.push(Rotas.detalheTrabalho, extra: trabalho);
     await _recarregar();

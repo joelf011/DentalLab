@@ -66,10 +66,11 @@ class _PaginaAlertasState extends State<PaginaAlertas> {
       return;
     }
     if (!mounted) return;
-    await _recarregar();
-    if (encomenda != null && mounted) {
-      context.push(Rotas.detalheEncomenda, extra: encomenda);
+    if (encomenda != null) {
+      await context.push(Rotas.detalheEncomenda, extra: encomenda);
+      if (!mounted) return;
     }
+    await _recarregar();
   }
 
   // Mostra em baixo a mensagem do erro (ex.: sem ligação ao servidor).

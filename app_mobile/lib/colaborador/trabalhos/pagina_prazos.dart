@@ -8,6 +8,9 @@ import 'package:app_mobile/colaborador/trabalhos/widget_cartao_trabalho.dart';
 import 'package:app_mobile/comum/widgets/widget_estado_vazio.dart';
 import 'package:app_mobile/comum/widgets/widget_pagina_atualizavel.dart';
 
+// "Gestão de Prazos": todos os trabalhos urgentes (Trabalho.eUrgente),
+// do prazo mais próximo para o mais distante.
+// Rota: Rotas.prazos (abre por cima, com seta para voltar).
 class PaginaPrazos extends StatefulWidget {
   const PaginaPrazos({super.key});
 
@@ -33,12 +36,14 @@ class _PaginaPrazosState extends State<PaginaPrazos> {
     });
   }
 
+  // Ao voltar do detalhe, volta a pedir os trabalhos (a etapa pode ter mudado).
   Future<void> _abrirTrabalho(Trabalho trabalho) async {
     await context.push(Rotas.detalheTrabalho, extra: trabalho);
     if (!mounted) return;
     await _recarregar();
   }
 
+  // Os urgentes têm sempre prazo (Trabalho.eUrgente).
   int _compararPrazo(Trabalho primeiro, Trabalho segundo) {
     return primeiro.prazoEntrega!.compareTo(segundo.prazoEntrega!);
   }

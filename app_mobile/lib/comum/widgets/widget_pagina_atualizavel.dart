@@ -10,11 +10,21 @@ class PaginaAtualizavel extends StatelessWidget {
     required this.child,
   });
 
+  Future<void> _atualizar(BuildContext context) async {
+    try {
+      await onRefresh();
+    } on Exception {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Não foi possível atualizar. Tente novamente.'),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return RefreshIndicator(
-      onRefresh: onRefresh,
-      child: child,
-    );
+    return RefreshIndicator(onRefresh: () => _atualizar(context), child: child);
   }
 }
