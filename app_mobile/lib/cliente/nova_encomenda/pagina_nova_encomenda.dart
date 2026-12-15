@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:app_mobile/autenticacao/dados/sessao.dart';
 import 'package:app_mobile/cliente/dados/encomenda_nova.dart';
 import 'package:app_mobile/cliente/dados/servidor_cliente.dart';
+import 'package:app_mobile/cliente/nova_encomenda/rascunho_encomenda.dart';
 import 'package:app_mobile/cliente/nova_encomenda/rascunho_trabalho.dart';
 import 'package:app_mobile/cliente/nova_encomenda/widget_encomenda_enviada.dart';
 import 'package:app_mobile/cliente/nova_encomenda/widget_formulario_trabalho.dart';
@@ -15,8 +17,13 @@ import 'package:app_mobile/comum/tema/cores_app.dart';
 // Como sair deste ecrã:
 //   context.pop(true)  -> encomenda enviada: a app mostra o separador Pedidos
 //   context.pop(false) -> cancelada: a app volta ao separador onde estava
+//
+// rascunho: a encomenda a meio quando o Android fechou a app (ver
+// RascunhoEncomenda). A página abre com ela preenchida.
 class PaginaNovaEncomenda extends StatefulWidget {
-  const PaginaNovaEncomenda({super.key});
+  const PaginaNovaEncomenda({super.key, this.rascunho});
+
+  final RascunhoEncomenda? rascunho;
 
   @override
   State<PaginaNovaEncomenda> createState() => _PaginaNovaEncomendaState();
@@ -49,8 +56,58 @@ class _PaginaNovaEncomendaState extends State<PaginaNovaEncomenda> {
     _identificacao = TextEditingController();
     _idade = TextEditingController();
     _futuroTipos = _servidor.obterTiposTrabalho();
-    _trabalhos.add(RascunhoTrabalho());
+    final rascunho = widget.rascunho;
+    if (rascunho == null) {
+      _trabalhos.add(RascunhoTrabalho());
+    } else {
+      _retomar(rascunho);
+    }
   }
+
+  // Põe a encomenda como estava quando o Android fechou a app e junta ao
+  // trabalho que abriu a câmara a fotografia que entretanto foi tirada.
+  void _retomar(RascunhoEncomenda rascunho) {
+    _medico.text = rascunho.medico;
+    _identificacao.text = rascunho.identificacao;
+    _idade.text = rascunho.idade;
+    _natureza = rascunho.natureza;
+    _sexo = rascunho.sexo;
+    _proximaConsulta = rascunho.proximaConsulta;
+    _passo = rascunho.passo;
+    _trabalhos.addAll(rascunho.trabalhos);
+    if (_trabalhos.isEmpty) _trabalhos.add(RascunhoTrabalho());
+    final indice = rascunho.trabalhoAberto.clamp(0, _trabalhos.length - 1);
+    _juntarFotografiasPerdidas(_trabalhos[indice]);
+  }
+
+  // Sem aviso: para quem está a usar, a fotografia aparece como de costume.
+  Future<void> _juntarFotografiasPerdidas(RascunhoTrabalho trabalho) async {
+    final fotografias = await RascunhoEncomenda.fotografiasPerdidas();
+    if (!mounted || fotografias.isEmpty) return;
+    setState(() => trabalho.fotografias.addAll(fotografias));
+  }
+
+  // Antes de a câmara, a galeria ou os ficheiros abrirem por cima da app.
+  // Se o Android fechar a app entretanto, a encomenda não se perde.
+  Future<void> _guardarRascunho(RascunhoTrabalho trabalho) async {
+    final clinica = Sessao.atual?.clinica;
+    if (clinica == null) return;
+    await RascunhoEncomenda(
+      clinicaId: clinica.id,
+      natureza: _natureza,
+      medico: _medico.text,
+      identificacao: _identificacao.text,
+      idade: _idade.text,
+      sexo: _sexo,
+      proximaConsulta: _proximaConsulta,
+      passo: _passo,
+      trabalhos: _trabalhos,
+      trabalhoAberto: _trabalhos.indexOf(trabalho),
+    ).guardar();
+  }
+
+  // A câmara, a galeria ou os ficheiros fecharam: a app não foi fechada.
+  void _apagarRascunho() => RascunhoEncomenda.apagar();
 
   @override
   void dispose() {
@@ -197,6 +254,8 @@ class _PaginaNovaEncomendaState extends State<PaginaNovaEncomenda> {
                 tipos: snapshot.data!,
                 aoMudar: _atualizarTrabalhos,
                 aoRemover: _removerTrabalho,
+                aoSairDaApp: _guardarRascunho,
+                aoVoltarAApp: _apagarRascunho,
               ),
             OutlinedButton.icon(
               onPressed: _adicionarTrabalho,

@@ -1,3 +1,4 @@
+import DenteOdontograma from '../../components/DenteOdontograma'
 import ClientConversation from '../../components/ClientConversation'
 import { ListaFicheiros } from '../../components/Anexos'
 import OrderTimeline from '../../components/OrderTimeline'
@@ -55,85 +56,6 @@ const LOWER_TEETH = [
   48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38,
 ]
 
-function ToothIllustration({
-  tooth,
-  selected,
-  lower,
-}: {
-  tooth: number
-  selected: boolean
-  lower?: boolean
-}) {
-  const position = tooth % 10
-  const type =
-    position <= 2
-      ? 'incisor'
-      : position === 3
-        ? 'canine'
-        : position <= 5
-          ? 'premolar'
-          : 'molar'
-  const paths = {
-    incisor:
-      'M9 3 C9 3 10.5 1.5 12 1.5 C13.5 1.5 15 3 15 3 L15.5 18 C19 20 20.5 25 19.5 32 C18.5 39 16 42 12 42 C8 42 5.5 39 4.5 32 C3.5 25 5 20 8.5 18 Z',
-    canine:
-      'M10 2 C10.5 0.5 13.5 0.5 14 2 L15.5 20 C19 22 20 27 18.5 33 C17 39 14.5 42 12 43 C9.5 42 7 39 5.5 33 C4 27 5 22 8.5 20 Z',
-    premolar:
-      'M6.5 4 C7 1.5 9 1 10.5 3 L12 15 L13.5 3 C15 1 17 1.5 17.5 4 L16.5 19 C20 21 21 26 19.5 33 C18 39 15.5 42 12 42 C8.5 42 6 39 4.5 33 C3 26 4 21 7.5 19 Z',
-    molar:
-      'M4 5 C4.5 2 7 1 8.5 4 L10 15 L11 3 C11.5 1 13 1 13.5 3 L14.5 15 L16 4 C17.5 1 20 2 20 5 L18.5 20 C21.5 23 22 28 20.5 34 C19 40 16 42 12 42 C8 42 5 40 3.5 34 C2 28 2.5 23 5.5 20 Z',
-  }
-
-  return (
-    <div className="flex-1 min-w-0 max-w-9 flex flex-col items-center">
-      {!lower && (
-        <span
-          className={`text-[8px] font-mono mb-1 ${
-            selected ? 'text-[#8A6F14] font-semibold' : 'text-[#9CA3AF]'
-          }`}
-        >
-          {tooth}
-        </span>
-      )}
-      <svg
-        viewBox="0 0 24 44"
-        className="w-full h-11 overflow-visible"
-        aria-label={`Dente ${tooth}`}
-      >
-        <g transform={lower ? 'rotate(180 12 22)' : undefined}>
-          <path
-            d={paths[type]}
-            fill={selected ? '#E7C95D' : '#FFFEF8'}
-            stroke={selected ? '#9A7A16' : '#CBD5E1'}
-            strokeWidth={selected ? '1.5' : '1.1'}
-            strokeLinejoin="round"
-          />
-          <path
-            d={
-              type === 'molar'
-                ? 'M6.5 25 C9 23 15 23 17.5 25 M7 31 C10 29 14 29 17 31'
-                : 'M7.5 26 C10 24.5 14 24.5 16.5 26'
-            }
-            fill="none"
-            stroke={selected ? '#B58F1E' : '#E2E8F0'}
-            strokeWidth="0.8"
-            strokeLinecap="round"
-          />
-        </g>
-      </svg>
-      {lower && (
-        <span
-          className={`text-[8px] font-mono mt-1 ${
-            selected ? 'text-[#8A6F14] font-semibold' : 'text-[#9CA3AF]'
-          }`}
-        >
-          {tooth}
-        </span>
-      )}
-    </div>
-  )
-}
-
 export function VisualOdontogram({
   selectedTeeth,
 }: {
@@ -143,10 +65,10 @@ export function VisualOdontogram({
     <div className="rounded-xl border border-[#E5E7EB] bg-gradient-to-b from-[#FFFFFF] to-[#F9FAFB] p-3 sm:p-5">
       <div className="flex items-end justify-center gap-0.5">
         {UPPER_TEETH.map((tooth) => (
-          <ToothIllustration
+          <DenteOdontograma
             key={tooth}
-            tooth={tooth}
-            selected={selectedTeeth.includes(tooth)}
+            numero={tooth}
+            selecionado={selectedTeeth.includes(tooth)}
           />
         ))}
       </div>
@@ -159,11 +81,10 @@ export function VisualOdontogram({
       </div>
       <div className="flex items-start justify-center gap-0.5">
         {LOWER_TEETH.map((tooth) => (
-          <ToothIllustration
+          <DenteOdontograma
             key={tooth}
-            tooth={tooth}
-            selected={selectedTeeth.includes(tooth)}
-            lower
+            numero={tooth}
+            selecionado={selectedTeeth.includes(tooth)}
           />
         ))}
       </div>

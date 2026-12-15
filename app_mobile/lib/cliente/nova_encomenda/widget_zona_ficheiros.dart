@@ -12,11 +12,19 @@ class ZonaFicheiros extends StatefulWidget {
     required this.fotografias,
     required this.ficheiros,
     required this.aoMudar,
+    this.aoSairDaApp,
+    this.aoVoltarAApp,
   });
 
   final bool fotografias;
   final Map<String, Anexo> ficheiros;
   final ValueChanged<Map<String, Anexo>> aoMudar;
+  // A câmara, a galeria e os ficheiros do telemóvel abrem por cima da app,
+  // que fica em segundo plano (ver RascunhoEncomenda).
+  // aoSairDaApp: chamado (e esperado) antes de abrirem;
+  // aoVoltarAApp: chamado quando fecham.
+  final Future<void> Function()? aoSairDaApp;
+  final VoidCallback? aoVoltarAApp;
 
   @override
   State<ZonaFicheiros> createState() => _ZonaFicheirosState();
@@ -41,6 +49,7 @@ class _ZonaFicheirosState extends State<ZonaFicheiros> {
       _erro = null;
     });
     try {
+      await widget.aoSairDaApp?.call();
       final foto = await _seletor.pickImage(
         source: ImageSource.camera,
         imageQuality: 85,
@@ -63,6 +72,7 @@ class _ZonaFicheirosState extends State<ZonaFicheiros> {
     } catch (_) {
       _erro = 'Não foi possível abrir a câmara. Tente novamente.';
     } finally {
+      widget.aoVoltarAApp?.call();
       if (mounted) setState(() => _aEscolher = false);
     }
   }
@@ -78,6 +88,7 @@ class _ZonaFicheirosState extends State<ZonaFicheiros> {
       _erro = null;
     });
     try {
+      await widget.aoSairDaApp?.call();
       final novos = <String, Anexo>{};
       final erros = <String>[];
       if (widget.fotografias) {
@@ -114,6 +125,7 @@ class _ZonaFicheirosState extends State<ZonaFicheiros> {
     } catch (_) {
       _erro = 'Não foi possível ler os ficheiros. Tente novamente.';
     } finally {
+      widget.aoVoltarAApp?.call();
       if (mounted) setState(() => _aEscolher = false);
     }
   }
