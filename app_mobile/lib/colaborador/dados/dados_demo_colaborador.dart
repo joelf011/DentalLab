@@ -1,5 +1,6 @@
 // Dados de demonstração da vista do colaborador, no formato das vistas da
 // base de dados. Só são usados enquanto configuracao.dart tiver usarDadosDemo = true.
+import 'package:app_mobile/cliente/dados/notificacao.dart';
 import 'package:app_mobile/colaborador/dados/colaborador.dart';
 import 'package:app_mobile/colaborador/dados/trabalho.dart';
 
@@ -160,5 +161,28 @@ final trabalhosDemo = [
         dataConclusao: _daquiA(-10),
       ),
     ],
+  ),
+];
+
+// Notificações da Ana (id 2): o administrador atribuiu-lhe estas etapas.
+// Mensagens iguais às do trigger da base de dados.
+final notificacoesColaboradorDemo = [
+  Notificacao(
+    id: 101,
+    ordemTrabalhoId: 12,
+    trabalhoId: 21,
+    mensagem:
+        'Ficou com a etapa "Enceramento" do trabalho n.º 21 (ordem n.º 12).',
+    dataCriacao: _daquiA(-1),
+  ),
+  Notificacao(
+    id: 102,
+    ordemTrabalhoId: 13,
+    trabalhoId: 22,
+    mensagem:
+        'Ficou com a etapa "Estrutura metálica" do trabalho n.º 22 '
+        '(ordem n.º 13).',
+    dataCriacao: _daquiA(-3),
+    dataLeitura: _daquiA(-3),
   ),
 ];

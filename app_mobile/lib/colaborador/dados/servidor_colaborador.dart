@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:app_mobile/cliente/dados/notificacao.dart';
 import 'package:app_mobile/colaborador/dados/colaborador.dart';
 import 'package:app_mobile/colaborador/dados/dados_demo_colaborador.dart';
 import 'package:app_mobile/colaborador/dados/trabalho.dart';
@@ -32,6 +33,74 @@ class ServidorColaborador {
           (linha) => Trabalho.deJson(Map<String, dynamic>.from(linha as Map)),
         )
         .toList();
+  }
+
+  // GET /api/trabalhos/:id: um trabalho com as suas etapas (para abrir o
+  // trabalho de uma notificação).
+  Future<Trabalho> obterTrabalho(int trabalhoId) async {
+    if (usarDadosDemo) {
+      await _esperar();
+      return trabalhosDemo.firstWhere((trabalho) => trabalho.id == trabalhoId);
+    }
+    final dados = await pedidoGet('/trabalhos/$trabalhoId');
+    return Trabalho.deJson(Map<String, dynamic>.from(dados as Map));
+  }
+
+  // GET /api/notificacoes: notificações de quem tem sessão,
+  // das mais recentes para as mais antigas.
+  Future<List<Notificacao>> obterNotificacoes() async {
+    if (usarDadosDemo) {
+      await _esperar();
+      final lista = [...notificacoesColaboradorDemo];
+      lista.sort((a, b) => b.dataCriacao.compareTo(a.dataCriacao));
+      return lista;
+    }
+    final lista = await pedidoGet('/notificacoes') as List;
+    return lista.map((linha) => Notificacao.deJson(linha)).toList();
+  }
+
+  // Quantas notificações estão por ler (número no sino).
+  // GET /api/notificacoes?por_ler=true: só as que ainda não foram lidas.
+  Future<int> contarNotificacoesPorLer() async {
+    if (usarDadosDemo) {
+      final notificacoes = await obterNotificacoes();
+      return notificacoes.where((notificacao) => !notificacao.lida).length;
+    }
+    final lista = await pedidoGet('/notificacoes?por_ler=true') as List;
+    return lista.length;
+  }
+
+  // POST /api/notificacoes/:id/lida: preenche data_leitura.
+  Future<void> marcarNotificacaoLida(int notificacaoId) async {
+    if (usarDadosDemo) {
+      await _esperar();
+      _marcarLidaDemo(notificacaoId);
+      return;
+    }
+    await pedidoPost('/notificacoes/$notificacaoId/lida');
+  }
+
+  // POST /api/notificacoes/lidas: preenche data_leitura de todas as
+  // notificações por ler.
+  Future<void> marcarTodasLidas() async {
+    if (usarDadosDemo) {
+      await _esperar();
+      for (final notificacao in [...notificacoesColaboradorDemo]) {
+        _marcarLidaDemo(notificacao.id);
+      }
+      return;
+    }
+    await pedidoPost('/notificacoes/lidas');
+  }
+
+  // Na demonstração, troca a notificação por uma cópia já lida.
+  void _marcarLidaDemo(int notificacaoId) {
+    for (var i = 0; i < notificacoesColaboradorDemo.length; i++) {
+      final notificacao = notificacoesColaboradorDemo[i];
+      if (notificacao.id == notificacaoId && !notificacao.lida) {
+        notificacoesColaboradorDemo[i] = notificacao.marcadaComoLida();
+      }
+    }
   }
 
   // GET /api/colaboradores: colaboradores ativos, para atribuir a etapa
