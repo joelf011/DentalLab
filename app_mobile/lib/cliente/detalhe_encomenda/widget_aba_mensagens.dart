@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:app_mobile/autenticacao/dados/sessao.dart';
 import 'package:app_mobile/cliente/dados/encomenda.dart';
 import 'package:app_mobile/cliente/dados/servidor_cliente.dart';
+import 'package:app_mobile/comum/anexos.dart';
 import 'package:app_mobile/comum/formatar_datas.dart';
 import 'package:app_mobile/comum/tema/cores_app.dart';
 import 'package:app_mobile/comum/widgets/widget_cartao_seccao.dart';
+import 'package:app_mobile/comum/widgets/widget_texto_nota.dart';
 
 // Aba "Informação": comentários entre a clínica e o laboratório.
 class AbaMensagens extends StatefulWidget {
@@ -21,6 +23,8 @@ class _AbaMensagensState extends State<AbaMensagens> {
   final _servidor = const ServidorCliente();
   late TextEditingController _controladorComentario;
   late List<Comentario> _comentarios;
+  // Os ficheiros da encomenda, para abrir as fotografias anexadas às notas
+  List<FicheiroAnexo> _ficheiros = [];
   bool _aEnviar = false;
 
   @override
@@ -28,6 +32,19 @@ class _AbaMensagensState extends State<AbaMensagens> {
     super.initState();
     _controladorComentario = TextEditingController();
     _comentarios = [...widget.encomenda.comentarios];
+    _carregarFicheiros();
+  }
+
+  Future<void> _carregarFicheiros() async {
+    try {
+      final ficheiros = await _servidor.obterFicheiros(widget.encomenda.id);
+      if (!mounted) return;
+      setState(() {
+        _ficheiros = ficheiros;
+      });
+    } on Exception {
+      // Sem a lista, os anexos aparecem só com o nome
+    }
   }
 
   @override
@@ -104,7 +121,7 @@ class _AbaMensagensState extends State<AbaMensagens> {
           )
         else
           for (final comentario in _comentarios)
-            _CartaoComentario(comentario: comentario),
+            _CartaoComentario(comentario: comentario, ficheiros: _ficheiros),
         const SizedBox(height: 4),
         CartaoSeccao(
           titulo: 'Adicionar nota',
@@ -169,9 +186,10 @@ class _AbaMensagensState extends State<AbaMensagens> {
 // Uma nota da conversa. As da clínica têm fundo dourado claro,
 // as do laboratório fundo branco.
 class _CartaoComentario extends StatelessWidget {
-  const _CartaoComentario({required this.comentario});
+  const _CartaoComentario({required this.comentario, required this.ficheiros});
 
   final Comentario comentario;
+  final List<FicheiroAnexo> ficheiros;
 
   @override
   Widget build(BuildContext context) {
@@ -217,14 +235,8 @@ class _CartaoComentario extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Text(
-            comentario.conteudo,
-            style: const TextStyle(
-              fontSize: 14,
-              height: 1.5,
-              color: CoresApp.textoForte,
-            ),
-          ),
+          // O texto e os anexos (as fotografias abrem-se na app)
+          TextoNota(texto: comentario.conteudo, ficheiros: ficheiros),
         ],
       ),
     );
