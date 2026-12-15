@@ -20,8 +20,6 @@ import { AppIcon } from '../../components/icons'
 import OrderTimeline from '../../components/OrderTimeline'
 import { useEffect, useState } from 'react'
 import {
-  WORK_ORDERS,
-  TIMELINE_EVENTS,
   type WorkOrder,
   type WorkOrderStep,
   type TimelineEvent,
@@ -45,13 +43,7 @@ import {
   ErrorState,
 } from '../../components/ui'
 import StepCompletion from '../../components/StepCompletion'
-import {
-  canManageMockStep,
-  claimMockStep,
-  isMockWorkClaimable,
-  updateMockWork,
-  useMockWorkState,
-} from '../../mockWorkStore'
+import { podeAssumirTrabalho, podeConcluirEtapa } from '../../workflow'
 import EditWorkModal from '../../components/EditWorkModal'
 
 // ─── Odontogram ───────────────────────────────────────────────────────────────
@@ -673,17 +665,13 @@ function AssumeStepModal({
 function NotesSection({
   trabalhoId,
   ordemId,
-  isRealWork,
   userRole,
 }: {
   trabalhoId: string
   ordemId: number
-  isRealWork: boolean
   userRole: UserRole
 }) {
   const [tab, setTab] = useState<'clinica' | 'interna'>('clinica')
-  if (!isRealWork)
-    return <p className="text-[12px] text-[#6B7280]">Sem notas.</p>
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-1 border-b border-[#E5E7EB]">
@@ -862,14 +850,10 @@ function NotasInternas({
 function FilesSection({
   trabalhoId,
   ordemId,
-  isRealWork,
 }: {
   trabalhoId: string
   ordemId: number
-  isRealWork: boolean
 }) {
-  if (!isRealWork)
-    return <p className="text-[12px] text-[#6B7280]">Sem ficheiros.</p>
   return (
     <div className="space-y-5">
       <GrupoFicheiros
@@ -984,8 +968,6 @@ export default function TrabalhoDetalhe({
   currentUser,
   collaboratorView,
 }: Props) {
-  useMockWorkState()
-  const isNumericId = /^\d+$/.test(workId)
   const [real, setReal] = useState<WorkOrder>()
   const [erroReal, setErroReal] = useState('')
   const [apiEvents, setApiEvents] = useState<TimelineEvent[]>([])
@@ -993,7 +975,6 @@ export default function TrabalhoDetalhe({
   const recarregar = () => setVersao((v) => v + 1)
 
   useEffect(() => {
-    if (!isNumericId) return
     let atual = true
     pedido<TrabalhoApi>('GET', `/trabalhos/${workId}`)
       .then(async (trabalho) => {
@@ -1022,16 +1003,10 @@ export default function TrabalhoDetalhe({
     return () => {
       atual = false
     }
-  }, [isNumericId, workId, versao])
+  }, [workId, versao])
 
-  const work = isNumericId
-    ? real?.id === workId
-      ? real
-      : undefined
-    : WORK_ORDERS.find((trabalho) => trabalho.id === workId)
-
-  const setWork = (updater: (previous: WorkOrder) => WorkOrder) =>
-    work?.ordemId ? setReal(updater(work)) : updateMockWork(workId, updater)
+  // Enquanto o trabalho pedido não chega, não se mostra o anterior
+  const work = real?.id === workId ? real : undefined
 
   const [activeTab, setActiveTab] = useState('processo')
   const [modal, setModal] = useState<
@@ -1050,9 +1025,9 @@ export default function TrabalhoDetalhe({
   const collaboratorCanAssume =
     userRole === 'colaborador' &&
     collaboratorView === 'disponiveis' &&
-    isMockWorkClaimable(work)
+    podeAssumirTrabalho(work)
   const collaboratorCanComplete =
-    userRole === 'colaborador' && canManageMockStep(work, currentUser)
+    userRole === 'colaborador' && podeConcluirEtapa(work, currentUser)
 
   const tabs = [
     { id: 'processo', label: 'Processo' },
@@ -1062,9 +1037,9 @@ export default function TrabalhoDetalhe({
     { id: 'ficheiros', label: 'Ficheiros' },
   ]
 
-  const events = (
-    isNumericId ? apiEvents : TIMELINE_EVENTS.filter((e) => e.workId === workId)
-  ).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+  const events = [...apiEvents].sort(
+    (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
+  )
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
@@ -1233,7 +1208,6 @@ export default function TrabalhoDetalhe({
                 <NotesSection
                   trabalhoId={work.id}
                   ordemId={Number(work.ordemId)}
-                  isRealWork={isNumericId}
                   userRole={userRole}
                 />
               </div>
@@ -1243,7 +1217,6 @@ export default function TrabalhoDetalhe({
                 <FilesSection
                   trabalhoId={work.id}
                   ordemId={Number(work.ordemId)}
-                  isRealWork={isNumericId}
                 />
               </div>
             )}
@@ -1367,14 +1340,10 @@ export default function TrabalhoDetalhe({
           work={work}
           onClose={() => setModal(null)}
           onAccept={async (prazo) => {
-            if (isNumericId) {
-              await pedido('POST', `/ordens/${work.ordemId}/aceitar`, {
-                prazo_entrega: prazo,
-              })
-              recarregar()
-            } else {
-              setWork((prev) => ({ ...prev, prazo, status: 'em_producao' }))
-            }
+            await pedido('POST', `/ordens/${work.ordemId}/aceitar`, {
+              prazo_entrega: prazo,
+            })
+            recarregar()
             show('Trabalho aceite com sucesso')
           }}
         />
@@ -1386,12 +1355,8 @@ export default function TrabalhoDetalhe({
           onClose={() => setModal(null)}
           onAssume={async (stepId) => {
             try {
-              if (isNumericId) {
-                await pedido('POST', `/etapas-trabalho/${stepId}/assumir`)
-                recarregar()
-              } else {
-                claimMockStep(work.id, currentUser, stepId)
-              }
+              await pedido('POST', `/etapas-trabalho/${stepId}/assumir`)
+              recarregar()
               show('Etapa assumida')
             } catch (error) {
               show(
@@ -1422,39 +1387,12 @@ export default function TrabalhoDetalhe({
           work={work}
           onClose={() => setModal(null)}
           onReopen={async (prazo, stepIds, reason) => {
-            if (isNumericId) {
-              await pedido('POST', `/trabalhos/${work.id}/reabrir`, {
-                motivo: reason,
-                prazo_entrega: prazo,
-                etapas: stepIds.map((id) => Number(id)),
-              })
-              recarregar()
-            } else {
-              const firstReopenedStep = work.steps.find((step) =>
-                stepIds.includes(step.id),
-              )
-              setWork((prev) => ({
-                ...prev,
-                prazo,
-                status: 'em_producao',
-                etapaAtual: firstReopenedStep?.name ?? prev.etapaAtual,
-                responsavelId: undefined,
-                responsavelName: undefined,
-                steps: prev.steps.map((step) =>
-                  stepIds.includes(step.id)
-                    ? {
-                        ...step,
-                        status: 'nao_iniciado',
-                        collaboratorId: undefined,
-                        collaboratorName: undefined,
-                        startedAt: undefined,
-                        completedAt: undefined,
-                        standbyReason: undefined,
-                      }
-                    : step,
-                ),
-              }))
-            }
+            await pedido('POST', `/trabalhos/${work.id}/reabrir`, {
+              motivo: reason,
+              prazo_entrega: prazo,
+              etapas: stepIds.map((id) => Number(id)),
+            })
+            recarregar()
             show('Trabalho reaberto e etapas reiniciadas')
           }}
         />
