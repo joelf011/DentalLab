@@ -2,17 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:app_mobile/autenticacao/dados/sessao.dart';
+import 'package:app_mobile/colaborador/dados/nota_trabalho.dart';
 import 'package:app_mobile/colaborador/dados/servidor_colaborador.dart';
 import 'package:app_mobile/colaborador/dados/trabalho.dart';
 import 'package:app_mobile/colaborador/detalhe_trabalho/janela_concluir_etapa.dart';
 import 'package:app_mobile/colaborador/detalhe_trabalho/janela_fotografia.dart';
 import 'package:app_mobile/colaborador/detalhe_trabalho/janela_nota.dart';
 import 'package:app_mobile/colaborador/detalhe_trabalho/janela_standby.dart';
+import 'package:app_mobile/comum/anexos.dart';
 import 'package:app_mobile/comum/formatar_datas.dart';
 import 'package:app_mobile/comum/tema/cores_app.dart';
 import 'package:app_mobile/comum/widgets/widget_etiqueta_estado.dart';
 import 'package:app_mobile/comum/widgets/widget_etiqueta_prazo.dart';
 import 'package:app_mobile/comum/widgets/widget_pagina_atualizavel.dart';
+import 'package:app_mobile/comum/widgets/widget_texto_nota.dart';
 import 'package:app_mobile/configuracao.dart';
 
 // Ecrã de execução de um trabalho (colaborador): etapa ativa, etapas do
@@ -33,11 +36,33 @@ class _PaginaDetalheTrabalhoState extends State<PaginaDetalheTrabalho> {
   late Trabalho _trabalho;
   bool _aAssumir = false;
   bool _houveAlteracao = false;
+  // As notas internas do trabalho (com as de transição) e os ficheiros internos
+  // (para abrir as fotografias anexadas às notas)
+  List<NotaTrabalho> _notas = [];
+  List<FicheiroAnexo> _ficheiros = [];
 
   @override
   void initState() {
     super.initState();
     _trabalho = widget.trabalho;
+    _carregarNotas();
+  }
+
+  Future<void> _carregarNotas() async {
+    try {
+      // Os dois pedidos ao mesmo tempo
+      final (notas, ficheiros) = await (
+        _servidor.obterNotas(_trabalho.id),
+        _servidor.obterFicheiros(_trabalho.id),
+      ).wait;
+      if (!mounted) return;
+      setState(() {
+        _notas = notas;
+        _ficheiros = ficheiros;
+      });
+    } on Exception {
+      // Sem as notas, o resto do trabalho mostra-se na mesma
+    }
   }
 
   void _voltar() {
@@ -45,6 +70,7 @@ class _PaginaDetalheTrabalhoState extends State<PaginaDetalheTrabalho> {
   }
 
   Future<void> _recarregarTrabalho() async {
+    await _carregarNotas();
     if (usarDadosDemo) {
       final atual = _trabalho.etapaAtual;
       final sessao = Sessao.atual;
@@ -121,8 +147,9 @@ class _PaginaDetalheTrabalhoState extends State<PaginaDetalheTrabalho> {
     }
   }
 
-  void _adicionarNota() {
-    mostrarJanelaNota(context, _trabalho);
+  Future<void> _adicionarNota() async {
+    await mostrarJanelaNota(context, _trabalho);
+    await _carregarNotas();
   }
 
   void _adicionarFotografia() {
@@ -225,9 +252,18 @@ class _PaginaDetalheTrabalhoState extends State<PaginaDetalheTrabalho> {
             ),
             const SizedBox(height: 20),
 
-            // Cartão "Etapa ativa"
+            // Cartão "Etapa ativa", com a nota de transição da etapa anterior
             if (etapa != null) ...[
               _CartaoEtapaAtiva(etapa: etapa),
+              for (final nota in _notasDaEtapaAnterior(trabalho, etapa))
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: _CartaoNota(
+                    nota: nota,
+                    titulo: 'Nota da etapa anterior (${nota.etapa})',
+                    ficheiros: _ficheiros,
+                  ),
+                ),
               const SizedBox(height: 20),
             ],
 
@@ -363,10 +399,51 @@ class _PaginaDetalheTrabalhoState extends State<PaginaDetalheTrabalho> {
                 'A etapa atual não está atribuída a si.',
                 style: TextStyle(fontSize: 13, color: CoresApp.textoSuave),
               ),
+            const SizedBox(height: 32),
+
+            // Notas internas do trabalho (só o laboratório as vê)
+            const Text(
+              'NOTAS DO TRABALHO',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: CoresApp.textoSuave,
+                letterSpacing: 0.8,
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (_notas.isEmpty)
+              const Text(
+                'Ainda não há notas neste trabalho.',
+                style: TextStyle(fontSize: 13, color: CoresApp.textoSuave),
+              )
+            else
+              for (final nota in _notas.reversed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _CartaoNota(
+                    nota: nota,
+                    titulo: nota.eDeTransicao
+                        ? 'Transição · ${nota.etapa}'
+                        : 'Nota',
+                    ficheiros: _ficheiros,
+                  ),
+                ),
           ],
         ),
       ),
     );
+  }
+
+  // As notas de transição da etapa antes da atual (para quem pega na etapa).
+  List<NotaTrabalho> _notasDaEtapaAnterior(
+    Trabalho trabalho,
+    EtapaTrabalho atual,
+  ) {
+    final indice = trabalho.etapas.indexWhere((e) => e.id == atual.id);
+    if (indice <= 0) return const [];
+    final anterior = trabalho.etapas[indice - 1];
+    return _notas.where((n) => n.etapaTrabalhoId == anterior.id).toList();
   }
 
   // ✓ concluída, ◷ em curso, ○ por iniciar.
@@ -522,6 +599,47 @@ class _BotaoAcao extends StatelessWidget {
       ),
       icon: Icon(icone, size: 16),
       label: Text(texto, style: const TextStyle(fontSize: 12)),
+    );
+  }
+}
+
+// Uma nota do trabalho: título (ex.: "Transição · Gesso"), quem escreveu, quando,
+// o texto e os anexos (as fotografias abrem-se na app).
+class _CartaoNota extends StatelessWidget {
+  const _CartaoNota({
+    required this.nota,
+    required this.titulo,
+    required this.ficheiros,
+  });
+
+  final NotaTrabalho nota;
+  final String titulo;
+  final List<FicheiroAnexo> ficheiros;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: nota.eDeTransicao ? CoresApp.douradoClaro : CoresApp.superficie,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: CoresApp.linha),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '$titulo · ${nota.autor} · ${dataCurtaHora(nota.dataCriacao)}',
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: CoresApp.douradoEscuro,
+            ),
+          ),
+          const SizedBox(height: 6),
+          TextoNota(texto: nota.conteudo, ficheiros: ficheiros),
+        ],
+      ),
     );
   }
 }

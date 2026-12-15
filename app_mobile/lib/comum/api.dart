@@ -84,6 +84,23 @@ Future<dynamic> enviarFicheiro(
   });
 }
 
+// Descarrega um ficheiro (ex.: '/ficheiros/12') e devolve os bytes, para mostrar
+// uma fotografia na app. Os outros ficheiros abrem-se no site.
+Future<Uint8List> descarregarBytes(String caminho) async {
+  final http.Response resposta;
+  try {
+    resposta = await http.get(
+      Uri.parse('$urlApi$caminho'),
+      headers: _cabecalhos(json: false),
+    );
+  } on http.ClientException {
+    throw Exception('Não foi possível ligar ao servidor. Tente novamente.');
+  }
+  // Com erro, lerResposta lança a Exception com a mensagem da API
+  if (resposta.statusCode >= 400) lerResposta(resposta);
+  return resposta.bodyBytes;
+}
+
 // Lê a resposta da API: devolve os dados, ou lança uma Exception com a
 // mensagem da API. Também é usada pelo ServidorAutenticacao.
 dynamic lerResposta(http.Response resposta) {

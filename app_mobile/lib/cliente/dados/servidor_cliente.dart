@@ -6,6 +6,7 @@ import 'package:app_mobile/cliente/dados/encomenda.dart';
 import 'package:app_mobile/cliente/dados/encomenda_nova.dart';
 import 'package:app_mobile/cliente/dados/notificacao.dart';
 import 'package:app_mobile/cliente/dados/pedido_alteracao.dart';
+import 'package:app_mobile/comum/anexos.dart';
 import 'package:app_mobile/comum/api.dart';
 import 'package:app_mobile/configuracao.dart';
 
@@ -181,6 +182,16 @@ class ServidorCliente {
       ),
     );
     return id;
+  }
+
+  // GET /ordens/:id/ficheiros: os ficheiros da encomenda (os enviados com ela
+  // e os anexos das notas, da clínica e do laboratório).
+  Future<List<FicheiroAnexo>> obterFicheiros(int ordemTrabalhoId) async {
+    if (usarDadosDemo) return const [];
+    final lista = await pedidoGet('/ordens/$ordemTrabalhoId/ficheiros') as List;
+    return lista
+        .map((f) => FicheiroAnexo.deJson(Map<String, dynamic>.from(f as Map)))
+        .toList();
   }
 
   // POST /api/ordens/:id/comentarios: comentário da clínica sobre a
