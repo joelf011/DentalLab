@@ -116,6 +116,8 @@ class _AbaMensagensState extends State<AbaMensagens> {
                 minLines: 4,
                 maxLines: 8,
                 textCapitalization: TextCapitalization.sentences,
+                onTapOutside: (_) =>
+                    FocusManager.instance.primaryFocus?.unfocus(),
                 decoration: InputDecoration(
                   hintText: 'Escreva a sua mensagem ao laboratório…',
                   hintStyle: const TextStyle(color: CoresApp.textoSuave),

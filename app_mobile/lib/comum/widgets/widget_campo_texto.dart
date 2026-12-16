@@ -38,6 +38,7 @@ class CampoTexto extends StatelessWidget {
           keyboardType: teclado,
           obscureText: oculto,
           maxLines: linhas,
+          onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
           validator: validador,
           onFieldSubmitted: aoSubmeter,
           decoration: InputDecoration(
