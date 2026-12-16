@@ -165,15 +165,15 @@ function ActiveManagedWorkCard({
   completing: boolean
 }) {
   return (
-    <div className="w-full bg-emerald-50/35 border border-emerald-400/50 rounded-xl px-5 py-4 shadow-[0_0_18px_rgba(16,185,129,0.08)]">
+    <div className="w-full dark-active-work bg-emerald-50/35 border border-emerald-400/50 rounded-xl px-5 py-4 shadow-[0_0_18px_rgba(16,185,129,0.08)]">
       <div className="flex items-center gap-5">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1.5">
             <span className="text-[10px] font-mono text-[#64748B]">
               {work.ref}
             </span>
-            <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-emerald-50 text-[9px] font-mono font-semibold text-emerald-800 uppercase tracking-wider">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-emerald-50 dark-info-badge text-[9px] font-mono font-semibold text-emerald-800 uppercase tracking-wider">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark-info-dot animate-pulse" />
               Em processamento
             </span>
           </div>
@@ -189,7 +189,7 @@ function ActiveManagedWorkCard({
               {work.clienteName}
             </span>
             <span className="text-[#D1D5DB]">·</span>
-            <span className="text-[11px] text-emerald-800">
+            <span className="text-[11px] text-emerald-800 dark-info-text">
               {work.etapaAtual || '—'}
             </span>
           </div>
@@ -202,7 +202,7 @@ function ActiveManagedWorkCard({
           <button
             onClick={onStandby}
             disabled={completing}
-            className="px-3.5 py-2.5 bg-[#FFFFFF] border border-[#D1D5DB] text-[#475569] rounded-lg text-[11px] font-semibold hover:border-amber-400 hover:text-amber-800 disabled:opacity-60 transition-colors"
+            className="px-3.5 py-2.5 bg-[#FFFFFF] border border-[#D1D5DB] text-[#475569] rounded-lg text-[11px] font-semibold hover:border-amber-400 hover:text-amber-800 dark-warning-hover disabled:opacity-60 transition-colors"
           >
             Standby
           </button>
@@ -377,6 +377,7 @@ export default function CollaboratorDashboard({
                       label: 'Ativos',
                       value: myWorks.length,
                       color: 'text-slate-700',
+                      tone: 'neutral',
                       background: 'bg-slate-100 border-slate-200',
                     },
                     {
@@ -384,6 +385,7 @@ export default function CollaboratorDashboard({
                       label: 'Em execução',
                       value: inProgress.length,
                       color: 'text-amber-800',
+                      tone: 'info',
                       background: 'bg-amber-50 border-amber-100',
                     },
                     {
@@ -391,16 +393,18 @@ export default function CollaboratorDashboard({
                       label: 'Urgentes',
                       value: urgent.length,
                       color: 'text-red-800',
+                      tone: 'warning',
                       background: 'bg-red-50 border-red-100',
                     },
                   ].map((item) => (
                     <button
                       key={item.label}
                       onClick={() => onViewChange(item.id)}
-                      className={`flex flex-col gap-1.5 p-4 rounded-xl border text-left hover:shadow-sm active:opacity-80 transition-all ${item.background}`}
+                      data-tone={item.value === 0 ? undefined : item.tone}
+                      className={`flex flex-col gap-1.5 p-4 rounded-xl border text-left hover:shadow-sm active:opacity-80 transition-all dark-kpi ${item.background}`}
                     >
                       <p
-                        className={`text-[28px] font-serif leading-none ${item.color}`}
+                        className={`text-[28px] font-serif leading-none dark-kpi-value ${item.color}`}
                       >
                         {item.value}
                       </p>

@@ -109,9 +109,9 @@ export const CORES_ESTADO: Record<
   },
   laranja: {
     texto: 'text-[var(--badge-standby-text)]',
-    fundo: 'bg-[var(--badge-standby-bg)]',
-    ponto: 'bg-[var(--badge-standby-text)]',
-    barra: 'bg-[#B45309]',
+    fundo: 'bg-[var(--badge-standby-bg)] dark-warning-badge',
+    ponto: 'bg-[var(--badge-standby-text)] dark-warning-dot',
+    barra: 'bg-[#B45309] dark-warning-dot',
   },
   verde: {
     texto: 'text-[var(--badge-success-text)]',
@@ -121,9 +121,9 @@ export const CORES_ESTADO: Record<
   },
   vermelho: {
     texto: 'text-red-800',
-    fundo: 'bg-red-50',
-    ponto: 'bg-red-500',
-    barra: 'bg-red-500',
+    fundo: 'bg-red-50 dark-error-badge',
+    ponto: 'bg-red-500 dark-error-dot',
+    barra: 'bg-red-500 dark-error-dot',
   },
 }
 

@@ -31,10 +31,10 @@ interface AtividadeRecenteApi {
 
 // Ícone e cor de cada tipo de ação na "Actividade Recente"
 const ACAO: Record<string, { icon: IconName; color: string }> = {
-  Criação: { icon: 'plus', color: 'text-emerald-700' },
-  Estado: { icon: 'circle-half', color: 'text-amber-700' },
-  Reabertura: { icon: 'refresh', color: 'text-sky-700' },
-  Eliminação: { icon: 'trash', color: 'text-orange-700' },
+  Criação: { icon: 'plus', color: 'text-emerald-700 dark-success-text' },
+  Estado: { icon: 'circle-half', color: 'text-amber-700 dark-warning-text' },
+  Reabertura: { icon: 'refresh', color: 'text-sky-700 dark-info-text' },
+  Eliminação: { icon: 'trash', color: 'text-orange-700 dark-error-text' },
 }
 
 // Tudo o que o painel mostra, pedido à API ao abrir
@@ -52,10 +52,12 @@ function KpiCard({
   sub,
   tone = 'neutral',
   onClick,
+  corEscura,
 }: {
   label: string
   value: number
   sub: string
+  corEscura?: 'info' | 'warning' | 'success'
   tone?: 'neutral' | 'amber' | 'orange' | 'red' | 'green'
   onClick: () => void
 }) {
@@ -81,13 +83,14 @@ function KpiCard({
     <button
       onClick={onClick}
       title="Ver estas encomendas"
-      className={`w-full text-left rounded-xl border p-5 space-y-2 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer ${styles}`}
+      data-tone={value === 0 ? undefined : corEscura}
+      className={`w-full text-left rounded-xl border p-5 space-y-2 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer dark-kpi ${styles}`}
     >
       <p className="text-[10px] font-mono text-[#6B7280] uppercase tracking-widest">
         {label}
       </p>
       <p
-        className={`text-[36px] leading-none font-serif font-semibold ${valueColor}`}
+        className={`text-[36px] leading-none font-serif font-semibold dark-kpi-value ${valueColor}`}
       >
         {value}
       </p>
@@ -113,7 +116,11 @@ function PriorityDeadline({
   return (
     <span
       className={`w-14 text-center text-[11px] font-mono ${
-        isPast ? 'text-red-700' : 'text-[#475569]'
+        isPast
+          ? 'text-red-700 dark-error-text'
+          : dias != null && dias <= 2
+            ? 'text-[#475569] dark-warning-text'
+            : 'text-[#475569]'
       }`}
     >
       {new Date(prazo).toLocaleDateString('pt-PT', {
@@ -136,10 +143,10 @@ function PriorityRow({
   const isLate = days < 0
   const isUrgent = !isLate && days <= 2
   const rowBg = isLate
-    ? 'bg-red-500/4 hover:bg-red-500/8'
+    ? 'bg-red-500/4 hover:bg-red-500/8 dark-error-row'
     : isUrgent
-      ? 'bg-orange-400/4 hover:bg-orange-400/8'
-      : 'hover:bg-slate-50'
+      ? 'bg-orange-400/4 hover:bg-orange-400/8 dark-warning-row'
+      : 'hover:bg-slate-50 dark-soft-hover'
   return (
     <>
       {/* Ecrãs pequenos (telemóvel e tablet): um cartão em vez da linha da tabela */}
@@ -263,8 +270,8 @@ function StaffLoad({
                         c.disponibilidade === 'Ausente'
                           ? 'bg-zinc-500'
                           : c.disponibilidade === 'Ocupado'
-                            ? 'bg-amber-500'
-                            : 'bg-emerald-500'
+                            ? 'bg-amber-500 dark-warning-dot'
+                            : 'bg-emerald-500 dark-success-dot'
                       }`}
                     />
                     <span className="truncate text-[9px] text-[var(--muted)]">
@@ -278,7 +285,9 @@ function StaffLoad({
                 <span className="text-[10px] text-[var(--muted)]">Ativos</span>
                 <span
                   className={`text-[18px] font-serif ${
-                    ativos > 2 ? 'text-amber-700' : 'text-[var(--ink)]'
+                    ativos > 2
+                      ? 'text-amber-700 dark-warning-text'
+                      : 'text-[var(--ink)]'
                   }`}
                 >
                   {ativos}
@@ -287,7 +296,9 @@ function StaffLoad({
               <div className="h-1 overflow-hidden rounded-full bg-[var(--line)]">
                 <div
                   className={`h-full rounded-full ${
-                    ativos >= 3 ? 'bg-amber-500' : 'bg-[var(--gold)]'
+                    ativos >= 3
+                      ? 'bg-amber-500 dark-warning-dot'
+                      : 'bg-[var(--gold)]'
                   }`}
                   style={{ width: `${Math.min(100, ativos * 33)}%` }}
                 />
@@ -337,7 +348,7 @@ export default function Dashboard({
   if (erro)
     return (
       <div className="flex-1 flex items-center justify-center p-7">
-        <p role="alert" className="text-[13px] text-red-700">
+        <p role="alert" className="text-[13px] text-red-700 dark-error-text">
           {erro}
         </p>
       </div>
@@ -372,6 +383,7 @@ export default function Dashboard({
           />
           <KpiCard
             label="Em Produção"
+            corEscura="info"
             value={resumo.em_producao}
             sub="trabalhos activos"
             tone="amber"
@@ -379,6 +391,7 @@ export default function Dashboard({
           />
           <KpiCard
             label="Em Standby"
+            corEscura="warning"
             value={resumo.em_espera}
             sub="aguardam retoma"
             tone="orange"
@@ -386,6 +399,7 @@ export default function Dashboard({
           />
           <KpiCard
             label="Próx. do Prazo"
+            corEscura="warning"
             value={resumo.perto_prazo}
             sub="nos próximos 3 dias"
             tone={resumo.perto_prazo > 2 ? 'red' : 'neutral'}
@@ -393,6 +407,7 @@ export default function Dashboard({
           />
           <KpiCard
             label="Concluídos (mês)"
+            corEscura="success"
             value={resumo.concluidas_mes}
             sub={new Date().toLocaleDateString('pt-PT', {
               month: 'long',
@@ -406,6 +421,7 @@ export default function Dashboard({
 
         {resumo.atrasadas > 0 && (
           <WarningBanner
+            tone="error"
             message={`${resumo.atrasadas} orde${
               resumo.atrasadas > 1 ? 'ns' : 'm'
             } com prazo excedido — requer atenção imediata.`}
@@ -420,13 +436,13 @@ export default function Dashboard({
         {/* Main grid */}
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
           {/* Priority work orders */}
-          <div className="xl:col-span-2 bg-white rounded-md shadow-sm overflow-hidden flex flex-col">
+          <div className="xl:col-span-2 bg-white rounded-md shadow-sm overflow-hidden dark-panel flex flex-col">
             <div className="flex items-center justify-between gap-3 flex-wrap px-5 py-4 border-b border-[#E5E7EB]">
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-[13px] font-semibold text-[#1F2937]">
                   Trabalhos Prioritários
                 </h2>
-                <span className="text-[10px] font-mono font-medium px-2 py-1 bg-orange-50 text-orange-800 rounded-md">
+                <span className="text-[10px] font-mono font-medium px-2 py-1 bg-orange-50 text-orange-800 rounded-md dark-neutral-badge">
                   {comPrazo.length} com prazo
                 </span>
               </div>
@@ -483,13 +499,13 @@ export default function Dashboard({
           {/* Right column */}
           <div className="space-y-4">
             {/* Activity feed */}
-            <div className="bg-white rounded-md shadow-sm overflow-hidden">
+            <div className="bg-white rounded-md shadow-sm overflow-hidden dark-panel">
               <div className="px-5 py-4 border-b border-[#E5E7EB]">
                 <h2 className="text-[13px] font-semibold text-[#1F2937]">
                   Actividade Recente
                 </h2>
               </div>
-              <div className="divide-y divide-[#E5E7EB]">
+              <div className="divide-y divide-[#E5E7EB] dark-divide">
                 {dados.atividade.length === 0 && (
                   <p className="px-4 py-3 text-[12px] text-[#9CA3AF]">
                     Sem atividade registada
@@ -498,7 +514,7 @@ export default function Dashboard({
                 {dados.atividade.map((e) => {
                   const acao = ACAO[e.tipo_acao] ?? {
                     icon: 'check',
-                    color: 'text-emerald-700',
+                    color: 'text-emerald-700 dark-success-text',
                   }
                   return (
                     <div
@@ -530,13 +546,13 @@ export default function Dashboard({
             </div>
 
             {/* Standby */}
-            <div className="bg-white rounded-md shadow-sm overflow-hidden">
+            <div className="bg-white rounded-md shadow-sm overflow-hidden dark-panel">
               <div className="flex items-center justify-between px-5 py-4 border-b border-[#E5E7EB]">
-                <h2 className="text-[13px] font-semibold text-orange-700 flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-orange-400" />
+                <h2 className="text-[13px] font-semibold text-orange-700 dark-warning-text flex items-center gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-orange-400 dark-warning-dot" />
                   Em Standby
                 </h2>
-                <span className="text-[10px] font-mono text-orange-700">
+                <span className="text-[10px] font-mono text-orange-700 dark-warning-text">
                   {dados.emEspera.length}
                 </span>
               </div>
@@ -550,7 +566,7 @@ export default function Dashboard({
                     key={o.id}
                     onClick={() => onVerEncomendas('em_espera')}
                     title="Ver as encomendas em espera"
-                    className="px-5 py-3.5 border-b border-[#E5E7EB] last:border-b-0 cursor-pointer hover:bg-slate-50 transition-colors"
+                    className="px-5 py-3.5 border-b border-[#E5E7EB] last:border-b-0 cursor-pointer hover:bg-slate-50 dark-soft-hover transition-colors"
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-[11px] font-mono text-[#64748B]">

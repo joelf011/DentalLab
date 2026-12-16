@@ -230,7 +230,7 @@ export default function Clientes({ onSelectWork }: Props) {
                 <div className="w-36">
                   <ClientStatusBadge status={c.status} />
                   {pendentes[c.id] > 0 && (
-                    <p className="mt-1 text-[10px] text-amber-700">
+                    <p className="mt-1 text-[10px] text-amber-700 dark-warning-text">
                       Alteração por decidir
                     </p>
                   )}

@@ -129,7 +129,7 @@ export default function Login({ onLogin, onBack, onSwitchApp }: LoginProps) {
                   {forgotError && (
                     <p
                       role="alert"
-                      className="px-3 py-2.5 bg-[var(--badge-standby-bg)] border border-[var(--badge-standby-text)] rounded-[5px] text-[12px] text-[var(--badge-standby-text)]"
+                      className="px-3 py-2.5 bg-[var(--badge-standby-bg)] dark-error-panel border border-[var(--badge-standby-text)] rounded-[5px] text-[12px] text-[var(--badge-standby-text)] dark-error-text"
                     >
                       {forgotError}
                     </p>
@@ -216,12 +216,12 @@ export default function Login({ onLogin, onBack, onSwitchApp }: LoginProps) {
           </div>
 
           {error && (
-            <div className="flex items-center gap-2 px-3 py-2.5 bg-[var(--badge-standby-bg)] border border-[var(--badge-standby-text)] rounded-[5px]">
+            <div className="flex items-center gap-2 px-3 py-2.5 bg-[var(--badge-standby-bg)] dark-error-panel border border-[var(--badge-standby-text)] rounded-[5px]">
               <AppIcon
                 name="x"
-                className="h-3.5 w-3.5 text-[var(--badge-standby-text)]"
+                className="h-3.5 w-3.5 text-[var(--badge-standby-text)] dark-error-text"
               />
-              <p className="text-[12px] text-[var(--badge-standby-text)]">
+              <p className="text-[12px] text-[var(--badge-standby-text)] dark-error-text">
                 {error}
               </p>
             </div>

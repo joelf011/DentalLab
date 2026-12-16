@@ -114,7 +114,7 @@ export default function DenteOdontograma({
         onClick={onClick}
         aria-pressed={selecionado}
         aria-label={nome}
-        className={`${classe} transition-colors hover:bg-[#F7F2E7] focus-visible:bg-[#F7F2E7] focus-visible:outline-2 focus-visible:outline-[#C9A227]`}
+        className={`${classe} transition-colors hover:bg-[#F7F2E7] focus-visible:bg-[#F7F2E7] focus-visible:outline-2 focus-visible:outline-[#C9A227] dark-tooth-hover`}
       >
         {desenho}
       </button>
@@ -126,7 +126,7 @@ export default function DenteOdontograma({
       role="img"
       aria-label={nome}
       title={laboratorio ? nome : undefined}
-      className={`${classe} ${laboratorio ? 'transition-colors hover:bg-[#C9A227]/20' : ''}`}
+      className={`${classe} ${laboratorio ? 'transition-colors hover:bg-[#C9A227]/20 dark-tooth-hover' : ''}`}
     >
       {desenho}
     </span>

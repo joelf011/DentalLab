@@ -73,11 +73,11 @@ export function VisualOdontogram({
         ))}
       </div>
       <div className="flex items-center gap-3 my-3">
-        <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[#D1D5DB] to-[#D1D5DB]" />
+        <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[#D1D5DB] to-[#D1D5DB] dark-occlusal-line" />
         <span className="text-[8px] font-mono text-[#9CA3AF] uppercase tracking-widest">
           Linha oclusal
         </span>
-        <div className="h-px flex-1 bg-gradient-to-l from-transparent via-[#D1D5DB] to-[#D1D5DB]" />
+        <div className="h-px flex-1 bg-gradient-to-l from-transparent via-[#D1D5DB] to-[#D1D5DB] dark-occlusal-line" />
       </div>
       <div className="flex items-start justify-center gap-0.5">
         {LOWER_TEETH.map((tooth) => (
@@ -350,7 +350,7 @@ export default function ClinicDesktopOrderDetail({
                       Esta encomenda não tem ficheiros.
                     </p>
                   ) : (
-                    <ul className="divide-y divide-[#E5E7EB]">
+                    <ul className="divide-y divide-[#E5E7EB] dark-divide">
                       {ficheiros.map((ficheiro) => (
                         <li
                           key={ficheiro.id}

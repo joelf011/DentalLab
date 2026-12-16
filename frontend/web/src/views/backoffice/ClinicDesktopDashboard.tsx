@@ -361,28 +361,32 @@ export default function ClinicDesktopDashboard({
               label: 'Iniciar',
               value: starting,
               color: 'text-slate-700',
+              tone: 'neutral',
               background: 'bg-slate-100 border-slate-200',
             },
             {
               label: 'Processamento',
               value: processing,
               color: 'text-amber-800',
+              tone: 'info',
               background: 'bg-amber-50 border-amber-100',
             },
             {
               label: 'Concluído',
               value: completed,
               color: 'text-emerald-800',
+              tone: 'success',
               background: 'bg-emerald-50 border-emerald-100',
             },
           ].map((summary) => (
             <button
               key={summary.label}
               onClick={() => onViewChange('encomendas')}
-              className={`flex flex-col gap-1.5 p-4 rounded-xl border text-left hover:shadow-sm active:opacity-80 transition-all ${summary.background}`}
+              data-tone={summary.value === 0 ? undefined : summary.tone}
+              className={`flex flex-col gap-1.5 p-4 rounded-xl border text-left hover:shadow-sm active:opacity-80 transition-all dark-kpi ${summary.background}`}
             >
               <p
-                className={`text-[28px] font-serif leading-none ${summary.color}`}
+                className={`text-[28px] font-serif leading-none dark-kpi-value ${summary.color}`}
               >
                 {summary.value}
               </p>

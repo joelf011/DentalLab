@@ -138,7 +138,7 @@ export default function RecuperarPalavraPasse({
                 {erro && (
                   <p
                     role="alert"
-                    className="px-3 py-2.5 bg-[var(--badge-standby-bg)] border border-[var(--badge-standby-text)] rounded-[5px] text-[12px] text-[var(--badge-standby-text)]"
+                    className="px-3 py-2.5 bg-[var(--badge-standby-bg)] dark-error-panel border border-[var(--badge-standby-text)] rounded-[5px] text-[12px] text-[var(--badge-standby-text)] dark-error-text"
                   >
                     {erro}
                   </p>
