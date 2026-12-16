@@ -78,12 +78,13 @@ void main() {
   ) async {
     await entrar(tester, 'colaborador');
     expect(find.text('Olá, Ana Martins'), findsOneWidget);
-    expect(valorDoContador('Ativos', '2'), findsOneWidget);
+    // A ordem n.º 13 da Ana está em espera: não conta como ativa.
+    expect(valorDoContador('Ativos', '1'), findsOneWidget);
     expect(valorDoContador('Em execução', '1'), findsOneWidget);
     expect(valorDoContador('Urgentes', '3'), findsOneWidget);
   });
 
-  testWidgets('os meus: variante em processamento e cartão normal', (
+  testWidgets('os meus: só os trabalhos que dá para iniciar ou concluir', (
     tester,
   ) async {
     await entrar(tester, 'colaborador');
@@ -92,8 +93,9 @@ void main() {
     expect(find.text('Trabalhos Atribuídos'), findsOneWidget);
     expect(find.text('EM PROCESSAMENTO'), findsOneWidget);
     expect(find.text('Coroa'), findsOneWidget);
-    expect(find.text('Prótese Parcial Removível'), findsOneWidget);
     expect(find.text('✓ Concluir Etapa'), findsOneWidget);
+    // A ordem n.º 13 está em espera: não aparece até ser retomada.
+    expect(find.text('Prótese Parcial Removível'), findsNothing);
   });
 
   testWidgets('disponíveis: só os trabalhos que ninguém assumiu', (

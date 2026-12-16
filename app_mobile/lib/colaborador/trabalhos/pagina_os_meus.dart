@@ -12,7 +12,9 @@ import 'package:app_mobile/comum/widgets/widget_estado_vazio.dart';
 import 'package:app_mobile/comum/widgets/widget_pagina_atualizavel.dart';
 import 'package:app_mobile/comum/tema/cores_app.dart';
 
-// Separador "Os Meus": trabalhos atribuídos a quem tem sessão, por concluir.
+// Separador "Os Meus": trabalhos com a etapa atual atribuída a quem tem sessão
+// e a ordem em produção (Trabalho.eDe): por iniciar, com o botão Iniciar Etapa,
+// ou já iniciados, com Concluir Etapa e Standby.
 // Os botões dos cartões abrem as janelas do detalhe do trabalho:
 //   mostrarJanelaConcluirEtapa(context, trabalho) -> "Concluir Etapa"
 //   mostrarJanelaStandby(context, trabalho)       -> "Standby"
