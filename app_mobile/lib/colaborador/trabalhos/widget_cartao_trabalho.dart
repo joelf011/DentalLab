@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 
 import 'package:app_mobile/colaborador/dados/trabalho.dart';
+import 'package:app_mobile/colaborador/trabalhos/widget_dados_etapa.dart';
 import 'package:app_mobile/comum/tema/cores_app.dart';
-import 'package:app_mobile/comum/widgets/widget_etiqueta_natureza.dart';
 import 'package:app_mobile/comum/widgets/widget_etiqueta_estado.dart';
 import 'package:app_mobile/comum/widgets/widget_etiqueta_prazo.dart';
 
 enum VarianteCartaoTrabalho { normal, emProcessamento, emEspera }
 
 // Cartão de um trabalho (Início, Disponíveis, Os Meus, Prazos).
-// Variante normal: toque abre os detalhes.
+// Tocar no cartão abre os detalhes do trabalho.
+// Variantes de "Os Meus" (emEspera, emProcessamento): "Ver dados do trabalho"
+// abre a etapa, as notas da etapa anterior e, se já começou, Nota e Fotografia.
 class CartaoTrabalho extends StatelessWidget {
   const CartaoTrabalho({
     super.key,
@@ -55,7 +57,7 @@ class CartaoTrabalho extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: normal ? _abrir : null,
+        onTap: _abrir,
         child: Container(
           decoration: BoxDecoration(
             border: emProcessamento
@@ -204,24 +206,10 @@ class CartaoTrabalho extends StatelessWidget {
                       ),
                     ),
                     children: [
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Wrap(
-                          spacing: 12,
-                          runSpacing: 8,
-                          children: [
-                            EtiquetaNatureza(natureza: trabalho.natureza),
-                            Text(
-                              trabalho.etapaAtual?.nome ??
-                                  'Sem etapas por fazer',
-                              style: TextStyle(
-                                color: emProcessamento
-                                    ? CoresApp.sucesso
-                                    : CoresApp.textoSuave,
-                              ),
-                            ),
-                          ],
-                        ),
+                      DadosDaEtapa(
+                        trabalho: trabalho,
+                        emExecucao: emProcessamento,
+                        aoAbrir: _abrir,
                       ),
                     ],
                   ),

@@ -1,7 +1,10 @@
 // Dados de demonstração da vista do colaborador, no formato das vistas da
 // base de dados. Só são usados enquanto configuracao.dart tiver usarDadosDemo = true.
+import 'dart:typed_data';
+
 import 'package:app_mobile/cliente/dados/notificacao.dart';
 import 'package:app_mobile/colaborador/dados/colaborador.dart';
+import 'package:app_mobile/colaborador/dados/ficheiro_trabalho.dart';
 import 'package:app_mobile/colaborador/dados/nota_trabalho.dart';
 import 'package:app_mobile/colaborador/dados/trabalho.dart';
 
@@ -164,6 +167,11 @@ final trabalhosDemo = [
     ],
   ),
 ];
+
+// Fotografias tiradas nas etapas (id do trabalho -> ficheiros) e o conteúdo de
+// cada uma (id do ficheiro -> bytes). Começam vazias.
+final fotografiasDemo = <int, List<FicheiroTrabalho>>{};
+final bytesDemo = <int, Uint8List>{};
 
 // Notificações da Ana (id 2): o administrador atribuiu-lhe estas etapas.
 // Mensagens iguais às do trigger da base de dados.

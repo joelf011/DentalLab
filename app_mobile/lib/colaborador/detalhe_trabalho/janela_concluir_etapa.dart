@@ -241,9 +241,24 @@ class _JanelaConcluirEtapaState extends State<JanelaConcluirEtapa> {
                   linhas: 3,
                 ),
                 const SizedBox(height: 4),
-                const Text(
-                  '🔒 Nota de transição: Interna — não visível à clínica.',
-                  style: TextStyle(color: CoresApp.textoSuave, fontSize: 11),
+                const Row(
+                  children: [
+                    Icon(
+                      Icons.lock_outline,
+                      size: 13,
+                      color: CoresApp.textoSuave,
+                    ),
+                    SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        'Nota de transição: Interna — não visível à clínica.',
+                        style: TextStyle(
+                          color: CoresApp.textoSuave,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 20),
 

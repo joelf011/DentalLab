@@ -49,7 +49,7 @@ void main() {
       'etapa_trabalho_id': 102,
       'etapa': 'Enceramento',
     });
-    expect(nota.eDeTransicao, isTrue);
+    expect(nota.eDeEtapa, isTrue);
     expect(nota.etapa, 'Enceramento');
   });
 
@@ -97,7 +97,7 @@ void main() {
       );
       // A lista das notas do trabalho, com a de transição marcada
       expect(find.text('NOTAS DO TRABALHO'), findsOneWidget);
-      expect(find.textContaining('Transição · Gesso'), findsOneWidget);
+      expect(find.textContaining('Etapa · Gesso'), findsOneWidget);
       expect(
         find.text('A clínica pediu um tom ligeiramente mais claro.'),
         findsOneWidget,

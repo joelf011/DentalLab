@@ -4,7 +4,10 @@ import 'package:go_router/go_router.dart';
 import 'package:app_mobile/app_go_router.dart';
 import 'package:app_mobile/autenticacao/dados/sessao.dart';
 import 'package:app_mobile/colaborador/dados/fotos_pendentes.dart';
+import 'package:app_mobile/colaborador/dados/rascunho_fotografia.dart';
 import 'package:app_mobile/colaborador/dados/servidor_colaborador.dart';
+import 'package:app_mobile/colaborador/dados/trabalho.dart';
+import 'package:app_mobile/colaborador/detalhe_trabalho/janela_nota.dart';
 import 'package:app_mobile/colaborador/inicio/pagina_inicio_colaborador.dart';
 import 'package:app_mobile/colaborador/perfil/pagina_perfil.dart';
 import 'package:app_mobile/colaborador/trabalhos/pagina_disponiveis.dart';
@@ -44,6 +47,40 @@ class _EcraColaboradorState extends State<EcraColaborador> {
     FotosPendentes.enviar();
     _futuroPorLer = _servidor.contarNotificacoesPorLer();
     _ciclo = AppLifecycleListener(onResume: _aoVoltar);
+    _retomarFotografia();
+  }
+
+  // Se o Android fechou a app com a câmara ou a galeria abertas por cima da
+  // janela "Adicionar Nota", a app arranca de novo aqui: volta a "Os Meus" ou
+  // ao detalhe do trabalho e reabre a janela com a fotografia tirada.
+  Future<void> _retomarFotografia() async {
+    final rascunho = await RascunhoFotografia.retomar(
+      utilizadorId: Sessao.atual!.id,
+    );
+    if (rascunho == null) return;
+    final fotografia = await RascunhoFotografia.fotografiaPerdida();
+    final Trabalho trabalho;
+    try {
+      trabalho = await _servidor.obterTrabalho(rascunho.trabalhoId);
+    } on Exception {
+      return;
+    }
+    if (!mounted) return;
+    if (rascunho.emOsMeus) {
+      _verOsMeus();
+    } else {
+      context.push(Rotas.detalheTrabalho, extra: trabalho);
+      // Espera que o detalhe apareça, para a janela abrir por cima dele.
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
+    await mostrarJanelaNota(
+      context,
+      trabalho,
+      emOsMeus: rascunho.emOsMeus,
+      fotografia: fotografia,
+      descricao: rascunho.descricao,
+    );
   }
 
   @override

@@ -87,17 +87,23 @@ class Trabalho {
       estadoOrdem == 'Entregue' ||
       estadoOrdem == 'Rejeitado';
 
+  // Em produção: dá para iniciar e concluir etapas. Em espera (standby) ou em
+  // prova na clínica, fica parado até o laboratório o retomar.
+  bool get estaEmProducao =>
+      estadoOrdem == 'Por iniciar' || estadoOrdem == 'Em processamento';
+
   // Disponível: a ordem está em produção e ninguém assumiu a etapa atual.
   bool get estaDisponivel {
     final etapa = etapaAtual;
-    final emProducao =
-        estadoOrdem == 'Por iniciar' || estadoOrdem == 'Em processamento';
-    return emProducao && etapa != null && etapa.responsavelId == null;
+    return estaEmProducao && etapa != null && etapa.responsavelId == null;
   }
 
-  // A etapa atual está atribuída a este colaborador.
+  // "Os Meus": a etapa atual está atribuída a este colaborador e a ordem está
+  // em produção, ou seja, falta iniciá-la ou já está a ser feita (concluir ou
+  // standby). Com a ordem em espera ou em prova não aparece: volta quando o
+  // laboratório a retomar.
   bool eDe(int colaboradorId) =>
-      !estaFechado && etapaAtual?.responsavelId == colaboradorId;
+      estaEmProducao && etapaAtual?.responsavelId == colaboradorId;
 
   // O colaborador está a executar a etapa atual (já iniciada).
   bool estaEmExecucaoPor(int colaboradorId) =>
