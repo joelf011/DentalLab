@@ -37,7 +37,6 @@ import {
   type TipoTrabalhoApi,
   type TrabalhoApi,
 } from '../../conversoes'
-import { estaDisponivel } from '../../workflow'
 import {
   DEADLINE_OPTIONS,
   matchesDeadline,
@@ -61,7 +60,6 @@ export type GrupoPainel =
   | 'perto_prazo'
   | 'concluidas'
   | 'prioritarios'
-  | 'disponiveis'
 
 const GRUPOS_PAINEL: Record<
   Exclude<GrupoPainel, ''>,
@@ -101,10 +99,6 @@ const GRUPOS_PAINEL: Record<
   concluidas: {
     texto: 'Concluídas e entregues',
     regra: (w) => ['Concluído', 'Entregue'].includes(w.estadoOrdem ?? ''),
-  },
-  disponiveis: {
-    texto: 'Com etapas disponíveis para assumir',
-    regra: estaDisponivel,
   },
 }
 
@@ -336,9 +330,7 @@ export default function Trabalhos({
           ].some((campo) => semAcentos(campo).includes(q)),
         ),
       )
-    // basta um trabalho da encomenda cumprir a regra (ex.: ter uma etapa disponível)
-    if (grupo)
-      data = data.filter((e) => e.trabalhos.some(GRUPOS_PAINEL[grupo].regra))
+    if (grupo) data = data.filter((e) => GRUPOS_PAINEL[grupo].regra(e.dados))
     if (filterStatus)
       data = data.filter((e) => e.dados.estadoOrdem === filterStatus)
     if (filterNat) data = data.filter((e) => e.dados.natureza === filterNat)

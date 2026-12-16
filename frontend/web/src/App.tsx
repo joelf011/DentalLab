@@ -15,6 +15,7 @@ import TiposTrabalho from './views/backoffice/TiposTrabalho'
 import Configuracoes, { Conta } from './views/backoffice/Configuracoes'
 import AuditLogs from './views/backoffice/AuditLogs'
 import OsMeusTrabalhos from './views/backoffice/OsMeusTrabalhos'
+import Disponiveis from './views/backoffice/Disponiveis'
 import ClinicDesktopDashboard, {
   type ClinicDesktopView,
 } from './views/backoffice/ClinicDesktopDashboard'
@@ -32,6 +33,7 @@ import { AppIcon, type IconName } from './components/icons'
 type NavSection =
   | 'dashboard'
   | 'meus'
+  | 'disponiveis'
   | 'trabalhos'
   | 'clientes'
   | 'colaboradores'
@@ -62,6 +64,13 @@ const NAV_ITEMS: NavItem[] = [
     id: 'meus',
     label: 'Os Meus Trabalhos',
     icon: 'package',
+    roles: ['colaborador'],
+    group: 'operacional',
+  },
+  {
+    id: 'disponiveis',
+    label: 'Disponíveis',
+    icon: 'inbox',
     roles: ['colaborador'],
     group: 'operacional',
   },
@@ -140,6 +149,10 @@ const PAGE_TITLES: Record<NavSection, { title: string; subtitle: string }> = {
   meus: {
     title: 'Os Meus Trabalhos',
     subtitle: 'Etapas assumidas por mim ou atribuídas a mim',
+  },
+  disponiveis: {
+    title: 'Disponíveis',
+    subtitle: 'Etapas que ainda ninguém assumiu',
   },
   trabalhos: {
     title: 'Encomendas',
@@ -516,7 +529,7 @@ const ROTAS_PERFIL = {
   colaborador: {
     prefix: '#/colaborador/',
     fallback: '#/colaborador/dashboard',
-    sections: ['dashboard', 'meus', 'trabalhos', 'conta'],
+    sections: ['dashboard', 'meus', 'disponiveis', 'trabalhos', 'conta'],
   },
   clinica: {
     prefix: '#/clinica/',
@@ -763,6 +776,9 @@ export default function App() {
             )}
             {activeSection === 'meus' && (
               <OsMeusTrabalhos user={user} onSelectWork={handleSelectWork} />
+            )}
+            {activeSection === 'disponiveis' && (
+              <Disponiveis onSelectWork={handleSelectWork} />
             )}
             {activeSection === 'trabalhos' && (
               <Trabalhos
