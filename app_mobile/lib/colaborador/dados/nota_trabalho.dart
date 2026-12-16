@@ -18,7 +18,7 @@ class NotaTrabalho {
   final int? etapaTrabalhoId; // null nas notas que não são de uma etapa
   final String? etapa; // o nome dessa etapa
 
-  bool get eDeTransicao => etapaTrabalhoId != null;
+  bool get eDeEtapa => etapaTrabalhoId != null;
 
   factory NotaTrabalho.deJson(Map<String, dynamic> json) {
     return NotaTrabalho(

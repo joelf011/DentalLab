@@ -6,7 +6,6 @@ import 'package:app_mobile/colaborador/dados/nota_trabalho.dart';
 import 'package:app_mobile/colaborador/dados/servidor_colaborador.dart';
 import 'package:app_mobile/colaborador/dados/trabalho.dart';
 import 'package:app_mobile/colaborador/detalhe_trabalho/janela_concluir_etapa.dart';
-import 'package:app_mobile/colaborador/detalhe_trabalho/janela_fotografia.dart';
 import 'package:app_mobile/colaborador/detalhe_trabalho/janela_nota.dart';
 import 'package:app_mobile/colaborador/detalhe_trabalho/janela_standby.dart';
 import 'package:app_mobile/comum/anexos.dart';
@@ -19,7 +18,8 @@ import 'package:app_mobile/comum/widgets/widget_texto_nota.dart';
 import 'package:app_mobile/configuracao.dart';
 
 // Ecrã de execução de um trabalho (colaborador): etapa ativa, etapas do
-// processo e ações (Assumir Etapa, nota, fotografia, standby, Concluir Etapa).
+// processo e ações (Assumir Etapa, nota com ou sem fotografia, standby,
+// Concluir Etapa).
 // Rota: Rotas.detalheTrabalho (extra: Trabalho).
 // Quem tem sessão: Sessao.atual!.id (para saber se pode assumir ou concluir).
 class PaginaDetalheTrabalho extends StatefulWidget {
@@ -147,14 +147,9 @@ class _PaginaDetalheTrabalhoState extends State<PaginaDetalheTrabalho> {
     }
   }
 
+  // A nota pode levar uma fotografia: a lista de notas é atualizada.
   Future<void> _adicionarNota() async {
     await mostrarJanelaNota(context, _trabalho);
-    await _carregarNotas();
-  }
-
-  // A fotografia vai com a sua nota: a lista de notas é atualizada.
-  Future<void> _adicionarFotografia() async {
-    await mostrarJanelaFotografia(context, _trabalho);
     await _carregarNotas();
   }
 
@@ -371,14 +366,6 @@ class _PaginaDetalheTrabalhoState extends State<PaginaDetalheTrabalho> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: _BotaoAcao(
-                      texto: 'Foto',
-                      icone: Icons.camera_alt,
-                      aoPressionar: _adicionarFotografia,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _BotaoAcao(
                       texto: 'Standby',
                       icone: Icons.pause_circle_outline,
                       aoPressionar: _colocarEmStandby,
@@ -431,9 +418,7 @@ class _PaginaDetalheTrabalhoState extends State<PaginaDetalheTrabalho> {
                   padding: const EdgeInsets.only(bottom: 10),
                   child: _CartaoNota(
                     nota: nota,
-                    titulo: nota.eDeTransicao
-                        ? 'Transição · ${nota.etapa}'
-                        : 'Nota',
+                    titulo: nota.eDeEtapa ? 'Etapa · ${nota.etapa}' : 'Nota',
                     ficheiros: _ficheiros,
                   ),
                 ),
@@ -585,7 +570,7 @@ class _CartaoEtapaAtiva extends StatelessWidget {
   }
 }
 
-// Botão pequeno com ícone (Nota, Foto, Standby).
+// Botão pequeno com ícone (Nota, Standby).
 class _BotaoAcao extends StatelessWidget {
   const _BotaoAcao({
     required this.texto,
@@ -611,7 +596,7 @@ class _BotaoAcao extends StatelessWidget {
   }
 }
 
-// Uma nota do trabalho: título (ex.: "Transição · Gesso"), quem escreveu, quando,
+// Uma nota do trabalho: título (ex.: "Etapa · Gesso"), quem escreveu, quando,
 // o texto e os anexos (as fotografias abrem-se na app).
 class _CartaoNota extends StatelessWidget {
   const _CartaoNota({
@@ -629,7 +614,7 @@ class _CartaoNota extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: nota.eDeTransicao ? CoresApp.douradoClaro : CoresApp.superficie,
+        color: nota.eDeEtapa ? CoresApp.douradoClaro : CoresApp.superficie,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: CoresApp.linha),
       ),
