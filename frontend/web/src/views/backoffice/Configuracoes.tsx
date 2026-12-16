@@ -167,6 +167,33 @@ function Formulario({ secao, user, onUser }: Props & { secao: Secao }) {
     </form>
   )
 }
+// A Conta do colaborador: o nome e o email só se veem (quem os muda é o Administrador);
+// a palavra-passe muda-se aqui (PUT /conta/palavra-passe).
+export function Conta(props: Props) {
+  return (
+    <div className="flex-1 overflow-y-auto p-7 space-y-6">
+      <dl className="max-w-xl space-y-3">
+        <div>
+          <dt className="text-[10px] font-mono uppercase tracking-wider text-[var(--muted)]">
+            Nome
+          </dt>
+          <dd className="text-[14px] text-[var(--ink)]">{props.user.name}</dd>
+        </div>
+        <div>
+          <dt className="text-[10px] font-mono uppercase tracking-wider text-[var(--muted)]">
+            Email
+          </dt>
+          <dd className="text-[14px] text-[var(--ink)]">{props.user.email}</dd>
+        </div>
+        <p className="text-[11px] text-[var(--muted)]">
+          Para mudar o nome ou o email, fale com o Administrador.
+        </p>
+      </dl>
+      <Formulario secao="Segurança" {...props} />
+    </div>
+  )
+}
+
 export default function Configuracoes(props: Props) {
   const [secao, setSecao] = useState<Secao>('Laboratório')
   return (

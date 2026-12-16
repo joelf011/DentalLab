@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { WorkOrder } from '../../data'
+import type { User, WorkOrder } from '../../data'
 import { DeadlineBadge, Avatar, WarningBanner } from '../../components/ui'
 import { AppIcon, type IconName } from '../../components/icons'
 import { pedido } from '../../api'
@@ -12,8 +12,12 @@ import {
   type ResumoOrdensApi,
   type TrabalhoApi,
 } from '../../conversoes'
+import { estaDisponivel } from '../../workflow'
 
 interface DashboardProps {
+  // O colaborador vê o mesmo painel, sem o que é só do Administrador
+  // (encomendas por receber, carga da equipa e registo de atividades)
+  user: User
   onSelectWork: (id: string) => void
   onNav: (section: string) => void
   // Abre as Encomendas só com as do cartão em que se clicou
@@ -38,6 +42,7 @@ const ACAO: Record<string, { icon: IconName; color: string }> = {
 }
 
 // Tudo o que o painel mostra, pedido à API ao abrir
+// (a equipa e a atividade ficam vazias para o colaborador)
 interface DadosPainel {
   resumo: ResumoOrdensApi
   trabalhos: WorkOrder[]
@@ -300,27 +305,93 @@ function StaffLoad({
   )
 }
 
+// As etapas que se podem assumir (painel do colaborador). Carregar abre o trabalho.
+function Disponiveis({
+  trabalhos,
+  onSelectWork,
+  onVerTodos,
+}: {
+  trabalhos: WorkOrder[]
+  onSelectWork: (id: string) => void
+  onVerTodos: () => void
+}) {
+  return (
+    <div className="bg-white rounded-md shadow-sm overflow-hidden">
+      <div className="flex items-center justify-between px-5 py-4 border-b border-[#E5E7EB]">
+        <h2 className="text-[13px] font-semibold text-[#1F2937] flex items-center gap-2">
+          Disponíveis para assumir
+          <span className="text-[10px] font-mono font-medium px-2 py-0.5 bg-sky-50 text-sky-800 rounded-md">
+            {trabalhos.length}
+          </span>
+        </h2>
+        {trabalhos.length > 0 && (
+          <button
+            onClick={onVerTodos}
+            className="text-[11px] text-[#64748B] hover:text-[#C9A227] transition-colors cursor-pointer"
+          >
+            Ver todos →
+          </button>
+        )}
+      </div>
+      {trabalhos.length === 0 ? (
+        <p className="px-5 py-4 text-[12px] text-[#9CA3AF]">
+          Nenhuma etapa por assumir
+        </p>
+      ) : (
+        trabalhos.slice(0, 5).map((w) => (
+          <div
+            key={w.id}
+            onClick={() => onSelectWork(w.id)}
+            title="Abrir o trabalho"
+            className="px-5 py-3.5 border-b border-[#E5E7EB] last:border-b-0 cursor-pointer hover:bg-slate-50 transition-colors"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-mono text-[#64748B]">
+                {w.ref}
+              </span>
+              {w.prazo && <DeadlineBadge prazo={w.prazo} status={w.status} />}
+            </div>
+            <p className="text-[12px] text-[#1F2937] mt-1 truncate">
+              {w.tipoName} · {w.clienteName}
+            </p>
+            <p className="text-[11px] text-[#64748B] mt-0.5 truncate">
+              Etapa: {w.etapaAtual || '—'}
+            </p>
+          </div>
+        ))
+      )}
+    </div>
+  )
+}
+
 export default function Dashboard({
+  user,
   onSelectWork,
   onNav,
   onVerEncomendas,
 }: DashboardProps) {
   const [dados, setDados] = useState<DadosPainel | null>(null)
   const [erro, setErro] = useState('')
+  const admin = user.role === 'admin'
 
   useEffect(() => {
     Promise.all([
       pedido<ResumoOrdensApi>('GET', '/ordens/resumo'),
       pedido<TrabalhoApi[]>('GET', '/trabalhos?abertos=true'),
-      pedido<ColaboradorCargaApi[]>('GET', '/colaboradores'),
+      // a carga da equipa e o registo de atividades são só do Administrador
+      admin
+        ? pedido<ColaboradorCargaApi[]>('GET', '/colaboradores')
+        : Promise.resolve([]),
       pedido<OrdemApi[]>(
         'GET',
         `/ordens?estado=${encodeURIComponent('Em espera')}`,
       ),
-      pedido<{ itens: AtividadeRecenteApi[] }>(
-        'GET',
-        '/auditoria?pagina=1&tamanho=5',
-      ),
+      admin
+        ? pedido<{ itens: AtividadeRecenteApi[] }>(
+            'GET',
+            '/auditoria?pagina=1&tamanho=5',
+          )
+        : Promise.resolve({ itens: [] }),
     ])
       .then(([resumo, trabalhos, equipa, emEspera, atividade]) =>
         setDados({
@@ -332,7 +403,7 @@ export default function Dashboard({
         }),
       )
       .catch((causa: Error) => setErro(causa.message))
-  }, [])
+  }, [admin])
 
   if (erro)
     return (
@@ -358,18 +429,23 @@ export default function Dashboard({
     (w) => w.prazo && w.estadoOrdem !== 'Em espera',
   )
   const urgentes = comPrazo.slice(0, 8)
+  const disponiveis = dados.trabalhos.filter(estaDisponivel)
 
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="p-4 md:p-7 space-y-6 max-w-[1600px]">
         {/* KPIs */}
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-          <KpiCard
-            label="Por Receber"
-            value={resumo.por_receber}
-            sub="aguardam aceitação"
-            onClick={() => onVerEncomendas('por_receber')}
-          />
+        <div
+          className={`grid grid-cols-2 gap-3 ${admin ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}
+        >
+          {admin && (
+            <KpiCard
+              label="Por Receber"
+              value={resumo.por_receber}
+              sub="aguardam aceitação"
+              onClick={() => onVerEncomendas('por_receber')}
+            />
+          )}
           <KpiCard
             label="Em Produção"
             value={resumo.em_producao}
@@ -412,10 +488,12 @@ export default function Dashboard({
           />
         )}
 
-        <StaffLoad
-          equipa={dados.equipa}
-          onOpenTeam={() => onNav('colaboradores')}
-        />
+        {admin && (
+          <StaffLoad
+            equipa={dados.equipa}
+            onOpenTeam={() => onNav('colaboradores')}
+          />
+        )}
 
         {/* Main grid */}
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
@@ -482,52 +560,62 @@ export default function Dashboard({
 
           {/* Right column */}
           <div className="space-y-4">
+            {!admin && (
+              <Disponiveis
+                trabalhos={disponiveis}
+                onSelectWork={onSelectWork}
+                onVerTodos={() => onVerEncomendas('disponiveis')}
+              />
+            )}
+
             {/* Activity feed */}
-            <div className="bg-white rounded-md shadow-sm overflow-hidden">
-              <div className="px-5 py-4 border-b border-[#E5E7EB]">
-                <h2 className="text-[13px] font-semibold text-[#1F2937]">
-                  Actividade Recente
-                </h2>
-              </div>
-              <div className="divide-y divide-[#E5E7EB]">
-                {dados.atividade.length === 0 && (
-                  <p className="px-4 py-3 text-[12px] text-[#9CA3AF]">
-                    Sem atividade registada
-                  </p>
-                )}
-                {dados.atividade.map((e) => {
-                  const acao = ACAO[e.tipo_acao] ?? {
-                    icon: 'check',
-                    color: 'text-emerald-700',
-                  }
-                  return (
-                    <div
-                      key={e.id}
-                      className="flex items-start gap-3 px-4 py-3"
-                    >
-                      <AppIcon
-                        name={acao.icon}
-                        className={`h-3.5 w-3.5 mt-0.5 ${acao.color}`}
-                      />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-[11px] text-[#1F2937] leading-snug">
-                          {e.autor ? `${e.autor}: ` : ''}
-                          {e.descricao}
-                        </p>
-                        <p className="text-[10px] text-[#6B7280] font-mono mt-0.5">
-                          {new Date(e.data_hora).toLocaleString('pt-PT', {
-                            day: '2-digit',
-                            month: '2-digit',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </p>
+            {admin && (
+              <div className="bg-white rounded-md shadow-sm overflow-hidden">
+                <div className="px-5 py-4 border-b border-[#E5E7EB]">
+                  <h2 className="text-[13px] font-semibold text-[#1F2937]">
+                    Actividade Recente
+                  </h2>
+                </div>
+                <div className="divide-y divide-[#E5E7EB]">
+                  {dados.atividade.length === 0 && (
+                    <p className="px-4 py-3 text-[12px] text-[#9CA3AF]">
+                      Sem atividade registada
+                    </p>
+                  )}
+                  {dados.atividade.map((e) => {
+                    const acao = ACAO[e.tipo_acao] ?? {
+                      icon: 'check',
+                      color: 'text-emerald-700',
+                    }
+                    return (
+                      <div
+                        key={e.id}
+                        className="flex items-start gap-3 px-4 py-3"
+                      >
+                        <AppIcon
+                          name={acao.icon}
+                          className={`h-3.5 w-3.5 mt-0.5 ${acao.color}`}
+                        />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-[11px] text-[#1F2937] leading-snug">
+                            {e.autor ? `${e.autor}: ` : ''}
+                            {e.descricao}
+                          </p>
+                          <p className="text-[10px] text-[#6B7280] font-mono mt-0.5">
+                            {new Date(e.data_hora).toLocaleString('pt-PT', {
+                              day: '2-digit',
+                              month: '2-digit',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                  )
-                })}
+                    )
+                  })}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Standby */}
             <div className="bg-white rounded-md shadow-sm overflow-hidden">

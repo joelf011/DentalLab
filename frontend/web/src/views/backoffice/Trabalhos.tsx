@@ -33,11 +33,11 @@ import {
 } from '../../estados'
 import {
   paraWorkOrder,
-  type ClienteApi,
   type OrdemApi,
   type TipoTrabalhoApi,
   type TrabalhoApi,
 } from '../../conversoes'
+import { estaDisponivel } from '../../workflow'
 import {
   DEADLINE_OPTIONS,
   matchesDeadline,
@@ -51,7 +51,7 @@ import ClinicDesktopNewOrder from './ClinicDesktopNewOrder'
 
 const PER_PAGE = 20
 
-// Os cartões do painel do Administrador abrem as Encomendas com um destes grupos.
+// Os cartões do painel abrem as Encomendas com um destes grupos.
 // As regras são as da vista vw_resumo_ordens, para os números baterem certo.
 export type GrupoPainel =
   | ''
@@ -61,6 +61,7 @@ export type GrupoPainel =
   | 'perto_prazo'
   | 'concluidas'
   | 'prioritarios'
+  | 'disponiveis'
 
 const GRUPOS_PAINEL: Record<
   Exclude<GrupoPainel, ''>,
@@ -101,11 +102,20 @@ const GRUPOS_PAINEL: Record<
     texto: 'Concluídas e entregues',
     regra: (w) => ['Concluído', 'Entregue'].includes(w.estadoOrdem ?? ''),
   },
+  disponiveis: {
+    texto: 'Com etapas disponíveis para assumir',
+    regra: estaDisponivel,
+  },
 }
+
+// Estados das encomendas que o colaborador não vê: ainda não aceites ou rejeitadas
+const SO_DO_ADMIN = ['Em avaliação', 'Rejeitado']
 
 interface Props {
   onSelectWork: (id: string) => void
-  canEdit?: boolean
+  // O Administrador vê todas as encomendas e pode criar, editar e mudar o estado.
+  // O colaborador só vê as aceites e só as pode consultar e imprimir.
+  admin?: boolean
   grupoInicial?: GrupoPainel
 }
 
@@ -200,12 +210,11 @@ function ColHeader({
 
 export default function Trabalhos({
   onSelectWork,
-  canEdit = false,
+  admin = false,
   grupoInicial = '',
 }: Props) {
   const [grupo, setGrupo] = useState<GrupoPainel>(grupoInicial)
   const [trabalhos, setTrabalhos] = useState<WorkOrder[]>([])
-  const [clientes, setClientes] = useState<ClienteApi[]>([])
   const [tipos, setTipos] = useState<TipoTrabalhoApi[]>([])
   const [loading, setLoading] = useState(true)
   const [erro, setErro] = useState('')
@@ -264,10 +273,7 @@ export default function Trabalhos({
 
   useEffect(() => {
     buscarTrabalhos()
-    // as listas dos filtros (se falharem, os filtros ficam só com "Todos")
-    pedido<ClienteApi[]>('GET', '/clientes')
-      .then(setClientes)
-      .catch(() => setClientes([]))
+    // a lista de tipos do filtro (se falhar, o filtro fica só com "Todos")
     pedido<TipoTrabalhoApi[]>('GET', '/tipos-trabalho')
       .then(setTipos)
       .catch(() => setTipos([]))
@@ -282,8 +288,31 @@ export default function Trabalhos({
     setPage(1)
   }
 
-  // os trabalhos juntos por encomenda
-  const encomendas = useMemo(() => agruparPorEncomenda(trabalhos), [trabalhos])
+  // os trabalhos juntos por encomenda (o colaborador só vê as aceites)
+  const encomendas = useMemo(
+    () =>
+      agruparPorEncomenda(
+        admin
+          ? trabalhos
+          : trabalhos.filter((w) => !SO_DO_ADMIN.includes(w.estadoOrdem ?? '')),
+      ),
+    [trabalhos, admin],
+  )
+
+  // As clínicas do filtro: as que têm encomendas na lista, por ordem alfabética
+  const clientes = useMemo(() => {
+    const porId = new Map<string, string>()
+    for (const e of encomendas)
+      porId.set(e.dados.clienteId, e.dados.clienteName)
+    return [...porId]
+      .map(([id, nome]) => ({ id, nome }))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt'))
+  }, [encomendas])
+
+  // Os estados do filtro (o colaborador não tem os das encomendas que não vê)
+  const opcoesEstado = admin
+    ? STATUS_OPTS
+    : STATUS_OPTS.filter((o) => !SO_DO_ADMIN.includes(o.value))
 
   // A pesquisa e o tipo procuram em todos os trabalhos da encomenda;
   // a natureza, o estado, o cliente e o prazo são da própria encomenda.
@@ -307,7 +336,9 @@ export default function Trabalhos({
           ].some((campo) => semAcentos(campo).includes(q)),
         ),
       )
-    if (grupo) data = data.filter((e) => GRUPOS_PAINEL[grupo].regra(e.dados))
+    // basta um trabalho da encomenda cumprir a regra (ex.: ter uma etapa disponível)
+    if (grupo)
+      data = data.filter((e) => e.trabalhos.some(GRUPOS_PAINEL[grupo].regra))
     if (filterStatus)
       data = data.filter((e) => e.dados.estadoOrdem === filterStatus)
     if (filterNat) data = data.filter((e) => e.dados.natureza === filterNat)
@@ -419,15 +450,17 @@ export default function Trabalhos({
             </span>
           )}
         </button>
-        <div className="ml-auto">
-          <Btn
-            variant="primary"
-            size="sm"
-            onClick={() => setNewOrderOpen(true)}
-          >
-            + Nova Encomenda
-          </Btn>
-        </div>
+        {admin && (
+          <div className="ml-auto">
+            <Btn
+              variant="primary"
+              size="sm"
+              onClick={() => setNewOrderOpen(true)}
+            >
+              + Nova Encomenda
+            </Btn>
+          </div>
+        )}
       </div>
 
       {/* Filters */}
@@ -441,7 +474,7 @@ export default function Trabalhos({
             }}
             className="px-3 py-1.5 bg-[var(--surface)] border border-[var(--input-line)] rounded-sm text-[12px] text-[var(--ink)] focus:border-[var(--gold-ink)] focus:outline-none"
           >
-            {STATUS_OPTS.map((o) => (
+            {opcoesEstado.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
@@ -471,7 +504,7 @@ export default function Trabalhos({
           >
             <option value="">Todos os clientes</option>
             {clientes.map((c) => (
-              <option key={c.id} value={String(c.id)}>
+              <option key={c.id} value={c.id}>
                 {c.nome}
               </option>
             ))}
@@ -631,8 +664,12 @@ export default function Trabalhos({
                       aberta={abertas.has(encomenda.id)}
                       onAlternar={() => alternar(encomenda.id)}
                       onSelectWork={onSelectWork}
-                      onEditWork={canEdit ? setEditingWork : undefined}
-                      onChangeStatus={() => setMudarEstado(encomenda.dados)}
+                      onEditWork={admin ? setEditingWork : undefined}
+                      onChangeStatus={
+                        admin
+                          ? () => setMudarEstado(encomenda.dados)
+                          : undefined
+                      }
                       onPrint={() => imprimir(encomenda.dados)}
                     />
                   ))}
@@ -646,8 +683,12 @@ export default function Trabalhos({
                       aberta={abertas.has(encomenda.id)}
                       onAlternar={() => alternar(encomenda.id)}
                       onSelectWork={onSelectWork}
-                      onEditWork={canEdit ? setEditingWork : undefined}
-                      onChangeStatus={() => setMudarEstado(encomenda.dados)}
+                      onEditWork={admin ? setEditingWork : undefined}
+                      onChangeStatus={
+                        admin
+                          ? () => setMudarEstado(encomenda.dados)
+                          : undefined
+                      }
                       onPrint={() => imprimir(encomenda.dados)}
                     />
                   ))}
@@ -706,7 +747,8 @@ interface PropsEncomenda {
   onAlternar: () => void
   onSelectWork: (id: string) => void
   onEditWork?: (work: WorkOrder) => void
-  onChangeStatus: () => void
+  // Só o Administrador muda o estado (sem esta função, o botão não aparece)
+  onChangeStatus?: () => void
   onPrint: () => void
 }
 
@@ -804,7 +846,9 @@ function EncomendaCard({
             </span>
           )}
           <div className="flex items-center gap-1 mt-2">
-            <BotaoAcao texto="Estado" onClick={onChangeStatus} />
+            {onChangeStatus && (
+              <BotaoAcao texto="Estado" onClick={onChangeStatus} />
+            )}
             <BotaoAcao texto="Imprimir" onClick={onPrint} />
           </div>
         </div>
@@ -922,7 +966,9 @@ function EncomendaRow({
           </span>
         </div>
         <div className="w-28 flex-shrink-0 flex items-center">
-          <BotaoAcao texto="Estado" onClick={onChangeStatus} />
+          {onChangeStatus && (
+            <BotaoAcao texto="Estado" onClick={onChangeStatus} />
+          )}
           <BotaoAcao texto="Imprimir" onClick={onPrint} />
         </div>
       </div>

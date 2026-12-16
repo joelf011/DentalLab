@@ -12,11 +12,9 @@ import Clientes from './views/backoffice/Clientes'
 import Colaboradores from './views/backoffice/Colaboradores'
 import Processos from './views/backoffice/Processos'
 import TiposTrabalho from './views/backoffice/TiposTrabalho'
-import Configuracoes from './views/backoffice/Configuracoes'
+import Configuracoes, { Conta } from './views/backoffice/Configuracoes'
 import AuditLogs from './views/backoffice/AuditLogs'
-import CollaboratorDashboard, {
-  type CollaboratorView,
-} from './views/backoffice/CollaboratorDashboard'
+import OsMeusTrabalhos from './views/backoffice/OsMeusTrabalhos'
 import ClinicDesktopDashboard, {
   type ClinicDesktopView,
 } from './views/backoffice/ClinicDesktopDashboard'
@@ -30,8 +28,10 @@ import { AppIcon, type IconName } from './components/icons'
 
 // ─── Nav config ───────────────────────────────────────────────────────────────
 
+// As secções do Administrador e do colaborador (o colaborador tem menos: ver NAV_ITEMS)
 type NavSection =
   | 'dashboard'
+  | 'meus'
   | 'trabalhos'
   | 'clientes'
   | 'colaboradores'
@@ -39,7 +39,8 @@ type NavSection =
   | 'tipos'
   | 'configuracoes'
   | 'atividades'
-type AppSection = NavSection | CollaboratorView | ClinicDesktopView
+  | 'conta'
+type AppSection = NavSection | ClinicDesktopView
 
 interface NavItem {
   id: AppSection
@@ -56,6 +57,13 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Dashboard',
     icon: 'layout',
     roles: ['admin', 'colaborador'],
+  },
+  {
+    id: 'meus',
+    label: 'Os Meus Trabalhos',
+    icon: 'package',
+    roles: ['colaborador'],
+    group: 'operacional',
   },
   {
     id: 'trabalhos',
@@ -106,23 +114,13 @@ const NAV_ITEMS: NavItem[] = [
     roles: ['admin'],
     group: 'configuracao',
   },
-]
-
-const COLLABORATOR_NAV_ITEMS: NavItem[] = [
-  { id: 'inicio', label: 'Início', icon: 'layout', roles: ['colaborador'] },
   {
-    id: 'disponiveis',
-    label: 'Trabalhos Disponíveis',
-    icon: 'clipboard',
+    id: 'conta',
+    label: 'Conta',
+    icon: 'user',
     roles: ['colaborador'],
+    group: 'configuracao',
   },
-  {
-    id: 'meus',
-    label: 'Os Meus Trabalhos',
-    icon: 'package',
-    roles: ['colaborador'],
-  },
-  { id: 'prazos', label: 'Prazos', icon: 'alert', roles: ['colaborador'] },
 ]
 
 const CLINIC_NAV_ITEMS: NavItem[] = [
@@ -139,6 +137,10 @@ const CLINIC_NAV_ITEMS: NavItem[] = [
 
 const PAGE_TITLES: Record<NavSection, { title: string; subtitle: string }> = {
   dashboard: { title: 'Dashboard', subtitle: 'Visão geral do laboratório' },
+  meus: {
+    title: 'Os Meus Trabalhos',
+    subtitle: 'Etapas assumidas por mim ou atribuídas a mim',
+  },
   trabalhos: {
     title: 'Encomendas',
     subtitle: 'Encomendas das clínicas e os seus trabalhos',
@@ -155,6 +157,7 @@ const PAGE_TITLES: Record<NavSection, { title: string; subtitle: string }> = {
     title: 'Registo de Atividades',
     subtitle: 'Auditoria de ações e alterações',
   },
+  conta: { title: 'Conta', subtitle: 'Os seus dados e a palavra-passe' },
 }
 
 // ─── Responsive hook ──────────────────────────────────────────────────────────
@@ -264,13 +267,11 @@ function Sidebar({
   onClose,
   onLogout,
 }: SidebarProps) {
-  const isCollaborator = user.role === 'colaborador'
   const isClinic = user.role === 'clinica'
-  const visibleItems = isCollaborator
-    ? COLLABORATOR_NAV_ITEMS
-    : isClinic
-      ? CLINIC_NAV_ITEMS
-      : NAV_ITEMS.filter((item) => item.roles.includes(user.role))
+  // O Administrador e o colaborador partilham o menu; cada um vê só as suas entradas
+  const visibleItems = isClinic
+    ? CLINIC_NAV_ITEMS
+    : NAV_ITEMS.filter((item) => item.roles.includes(user.role))
   const operacional = visibleItems.filter(
     (i) => i.id !== 'dashboard' && i.group === 'operacional',
   )
@@ -309,7 +310,7 @@ function Sidebar({
           collapsed ? 'px-2' : 'px-3'
         } py-5 space-y-1 overflow-y-auto`}
       >
-        {isCollaborator || isClinic ? (
+        {isClinic ? (
           visibleItems.map(botao)
         ) : (
           <>
@@ -514,8 +515,8 @@ const ROTAS_PERFIL = {
   },
   colaborador: {
     prefix: '#/colaborador/',
-    fallback: '#/colaborador/inicio',
-    sections: ['inicio', 'disponiveis', 'meus', 'prazos'],
+    fallback: '#/colaborador/dashboard',
+    sections: ['dashboard', 'meus', 'trabalhos', 'conta'],
   },
   clinica: {
     prefix: '#/clinica/',
@@ -573,13 +574,19 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
 
-  // Uma rota fora do perfil (ex.: um colaborador em #/admin/...) passa para o início do perfil.
+  // Uma rota fora do perfil (ex.: um colaborador em #/admin/...) ou uma secção que já não existe
+  // (ex.: #/colaborador/inicio, de antes) passa para o início do perfil.
   // O evento hashchange (acima) atualiza depois a rota.
   useEffect(() => {
     // O link de recuperação da palavra-passe abre-se mesmo com uma sessão iniciada
     if (!user || rotaParaTodos(route)) return
     const config = ROTAS_PERFIL[user.role]
-    if (!route.startsWith(config.prefix)) window.location.hash = config.fallback
+    const segmento = route.replace(config.prefix, '').split('/')[0]
+    if (
+      !route.startsWith(config.prefix) ||
+      !config.sections.some((section) => section === segmento)
+    )
+      window.location.hash = config.fallback
   }, [route, user])
 
   // Quando a rota (ou quem entrou) muda, a secção acompanha-a: #/admin/clientes → Clientes.
@@ -607,23 +614,9 @@ export default function App() {
 
   const handleLabLogin = (nextUser: User) => {
     setUser(nextUser)
-    setActiveSection(
-      nextUser.role === 'colaborador'
-        ? 'inicio'
-        : nextUser.role === 'clinica'
-          ? 'inicio'
-          : 'dashboard',
-    )
+    setActiveSection(nextUser.role === 'clinica' ? 'inicio' : 'dashboard')
     setSelectedWorkId(null)
-    navigate(
-      nextUser.role === 'admin'
-        ? '#/admin/dashboard'
-        : nextUser.role === 'clinica'
-          ? '#/clinica/inicio'
-          : nextUser.role === 'colaborador'
-            ? '#/colaborador/inicio'
-            : '#/laboratorio/dashboard',
-    )
+    navigate(ROTAS_PERFIL[nextUser.role].fallback)
   }
 
   // Terminar sessão: DELETE /sessao apaga o cookie
@@ -672,9 +665,11 @@ export default function App() {
     return <DesktopAdminGuard onLogout={handleLogout} />
   }
 
+  // O Administrador abre o trabalho nas Encomendas; o colaborador fica na secção
+  // de onde veio (ex.: Os Meus Trabalhos), para o "voltar" o levar lá
   const handleSelectWork = (id: string) => {
     setSelectedWorkId(id)
-    if (user.role !== 'colaborador') setActiveSection('trabalhos')
+    if (user.role === 'admin') setActiveSection('trabalhos')
   }
 
   const handleNav = (section: AppSection | string) => {
@@ -683,22 +678,9 @@ export default function App() {
     setActiveSection(section as AppSection)
     setSelectedWorkId(null)
     setDrawerOpen(false)
-    if (user.role === 'admin') navigate(`#/admin/${section}`)
-    if (user.role === 'clinica') navigate(`#/clinica/${section}`)
-    if (user.role === 'colaborador') navigate(`#/colaborador/${section}`)
+    navigate(`${ROTAS_PERFIL[user.role].prefix}${section}`)
   }
 
-  const collaboratorTitles: Record<CollaboratorView, string> = {
-    inicio: 'Início',
-    disponiveis: 'Trabalhos Disponíveis',
-    meus: 'Os Meus Trabalhos',
-    prazos: 'Prazos',
-  }
-  const collaboratorSection = (
-    ['inicio', 'disponiveis', 'meus', 'prazos'] as AppSection[]
-  ).includes(activeSection)
-    ? (activeSection as CollaboratorView)
-    : 'inicio'
   const clinicTitles: Record<ClinicDesktopView, string> = {
     inicio: 'Início',
     encomendas: 'Encomendas',
@@ -710,31 +692,20 @@ export default function App() {
   ).includes(activeSection)
     ? (activeSection as ClinicDesktopView)
     : 'inicio'
-  const { title, subtitle } = selectedWorkId
-    ? {
-        // O colaborador vê o nome da lista de onde veio (ex.: Os Meus Trabalhos)
-        title:
-          user.role === 'colaborador'
-            ? collaboratorTitles[collaboratorSection]
-            : 'Encomendas',
-        subtitle: 'Detalhe do trabalho',
-      }
-    : user.role === 'colaborador'
-      ? { title: collaboratorTitles[collaboratorSection], subtitle: undefined }
-      : user.role === 'clinica'
-        ? { title: clinicTitles[clinicSection], subtitle: undefined }
-        : PAGE_TITLES[activeSection as NavSection]
+  // O título da secção (num trabalho aberto, o da secção de onde se veio)
+  const tituloSecao =
+    PAGE_TITLES[activeSection as NavSection] ?? PAGE_TITLES.dashboard
+  const { title, subtitle } =
+    user.role === 'clinica'
+      ? { title: clinicTitles[clinicSection], subtitle: undefined }
+      : selectedWorkId
+        ? { title: tituloSecao.title, subtitle: 'Detalhe do trabalho' }
+        : tituloSecao
 
   const sidebarEl = (
     <Sidebar
       user={user}
-      active={
-        user.role === 'colaborador'
-          ? collaboratorSection
-          : user.role === 'clinica'
-            ? clinicSection
-            : activeSection
-      }
+      active={user.role === 'clinica' ? clinicSection : activeSection}
       onNav={handleNav}
       onLogout={handleLogout}
       collapsed={isMobileLayout ? false : sidebarCollapsed}
@@ -763,52 +734,46 @@ export default function App() {
         />
 
         {/* Views */}
-        {selectedWorkId &&
-        (activeSection === 'trabalhos' || user.role === 'colaborador') ? (
+        {user.role === 'clinica' ? (
+          <ClinicDesktopDashboard
+            user={user}
+            activeView={clinicSection}
+            toqueMenu={toqueMenu}
+            onViewChange={handleNav}
+          />
+        ) : selectedWorkId ? (
           <TrabalhoDetalhe
             workId={selectedWorkId}
             onBack={() => setSelectedWorkId(null)}
             userRole={user.role}
             currentUser={user}
-            collaboratorView={
-              user.role === 'colaborador' ? collaboratorSection : undefined
-            }
           />
         ) : (
           <>
-            {user.role === 'colaborador' ? (
-              <CollaboratorDashboard
+            {activeSection === 'dashboard' && (
+              <Dashboard
                 user={user}
-                activeView={collaboratorSection}
-                onViewChange={handleNav}
                 onSelectWork={handleSelectWork}
+                onNav={handleNav}
+                onVerEncomendas={(grupo) => {
+                  handleNav('trabalhos')
+                  setGrupoEncomendas(grupo)
+                }}
               />
-            ) : user.role === 'clinica' ? (
-              <ClinicDesktopDashboard
-                user={user}
-                activeView={clinicSection}
-                toqueMenu={toqueMenu}
-                onViewChange={handleNav}
-              />
-            ) : (
-              activeSection === 'dashboard' && (
-                <Dashboard
-                  onSelectWork={handleSelectWork}
-                  onNav={handleNav}
-                  onVerEncomendas={(grupo) => {
-                    handleNav('trabalhos')
-                    setGrupoEncomendas(grupo)
-                  }}
-                />
-              )
+            )}
+            {activeSection === 'meus' && (
+              <OsMeusTrabalhos user={user} onSelectWork={handleSelectWork} />
             )}
             {activeSection === 'trabalhos' && (
               <Trabalhos
                 key={grupoEncomendas}
                 grupoInicial={grupoEncomendas}
                 onSelectWork={handleSelectWork}
-                canEdit={user.role === 'admin'}
+                admin={user.role === 'admin'}
               />
+            )}
+            {activeSection === 'conta' && (
+              <Conta user={user} onUser={setUser} />
             )}
             {activeSection === 'clientes' && (
               <Clientes onSelectWork={handleSelectWork} />

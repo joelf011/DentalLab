@@ -30,13 +30,40 @@ export function getSequentialSteps(work: WorkOrder): StepSequence {
   return { current, next }
 }
 
+// A etapa em que o trabalho está: a primeira que ainda não foi concluída
+export function etapaAtual(work: WorkOrder): WorkOrderStep | undefined {
+  return work.steps.find((etapa) => etapa.status !== 'concluida')
+}
+
+// A ordem está em produção: as etapas podem ser assumidas e iniciadas
+export function emProducao(work: WorkOrder): boolean {
+  return (
+    work.estadoOrdem === 'Por iniciar' ||
+    work.estadoOrdem === 'Em processamento'
+  )
+}
+
+// Disponível: em produção e a etapa atual ainda não é de ninguém
+export function estaDisponivel(work: WorkOrder): boolean {
+  const etapa = etapaAtual(work)
+  return emProducao(work) && !!etapa && !etapa.collaboratorId
+}
+
+// A etapa atual é de quem entrou (assumida ou atribuída a ele)
+export function eMeu(work: WorkOrder, user: User): boolean {
+  return etapaAtual(work)?.collaboratorId === user.id
+}
+
+// Ao retomar um trabalho em espera, a ordem volta a "Em processamento"
+// se alguma etapa já começou; senão volta a "Por iniciar" (a BD só aceita estes dois).
+export function estadoAoRetomar(work: WorkOrder): string {
+  return work.steps.some((etapa) => etapa.startedAt)
+    ? 'Em processamento'
+    : 'Por iniciar'
+}
+
 // Concluir a etapa atual: o Administrador pode sempre; o colaborador, só a sua
 export function podeConcluirEtapa(work: WorkOrder, user: User): boolean {
   if (user.role === 'admin') return true
   return work.responsavelId === user.id
-}
-
-// Assumir: o trabalho não está concluído e a etapa atual não é de ninguém
-export function podeAssumirTrabalho(work: WorkOrder): boolean {
-  return work.status !== 'concluido' && !work.responsavelId
 }

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { exigirCargo } from '../../comum/acesso.ts';
+import { ESTADOS_SO_ADMINISTRADOR, exigirCargo, podeVerTrabalho } from '../../comum/acesso.ts';
 import { bd, escreverComo } from '../../comum/bd.ts';
 import { enviarErro } from '../../comum/erros.ts';
 import {
@@ -57,24 +57,26 @@ export async function rotasTrabalhos(app: FastifyInstance) {
 
   // GET /api/v1/trabalhos: os trabalhos, com as etapas (os de prazo mais próximo primeiro)
   // GET /api/v1/trabalhos?abertos=true: só os das ordens que ainda não acabaram
+  // O Colaborador não vê os das ordens "Em avaliação" nem "Rejeitado" ($2: os estados que ficam de fora).
   app.get('/trabalhos', { schema: listarTrabalhos, preHandler: laboratorio }, async (request) => {
     const { abertos } = request.query as { abertos?: boolean };
     const resultado = await bd.query(
       `SELECT * FROM vw_trabalho_producao
-       WHERE NOT $1 OR ordem_aberta
+       WHERE (NOT $1 OR ordem_aberta)
+         AND NOT (estado_ordem = ANY($2::text[]))
        ORDER BY prazo_entrega NULLS LAST, id`,
-      [abertos === true],
+      [abertos === true, request.user.cargo === 'Colaborador' ? ESTADOS_SO_ADMINISTRADOR : []],
     );
     return resultado.rows;
   });
 
-  // GET /api/v1/trabalhos/1: um trabalho, com as etapas
+  // GET /api/v1/trabalhos/1: um trabalho, com as etapas (404 se o Colaborador não o puder ver)
   app.get('/trabalhos/:id', { schema: obterTrabalho, preHandler: laboratorio }, async (request, reply) => {
     const { id } = request.params as { id: number };
-    const resultado = await bd.query('SELECT * FROM vw_trabalho_producao WHERE id = $1', [id]);
-    if (resultado.rows.length === 0) {
+    if (!(await podeVerTrabalho(request.user, id))) {
       return enviarErro(reply, 404, 'O trabalho não existe.');
     }
+    const resultado = await bd.query('SELECT * FROM vw_trabalho_producao WHERE id = $1', [id]);
     return resultado.rows[0];
   });
 
@@ -138,7 +140,8 @@ export async function rotasTrabalhos(app: FastifyInstance) {
   // Tudo é feito pelo pr_reabrir_trabalho, numa só transação: a ordem volta a "Em processamento" com o prazo novo,
   // as etapas indicadas repetem-se (etapas novas no fim do trabalho) e o motivo fica como nota interna.
   // Se o trabalho não existir, 404; se a ordem não estiver "Concluído" ou "Entregue", 409.
-  app.post('/trabalhos/:id/reabrir', { schema: reabrirTrabalho, preHandler: laboratorio }, async (request) => {
+  // Só o Administrador reabre trabalhos.
+  app.post('/trabalhos/:id/reabrir', { schema: reabrirTrabalho, preHandler: exigirCargo('Administrador') }, async (request) => {
     const { id } = request.params as { id: number };
     const dados = request.body as DadosReabertura;
     await escreverComo(request.user.id, 'CALL pr_reabrir_trabalho($1, $2, $3, $4, $5)', [
