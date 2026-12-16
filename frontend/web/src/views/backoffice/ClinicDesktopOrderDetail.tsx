@@ -20,7 +20,7 @@ type DetailTab =
 
 interface ClinicDesktopOrderDetailProps {
   orderId: string // id da ordem de trabalho
-  utilizadorId: string // quem tem sessão: pode apagar os ficheiros que enviou
+  utilizadorId: string // quem tem sessão: pode apagar os ficheiros e as mensagens que enviou
   onBack: () => void
 }
 
@@ -451,6 +451,7 @@ export default function ClinicDesktopOrderDetail({
                 ordemId={order.id}
                 lado="clinica"
                 onFicheirosMudaram={() => setVersao((v) => v + 1)}
+                quemSou={{ id: utilizadorId, admin: false }}
               />
             </div>
           )}

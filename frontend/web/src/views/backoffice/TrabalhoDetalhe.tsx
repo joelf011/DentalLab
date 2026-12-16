@@ -648,10 +648,12 @@ function NotesSection({
   trabalhoId,
   ordemId,
   userRole,
+  quemSou,
 }: {
   trabalhoId: string
   ordemId: number
   userRole: UserRole
+  quemSou: { id: string; admin: boolean }
 }) {
   const [tab, setTab] = useState<'clinica' | 'interna'>('clinica')
   // Os dois separadores ficam carregados (só um à vista), para mostrarem o número de notas
@@ -702,6 +704,7 @@ function NotesSection({
           ordemId={ordemId}
           lado="laboratorio"
           onTotal={setTotalClinica}
+          quemSou={quemSou}
         />
       </div>
       <div className={tab === 'interna' ? '' : 'hidden'}>
@@ -709,6 +712,7 @@ function NotesSection({
           trabalhoId={trabalhoId}
           podeEscrever={userRole === 'admin' || userRole === 'colaborador'}
           onTotal={setTotalInternas}
+          quemSou={quemSou}
         />
       </div>
     </div>
@@ -721,10 +725,12 @@ function NotasInternas({
   trabalhoId,
   podeEscrever,
   onTotal,
+  quemSou,
 }: {
   trabalhoId: string
   podeEscrever: boolean
   onTotal: (total: number) => void
+  quemSou: { id: string; admin: boolean }
 }) {
   const [notas, setNotas] = useState<ComentarioApi[]>([])
   const [ficheiros, setFicheiros] = useState<FicheiroApi[]>([])
@@ -761,16 +767,27 @@ function NotasInternas({
 
   // Primeiro os anexos (POST /trabalhos/:id/ficheiros), depois a nota com os nomes dos que foram
   async function guardar(texto: string, anexos: File[]) {
-    const { enviados, erros } = await enviarAnexos(
+    const { enviados, ids, erros } = await enviarAnexos(
       `/trabalhos/${trabalhoId}/ficheiros`,
       anexos,
     )
     const conteudo = textoComAnexos(texto, enviados)
     if (conteudo)
-      await pedido('POST', `/trabalhos/${trabalhoId}/notas`, { conteudo })
+      await pedido('POST', `/trabalhos/${trabalhoId}/notas`, {
+        conteudo,
+        ficheiros: ids,
+      })
     setVersao((v) => v + 1)
     return erros
   }
+
+  // Apaga a nota e os seus anexos (DELETE /comentarios/:id): quem a escreveu, ou o Administrador
+  async function apagar(nota: ComentarioApi) {
+    await pedido('DELETE', `/comentarios/${nota.id}`)
+    setVersao((v) => v + 1)
+  }
+  const podeApagar = (nota: ComentarioApi) =>
+    quemSou.admin || String(nota.utilizador_id) === quemSou.id
 
   return (
     <section className="space-y-4">
@@ -787,6 +804,8 @@ function NotasInternas({
         {notas.map((nota) => (
           <CartaoNota
             key={nota.id}
+            notaId={nota.id}
+            onApagar={podeApagar(nota) ? () => apagar(nota) : undefined}
             etiqueta={nota.etapa ? `Transição · ${nota.etapa}` : undefined}
             autor={nota.autor}
             data={nota.data_criacao}
@@ -1209,6 +1228,10 @@ export default function TrabalhoDetalhe({
                   trabalhoId={work.id}
                   ordemId={Number(work.ordemId)}
                   userRole={userRole}
+                  quemSou={{
+                    id: currentUser.id,
+                    admin: userRole === 'admin',
+                  }}
                 />
               </div>
             )}

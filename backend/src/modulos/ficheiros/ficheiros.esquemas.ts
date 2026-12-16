@@ -21,8 +21,15 @@ export const esquemaFicheiro = {
     carregado_por_id: { type: 'integer' },
     carregado_por: { type: 'string' },
     data_carregamento: { type: 'string', format: 'date-time' },
+    comentario_id: {
+      type: ['integer', 'null'],
+      description: 'Anexo de uma nota: o id da nota (apaga-se com ela, DELETE /comentarios/:id). null: ficheiro solto.',
+    },
   },
-  required: ['id', 'ordem_trabalho_id', 'trabalho_id', 'tipo', 'nome', 'carregado_por_id', 'carregado_por', 'data_carregamento'],
+  required: [
+    'id', 'ordem_trabalho_id', 'trabalho_id', 'tipo', 'nome', 'carregado_por_id', 'carregado_por', 'data_carregamento',
+    'comentario_id',
+  ],
 };
 
 // ?tipo=... no envio
@@ -116,10 +123,11 @@ export const apagarFicheiroEsquema = {
   summary: 'Apagar um ficheiro',
   description:
     'Pode apagar quem enviou o ficheiro, ou o Administrador. Na BD fica marcado como eliminado e deixa de ' +
-    'aparecer nas listas; o conteúdo sai do armazenamento.',
+    'aparecer nas listas; o conteúdo sai do armazenamento. O anexo de uma nota não se apaga sozinho (409): ' +
+    'apaga-se com a nota (DELETE /comentarios/:id).',
   params: paramId,
   response: {
     204: respostaSemConteudo,
-    ...respostasErro(400, 401, 403, 404),
+    ...respostasErro(400, 401, 403, 404, 409),
   },
 };

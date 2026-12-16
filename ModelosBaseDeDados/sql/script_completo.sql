@@ -271,6 +271,9 @@ CREATE TABLE ficheiro (
     localizacao        TEXT         NOT NULL,
     data_carregamento  TIMESTAMPTZ  NOT NULL DEFAULT now(),
     eliminado_em       TIMESTAMPTZ,
+    -- anexo de uma nota: a nota com que o ficheiro foi enviado (NULL: ficheiro solto).
+    -- A chave estrangeira está depois da tabela comentario (que é criada a seguir).
+    comentario_id      BIGINT,
     CONSTRAINT ck_ficheiro_associacao CHECK (num_nonnulls(ordem_trabalho_id, trabalho_id) = 1)
 );
 
@@ -298,6 +301,10 @@ CREATE INDEX ix_comentario_ordem      ON comentario (ordem_trabalho_id);
 CREATE INDEX ix_comentario_trabalho   ON comentario (trabalho_id);
 CREATE INDEX ix_comentario_utilizador ON comentario (utilizador_id);
 CREATE INDEX ix_comentario_etapa      ON comentario (etapa_trabalho_id);
+
+-- ficheiro.comentario_id: só agora, porque a tabela comentario é criada depois da ficheiro
+ALTER TABLE ficheiro ADD CONSTRAINT fk_ficheiro_comentario FOREIGN KEY (comentario_id) REFERENCES comentario (id);
+CREATE INDEX ix_ficheiro_comentario ON ficheiro (comentario_id);
 
 -- Notificações dentro do sistema (sininho), não push
 CREATE TABLE notificacao (
@@ -707,7 +714,9 @@ SELECT f.id, f.ordem_trabalho_id, f.trabalho_id,
        f.nome, f.localizacao,
        f.carregado_por AS carregado_por_id,
        u.nome AS carregado_por,
-       f.data_carregamento
+       f.data_carregamento,
+       -- no fim (atualização 15): a nota de que o ficheiro é anexo (NULL: ficheiro solto)
+       f.comentario_id
 FROM ficheiro f
 JOIN tipo_ficheiro tf ON tf.id = f.tipo_ficheiro_id
 JOIN utilizador u     ON u.id = f.carregado_por
@@ -1991,9 +2000,12 @@ $BODY$;
 
 -- Comentário de uma ordem (p_ordem_trabalho_id: a clínica vê-o) ou de um trabalho
 -- (p_trabalho_id: nota interna do laboratório). Indica-se um dos dois, nunca os dois.
--- Em UPDATE só muda o conteúdo (o trigger preenche data_edicao). DELETE é lógico: preenche eliminado_em.
+-- Em UPDATE só muda o conteúdo (o trigger preenche data_edicao). DELETE é lógico: preenche eliminado_em,
+-- e os anexos da nota (ficheiro.comentario_id) são eliminados com ela.
 -- p_etapa_trabalho_id (só com p_trabalho_id): nota de transição da etapa concluída (pr_concluir_etapa).
+-- p_ficheiros (em CREATE): os ids dos anexos, já enviados pela mesma pessoa para a mesma ordem ou trabalho.
 DROP FUNCTION IF EXISTS public.fn_comentario_crud(character varying, bigint, bigint, bigint, bigint, text);
+DROP FUNCTION IF EXISTS public.fn_comentario_crud(character varying, bigint, bigint, bigint, bigint, text, bigint);
 
 CREATE OR REPLACE FUNCTION public.fn_comentario_crud(
     p_operacao          character varying,
@@ -2002,7 +2014,8 @@ CREATE OR REPLACE FUNCTION public.fn_comentario_crud(
     p_trabalho_id       bigint  DEFAULT NULL,
     p_utilizador_id     bigint  DEFAULT NULL,
     p_conteudo          text    DEFAULT NULL,
-    p_etapa_trabalho_id bigint  DEFAULT NULL)
+    p_etapa_trabalho_id bigint  DEFAULT NULL,
+    p_ficheiros         bigint[] DEFAULT NULL)
 RETURNS bigint
 LANGUAGE 'plpgsql'
 AS $BODY$
@@ -2054,10 +2067,27 @@ BEGIN
             END IF;
         END IF;
 
+        -- os anexos: enviados por quem escreve, para a mesma ordem ou trabalho, e ainda de nenhuma nota
+        IF cardinality(p_ficheiros) > 0 THEN
+            SELECT count(*) INTO n FROM ficheiro
+            WHERE id IN (SELECT DISTINCT unnest(p_ficheiros))
+              AND eliminado_em IS NULL AND comentario_id IS NULL
+              AND carregado_por = p_utilizador_id
+              AND ordem_trabalho_id IS NOT DISTINCT FROM p_ordem_trabalho_id
+              AND trabalho_id IS NOT DISTINCT FROM p_trabalho_id;
+            IF n <> (SELECT count(DISTINCT f) FROM unnest(p_ficheiros) AS f) THEN
+                RAISE EXCEPTION 'Os anexos têm de ser ficheiros enviados por quem escreve, para a mesma encomenda ou trabalho';
+            END IF;
+        END IF;
+
         -- ordem ou trabalho, nunca os dois (regra ck_comentario_associacao da tabela)
         INSERT INTO comentario(ordem_trabalho_id, trabalho_id, utilizador_id, conteudo, etapa_trabalho_id)
         VALUES (p_ordem_trabalho_id, p_trabalho_id, p_utilizador_id, p_conteudo, p_etapa_trabalho_id)
         RETURNING id INTO v_id;
+
+        IF cardinality(p_ficheiros) > 0 THEN
+            UPDATE ficheiro SET comentario_id = v_id WHERE id = ANY (p_ficheiros);
+        END IF;
 
     ELSIF v_operacao = 'UPDATE' THEN
         UPDATE comentario SET conteudo = COALESCE(p_conteudo, conteudo) WHERE id = p_id;
@@ -2065,6 +2095,8 @@ BEGIN
 
     ELSIF v_operacao = 'DELETE' THEN
         UPDATE comentario SET eliminado_em = now() WHERE id = p_id;
+        -- os anexos da nota saem com ela
+        UPDATE ficheiro SET eliminado_em = now() WHERE comentario_id = p_id AND eliminado_em IS NULL;
         v_id := p_id;
 
     ELSE
@@ -2079,6 +2111,7 @@ $BODY$;
 -- Ficheiro de uma ordem (a clínica vê-o) ou de um trabalho (interno do laboratório).
 -- O ficheiro em si fica guardado pela API; aqui guarda-se o nome original e a localizacao.
 -- Só tem CREATE e DELETE (lógico: preenche eliminado_em).
+-- O anexo de uma nota não se apaga sozinho: apaga-se com a nota (fn_comentario_crud DELETE).
 CREATE OR REPLACE FUNCTION public.fn_ficheiro_crud(
     p_operacao          character varying,
     p_id                bigint,
@@ -2134,6 +2167,11 @@ BEGIN
         IF n = 0 THEN
             RAISE EXCEPTION 'O ficheiro % não existe', p_id
                 USING ERRCODE = 'no_data_found';
+        END IF;
+        SELECT count(*) INTO n FROM ficheiro WHERE id = p_id AND comentario_id IS NOT NULL;
+        IF n > 0 THEN
+            RAISE EXCEPTION 'Este ficheiro é anexo de uma nota: apaga-se com a nota, na aba Notas'
+                USING ERRCODE = 'object_not_in_prerequisite_state';
         END IF;
         UPDATE ficheiro SET eliminado_em = now() WHERE id = p_id;
         v_id := p_id;

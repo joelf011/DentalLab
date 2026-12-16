@@ -1,4 +1,4 @@
-import { paramId, resposta, respostasErro } from '../../comum/esquemas.ts';
+import { paramId, resposta, respostaSemConteudo, respostasErro } from '../../comum/esquemas.ts';
 
 // Esquemas das rotas dos comentários (ver comum/esquemas.ts)
 
@@ -37,6 +37,14 @@ const corpoComentario = {
   type: 'object',
   properties: {
     conteudo: { type: 'string', minLength: 1, maxLength: 5000 },
+    ficheiros: {
+      type: 'array',
+      items: { type: 'integer', minimum: 1 },
+      maxItems: 20,
+      description:
+        'Os anexos: ids de ficheiros acabados de enviar (POST .../ficheiros) por quem escreve, na mesma ordem ' +
+        'ou trabalho. Ficam ligados à nota e apagam-se com ela.',
+    },
   },
   required: ['conteudo'],
   additionalProperties: false,
@@ -69,6 +77,21 @@ export const criarComentarioOrdem = {
   response: {
     201: comentarioCriado,
     ...respostasErro(400, 401, 404),
+  },
+};
+
+// DELETE /api/v1/comentarios/:id
+export const apagarComentario = {
+  tags: etiqueta,
+  operationId: 'apagarComentario',
+  summary: 'Apagar uma mensagem ou nota',
+  description:
+    'Pode apagar quem a escreveu, ou o Administrador. Os anexos da nota são apagados com ela ' +
+    '(na BD ficam marcados como eliminados; o conteúdo sai do armazenamento).',
+  params: paramId,
+  response: {
+    204: respostaSemConteudo,
+    ...respostasErro(400, 401, 403, 404),
   },
 };
 

@@ -75,13 +75,34 @@ export function EscolherAnexos({
   )
 }
 
+// O ficheiro de um anexo: o que está ligado à nota com esse nome; nas notas antigas (sem ligação),
+// o ficheiro solto mais recente com esse nome
+function ficheiroDoAnexo(
+  ficheiros: FicheiroApi[],
+  nome: string,
+  notaId?: number,
+) {
+  const ligado = ficheiros.find(
+    (f) =>
+      notaId !== undefined && f.comentario_id === notaId && f.nome === nome,
+  )
+  return (
+    ligado ??
+    [...ficheiros]
+      .reverse()
+      .find((f) => f.comentario_id === null && f.nome === nome)
+  )
+}
+
 // O texto de uma nota: as linhas "Anexo: nome" passam a links para descarregar o ficheiro
 export function TextoDaNota({
   texto,
   ficheiros,
+  notaId,
 }: {
   texto: string
   ficheiros: FicheiroApi[]
+  notaId?: number
 }) {
   const linhas = texto.split('\n')
   const corpo = linhas.filter((l) => !l.startsWith(MARCA)).join('\n')
@@ -98,10 +119,7 @@ export function TextoDaNota({
       {anexos.length > 0 && (
         <ul className="mt-2 space-y-1">
           {anexos.map((nome, i) => {
-            // Se houver vários com o mesmo nome, fica o mais recente
-            const ficheiro = [...ficheiros]
-              .reverse()
-              .find((f) => f.nome === nome)
+            const ficheiro = ficheiroDoAnexo(ficheiros, nome, notaId)
             return (
               <li key={`${nome}-${i}`} className="text-[12px]">
                 {ficheiro ? (
@@ -128,8 +146,14 @@ export function TextoDaNota({
   )
 }
 
-// Uma lista de ficheiros com o link para descarregar.
-// Com quemSou e onApagado, mostra também "Apagar" nos ficheiros que essa pessoa enviou
+// Os botões só com ícone (Descarregar, Apagar): quadrados, com fundo ao passar o rato
+const BOTAO_ICONE =
+  'inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-[var(--paper)] focus-visible:outline-2 focus-visible:outline-[var(--gold)]'
+
+// Uma lista de ficheiros, em dois grupos:
+// - os ficheiros soltos (enviados na aba Ficheiros ou com a encomenda): Descarregar e Apagar;
+// - os anexos das notas: só Descarregar, porque se apagam com a nota (na aba Notas).
+// Com quemSou e onApagado, mostra Apagar nos ficheiros que essa pessoa enviou
 // (o Administrador pode apagar todos): DELETE /ficheiros/:id, depois de confirmar.
 export function ListaFicheiros({
   ficheiros,
@@ -144,8 +168,11 @@ export function ListaFicheiros({
 }) {
   const [aApagar, setAApagar] = useState<FicheiroApi | null>(null)
   const [erro, setErro] = useState('')
+  const soltos = ficheiros.filter((f) => f.comentario_id === null)
+  const dasNotas = ficheiros.filter((f) => f.comentario_id !== null)
   const podeApagar = (ficheiro: FicheiroApi) =>
     Boolean(quemSou && onApagado) &&
+    ficheiro.comentario_id === null &&
     (quemSou!.admin || String(ficheiro.carregado_por_id) === quemSou!.id)
 
   async function apagar(ficheiro: FicheiroApi) {
@@ -159,6 +186,58 @@ export function ListaFicheiros({
         causa instanceof Error ? causa.message : 'Não foi possível apagar.',
       )
     }
+  }
+
+  // Uma linha: o nome, o tipo, quem enviou e quando, e os ícones
+  function linha(ficheiro: FicheiroApi) {
+    return (
+      <li
+        key={ficheiro.id}
+        className="flex items-center justify-between gap-3 py-2.5"
+      >
+        <div className="min-w-0">
+          <p className="text-[13px] text-[var(--ink)] truncate">
+            {ficheiro.nome}
+          </p>
+          <p className="text-[11px] text-[var(--muted)]">
+            {ficheiro.tipo} · {ficheiro.carregado_por} ·{' '}
+            {new Date(ficheiro.data_carregamento).toLocaleString('pt-PT', {
+              day: '2-digit',
+              month: '2-digit',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+            })}
+          </p>
+        </div>
+        <div className="flex flex-shrink-0 items-center gap-1">
+          <a
+            href={enderecoFicheiro(ficheiro.id)}
+            download={ficheiro.nome}
+            aria-label={`Descarregar ${ficheiro.nome}`}
+            title="Descarregar"
+            className={`${BOTAO_ICONE} text-[var(--gold-ink)]`}
+          >
+            <AppIcon name="download" className="h-4 w-4" />
+          </a>
+          {podeApagar(ficheiro) && (
+            <button
+              type="button"
+              aria-label={`Apagar ${ficheiro.nome}`}
+              title="Apagar ficheiro"
+              onClick={() => setAApagar(ficheiro)}
+              className={`${BOTAO_ICONE} text-red-700`}
+            >
+              <AppIcon name="trash" className="h-4 w-4" />
+            </button>
+          )}
+          {/* Sem Apagar: o espaço fica vazio, para os ícones ficarem em coluna */}
+          {quemSou && onApagado && !podeApagar(ficheiro) && (
+            <span className="h-8 w-8" aria-hidden="true" />
+          )}
+        </div>
+      </li>
+    )
   }
 
   if (!ficheiros.length)
@@ -180,48 +259,22 @@ export function ListaFicheiros({
           {erro}
         </p>
       )}
-      <ul className="divide-y divide-[var(--line)]">
-        {ficheiros.map((ficheiro) => (
-          <li
-            key={ficheiro.id}
-            className="flex items-center justify-between gap-3 py-2.5"
-          >
-            <div className="min-w-0">
-              <p className="text-[13px] text-[var(--ink)] truncate">
-                {ficheiro.nome}
-              </p>
-              <p className="text-[11px] text-[var(--muted)]">
-                {ficheiro.tipo} · {ficheiro.carregado_por} ·{' '}
-                {new Date(ficheiro.data_carregamento).toLocaleString('pt-PT', {
-                  day: '2-digit',
-                  month: '2-digit',
-                  year: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-              </p>
-            </div>
-            <div className="flex flex-shrink-0 items-center gap-4">
-              <a
-                href={enderecoFicheiro(ficheiro.id)}
-                download={ficheiro.nome}
-                className="text-[12px] font-semibold text-[var(--gold-ink)] hover:underline"
-              >
-                Descarregar
-              </a>
-              {podeApagar(ficheiro) && (
-                <button
-                  type="button"
-                  onClick={() => setAApagar(ficheiro)}
-                  className="text-[12px] font-semibold text-red-700 hover:underline"
-                >
-                  Apagar
-                </button>
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
+      {soltos.length > 0 && (
+        <ul className="divide-y divide-[var(--line)]">{soltos.map(linha)}</ul>
+      )}
+      {dasNotas.length > 0 && (
+        <div className={soltos.length > 0 ? 'mt-4' : ''}>
+          <p className="text-[12px] font-semibold text-[var(--ink)]">
+            Anexos das notas
+          </p>
+          <p className="text-[11px] text-[var(--muted)]">
+            Apagam-se com a nota, na aba Notas.
+          </p>
+          <ul className="divide-y divide-[var(--line)]">
+            {dasNotas.map(linha)}
+          </ul>
+        </div>
+      )}
     </>
   )
 }
