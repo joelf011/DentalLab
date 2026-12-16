@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:app_mobile/colaborador/dados/servidor_colaborador.dart';
 import 'package:app_mobile/colaborador/dados/trabalho.dart';
 import 'package:app_mobile/colaborador/detalhe_trabalho/widget_cabecalho_janela.dart';
+import 'package:app_mobile/comum/tema/cores_app.dart';
 import 'package:app_mobile/comum/validacoes.dart';
 import 'package:app_mobile/comum/widgets/widget_campo_texto.dart';
 
@@ -31,6 +32,7 @@ class _JanelaNotaState extends State<JanelaNota> {
   final _formulario = GlobalKey<FormState>();
   late TextEditingController _controladorNota;
   bool _aGuardar = false;
+  String? _erro; // a mensagem da API, se não for possível guardar
 
   @override
   void initState() {
@@ -52,11 +54,22 @@ class _JanelaNotaState extends State<JanelaNota> {
     if (!_formulario.currentState!.validate()) return;
     setState(() {
       _aGuardar = true;
+      _erro = null;
     });
-    await _servidor.adicionarNota(
-      widget.trabalho.id,
-      _controladorNota.text.trim(),
-    );
+    try {
+      await _servidor.adicionarNota(
+        widget.trabalho.id,
+        _controladorNota.text.trim(),
+      );
+    } on Exception catch (erro) {
+      // Ex.: sem ligação: a nota continua escrita para tentar outra vez
+      if (!mounted) return;
+      setState(() {
+        _aGuardar = false;
+        _erro = erro.toString().replaceFirst('Exception: ', '');
+      });
+      return;
+    }
     if (!mounted) return;
     final mensageiro = ScaffoldMessenger.of(context);
     Navigator.pop(context);
@@ -88,6 +101,10 @@ class _JanelaNotaState extends State<JanelaNota> {
                   linhas: 4,
                   validador: validarObrigatorio,
                 ),
+                if (_erro != null) ...[
+                  const SizedBox(height: 16),
+                  Text(_erro!, style: const TextStyle(color: CoresApp.erro)),
+                ],
                 const SizedBox(height: 24),
                 Row(
                   children: [
