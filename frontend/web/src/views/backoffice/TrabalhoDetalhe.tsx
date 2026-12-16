@@ -46,7 +46,12 @@ import {
   LoadingState,
 } from '../../components/ui'
 import StepCompletion from '../../components/StepCompletion'
-import { podeAssumirTrabalho, podeConcluirEtapa } from '../../workflow'
+import {
+  emProducao,
+  estadoAoRetomar,
+  etapaAtual,
+  podeConcluirEtapa,
+} from '../../workflow'
 import EditWorkModal from '../../components/EditWorkModal'
 
 // ─── Odontogram ───────────────────────────────────────────────────────────────
@@ -974,7 +979,6 @@ interface Props {
   onBack: () => void
   userRole: UserRole
   currentUser: User
-  collaboratorView?: 'inicio' | 'disponiveis' | 'meus' | 'prazos'
 }
 
 export default function TrabalhoDetalhe({
@@ -982,7 +986,6 @@ export default function TrabalhoDetalhe({
   onBack,
   userRole,
   currentUser,
-  collaboratorView,
 }: Props) {
   const [real, setReal] = useState<WorkOrder>()
   const [erroReal, setErroReal] = useState('')
@@ -1044,6 +1047,8 @@ export default function TrabalhoDetalhe({
     'accept' | 'assume' | 'complete' | 'reopen' | 'edit' | null
   >(null)
   const [standbyWarningDismissed, setStandbyWarningDismissed] = useState(false)
+  // true enquanto se espera pela API ao iniciar ou retomar (evita o duplo clique)
+  const [aEnviar, setAEnviar] = useState(false)
   const { show, ToastEl } = useToast()
 
   // Enquanto carrega, mostra "A carregar..." (o ErrorState tem sempre o título "Erro ao carregar")
@@ -1054,12 +1059,68 @@ export default function TrabalhoDetalhe({
   const days = work.diasParaPrazo ?? 0
   const isLate = Boolean(work.prazo) && work.status !== 'concluido' && days < 0
   const isInternalManager = userRole === 'admin'
+  // O colaborador segue as mesmas regras da app:
+  // - Assumir: a etapa atual ainda não é de ninguém;
+  // - Iniciar: a etapa atual foi-lhe atribuída mas ainda não começou;
+  // - Concluir: a etapa atual é dele e já começou.
+  const etapa = etapaAtual(work)
+  const colaborador = userRole === 'colaborador'
   const collaboratorCanAssume =
-    userRole === 'colaborador' &&
-    collaboratorView === 'disponiveis' &&
-    podeAssumirTrabalho(work)
+    colaborador && emProducao(work) && !!etapa && !etapa.collaboratorId
+  const collaboratorCanStart =
+    colaborador &&
+    emProducao(work) &&
+    etapa?.collaboratorId === currentUser.id &&
+    !etapa.startedAt
   const collaboratorCanComplete =
-    userRole === 'colaborador' && podeConcluirEtapa(work, currentUser)
+    colaborador &&
+    work.estadoOrdem === 'Em processamento' &&
+    !!etapa?.startedAt &&
+    podeConcluirEtapa(work, currentUser)
+  // Retomar um trabalho em espera: o Administrador e o colaborador
+  const podeRetomar = work.estadoOrdem === 'Em espera'
+
+  // Iniciar a etapa atribuída: POST /etapas-trabalho/:id/assumir (fica iniciada por quem pede)
+  const iniciar = async () => {
+    if (!etapa || aEnviar) return
+    setAEnviar(true)
+    try {
+      await pedido('POST', `/etapas-trabalho/${etapa.id}/assumir`)
+      recarregar()
+      show('Etapa iniciada')
+    } catch (causa) {
+      show(
+        causa instanceof Error
+          ? causa.message
+          : 'Não foi possível iniciar a etapa.',
+        'error',
+      )
+    } finally {
+      setAEnviar(false)
+    }
+  }
+
+  // Retomar: a ordem sai de "Em espera" (POST /ordens/:id/estado)
+  const retomar = async () => {
+    if (aEnviar) return
+    setAEnviar(true)
+    try {
+      await pedido('POST', `/ordens/${work.ordemId}/estado`, {
+        estado: estadoAoRetomar(work),
+      })
+      recarregar()
+      show('Trabalho retomado')
+    } catch (causa) {
+      show(
+        causa instanceof Error
+          ? causa.message
+          : 'Não foi possível retomar o trabalho.',
+        'error',
+      )
+    } finally {
+      setAEnviar(false)
+    }
+  }
 
   const tabs = [
     { id: 'processo', label: 'Processo' },
@@ -1077,19 +1138,17 @@ export default function TrabalhoDetalhe({
     <div className="flex-1 flex flex-col overflow-hidden">
       {ToastEl}
 
-      {userRole !== 'colaborador' && isLate && (
+      {isLate && (
         <WarningBanner
           message={`Prazo excedido em ${Math.abs(days)} dias — este trabalho necessita de atenção imediata.`}
         />
       )}
-      {userRole !== 'colaborador' &&
-        work.status === 'em_standby' &&
-        !standbyWarningDismissed && (
-          <WarningBanner
-            message="Trabalho em standby — aguarda resolução antes de continuar a produção."
-            onDismiss={() => setStandbyWarningDismissed(true)}
-          />
-        )}
+      {work.status === 'em_standby' && !standbyWarningDismissed && (
+        <WarningBanner
+          message="Trabalho em standby — aguarda resolução antes de continuar a produção."
+          onDismiss={() => setStandbyWarningDismissed(true)}
+        />
+      )}
 
       <div
         className={`flex-shrink-0 border-b ${
@@ -1150,12 +1209,32 @@ export default function TrabalhoDetalhe({
                   </Btn>
                 </>
               )}
-            {collaboratorCanAssume && work.status !== 'concluido' && (
+            {podeRetomar && (
+              <Btn
+                size="sm"
+                variant="primary"
+                onClick={retomar}
+                disabled={aEnviar}
+              >
+                Retomar
+              </Btn>
+            )}
+            {collaboratorCanAssume && (
               <Btn size="sm" onClick={() => setModal('assume')}>
                 Assumir Etapa
               </Btn>
             )}
-            {collaboratorCanComplete && work.status !== 'concluido' && (
+            {collaboratorCanStart && (
+              <Btn
+                size="sm"
+                variant="primary"
+                onClick={iniciar}
+                disabled={aEnviar}
+              >
+                Iniciar Etapa
+              </Btn>
+            )}
+            {collaboratorCanComplete && (
               <Btn size="sm" onClick={() => setModal('complete')}>
                 Concluir Etapa
               </Btn>
