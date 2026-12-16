@@ -3,6 +3,7 @@ import type { User, WorkOrder } from '../../data'
 import { pedido } from '../../api'
 import { paraWorkOrder, type TrabalhoApi } from '../../conversoes'
 import {
+  Btn,
   DeadlineBadge,
   ErrorState,
   NatureBadge,
@@ -25,38 +26,73 @@ interface Props {
   onSelectWork: (id: string) => void
 }
 
-// Referência, estado, descrição, natureza, clínica e etapa (igual em todos os cartões)
-function Cabecalho({
+// O cartão de um trabalho: carregar em qualquer sítio abre o trabalho.
+// À esquerda: referência, estado, descrição, natureza, clínica e etapa; à direita: prazo e botões.
+// Os botões (children) não abrem o trabalho: o clique neles não passa para o cartão.
+// O trabalho em curso tem uma barra verde à esquerda.
+function Cartao({
   work,
   selo,
-  corEtapa = 'text-[#64748B]',
+  emCurso = false,
   onSelect,
+  children,
 }: {
   work: WorkOrder
   selo: React.ReactNode
-  corEtapa?: string
+  emCurso?: boolean
   onSelect: () => void
+  children?: React.ReactNode
 }) {
   return (
-    <div className="flex-1 min-w-[260px]">
-      <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-        <span className="text-[10px] font-mono text-[#64748B]">{work.ref}</span>
-        {selo}
+    <div
+      onClick={onSelect}
+      title="Abrir o trabalho"
+      className={`group flex items-center gap-4 flex-wrap bg-[var(--surface)] border border-[var(--line)] rounded-xl px-5 py-4 cursor-pointer hover:shadow-sm hover:border-[#C9A227]/40 transition-all ${
+        emCurso ? 'border-l-4 border-l-emerald-500' : ''
+      }`}
+    >
+      <div className="flex-1 min-w-[240px]">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-[10px] font-mono text-[var(--muted)]">
+            {work.ref}
+          </span>
+          {selo}
+        </div>
+        {/* Também é um botão, para se poder abrir o trabalho com o teclado */}
+        <button
+          onClick={(event) => {
+            event.stopPropagation()
+            onSelect()
+          }}
+          className="mt-1.5 block max-w-full truncate text-left text-[14px] font-medium text-[var(--ink)] group-hover:text-[var(--gold-ink)]"
+        >
+          {work.descricao || work.tipoName}
+        </button>
+        <div className="flex items-center gap-2 mt-2 flex-wrap text-[11px] text-[var(--muted)]">
+          <NatureBadge natureza={work.natureza} />
+          <span>{work.clienteName}</span>
+          <span className="text-[#D1D5DB]">·</span>
+          <span>
+            Etapa:{' '}
+            <span
+              className={
+                emCurso ? 'text-emerald-700 font-medium' : 'text-[var(--ink)]'
+              }
+            >
+              {work.etapaAtual || '—'}
+            </span>
+          </span>
+        </div>
       </div>
-      <button
-        onClick={onSelect}
-        className="block text-left text-[14px] font-medium text-[#1F2937] truncate max-w-full cursor-pointer hover:text-[#8A6F14]"
-      >
-        {work.descricao || work.tipoName}
-      </button>
-      <div className="flex items-center gap-2 mt-2 flex-wrap">
-        <NatureBadge natureza={work.natureza} />
-        <span className="text-[11px] text-[#475569]">{work.clienteName}</span>
-        <span className="text-[#D1D5DB]">·</span>
-        <span className={`text-[11px] ${corEtapa}`}>
-          {work.etapaAtual || '—'}
-        </span>
-      </div>
+      {work.prazo && <DeadlineBadge prazo={work.prazo} status={work.status} />}
+      {children && (
+        <div
+          onClick={(event) => event.stopPropagation()}
+          className="flex items-center gap-2 cursor-default"
+        >
+          {children}
+        </div>
+      )}
     </div>
   )
 }
@@ -217,102 +253,67 @@ export default function OsMeusTrabalhos({ user, onSelectWork }: Props) {
             </p>
           </div>
         ) : (
-          meus.map((work) =>
-            emCurso(work) ? (
-              <div
-                key={work.id}
-                className="bg-emerald-50/35 border border-emerald-400/50 rounded-xl px-5 py-4"
-              >
-                <div className="flex items-center gap-4 flex-wrap">
-                  <Cabecalho
-                    work={work}
-                    onSelect={() => onSelectWork(work.id)}
-                    corEtapa="text-emerald-800"
-                    selo={
-                      <Selo
-                        texto="Em processamento"
-                        fundo="bg-emerald-50 text-emerald-800"
-                        ponto="bg-emerald-500 animate-pulse"
-                      />
-                    }
+          meus.map((work) => (
+            <Cartao
+              key={work.id}
+              work={work}
+              emCurso={emCurso(work)}
+              onSelect={() => onSelectWork(work.id)}
+              selo={
+                emCurso(work) ? (
+                  <Selo
+                    texto="Em curso"
+                    fundo="bg-emerald-50 text-emerald-800"
+                    ponto="bg-emerald-500 animate-pulse"
                   />
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    {work.prazo && (
-                      <DeadlineBadge prazo={work.prazo} status={work.status} />
-                    )}
-                    <button
-                      onClick={() => abrirConclusao(work, 'standby')}
-                      className="px-3.5 py-2.5 bg-[#FFFFFF] border border-[#D1D5DB] text-[#475569] rounded-lg text-[11px] font-semibold hover:border-amber-400 hover:text-amber-800 transition-colors cursor-pointer"
-                    >
-                      Standby
-                    </button>
-                    <button
-                      onClick={() => abrirConclusao(work, 'advance')}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 text-white rounded-lg text-[11px] font-semibold hover:bg-emerald-700 transition-colors cursor-pointer"
-                    >
-                      <AppIcon name="check" className="h-3.5 w-3.5" />
-                      Concluir Etapa
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div
-                key={work.id}
-                className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl px-5 py-4 hover:border-[#C9A227]/30 transition-colors"
-              >
-                <div className="flex items-center gap-4 flex-wrap">
-                  <Cabecalho
-                    work={work}
-                    onSelect={() => onSelectWork(work.id)}
-                    selo={
-                      porIniciar(work) ? (
-                        <Selo
-                          texto="Por iniciar"
-                          fundo="bg-slate-100 text-slate-700"
-                          ponto="bg-slate-400"
-                        />
-                      ) : work.estadoOrdem === 'Em espera' ? (
-                        <Selo
-                          texto="Em espera"
-                          fundo="bg-orange-50 text-orange-800"
-                          ponto="bg-orange-400"
-                        />
-                      ) : (
-                        <StatusBadge
-                          status={work.status}
-                          stage={work.etapaAtual || '—'}
-                        />
-                      )
-                    }
+                ) : porIniciar(work) ? (
+                  <Selo
+                    texto="Por iniciar"
+                    fundo="bg-slate-100 text-slate-700"
+                    ponto="bg-slate-400"
                   />
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    {work.prazo && (
-                      <DeadlineBadge prazo={work.prazo} status={work.status} />
-                    )}
-                    {porIniciar(work) && (
-                      <button
-                        onClick={() => iniciar(work)}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#C9A227] text-[#1F2937] rounded-lg text-[12px] font-semibold hover:bg-[#D4AF37] transition-colors cursor-pointer"
-                      >
-                        <AppIcon name="play" className="h-3 w-3" />
-                        Iniciar Etapa
-                      </button>
-                    )}
-                    {work.estadoOrdem === 'Em espera' && (
-                      <button
-                        onClick={() => retomar(work)}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#C9A227] text-[#1F2937] rounded-lg text-[12px] font-semibold hover:bg-[#D4AF37] transition-colors cursor-pointer"
-                      >
-                        <AppIcon name="play" className="h-3 w-3" />
-                        Retomar
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            ),
-          )
+                ) : work.estadoOrdem === 'Em espera' ? (
+                  <Selo
+                    texto="Em espera"
+                    fundo="bg-orange-50 text-orange-800"
+                    ponto="bg-orange-400"
+                  />
+                ) : (
+                  <StatusBadge
+                    status={work.status}
+                    stage={work.etapaAtual || '—'}
+                  />
+                )
+              }
+            >
+              {emCurso(work) && (
+                <>
+                  <Btn onClick={() => abrirConclusao(work, 'standby')}>
+                    Standby
+                  </Btn>
+                  <Btn
+                    variant="primary"
+                    onClick={() => abrirConclusao(work, 'advance')}
+                  >
+                    <AppIcon name="check" className="h-3.5 w-3.5" />
+                    Concluir Etapa
+                  </Btn>
+                </>
+              )}
+              {porIniciar(work) && (
+                <Btn variant="primary" onClick={() => iniciar(work)}>
+                  <AppIcon name="play" className="h-3 w-3" />
+                  Iniciar Etapa
+                </Btn>
+              )}
+              {work.estadoOrdem === 'Em espera' && (
+                <Btn variant="primary" onClick={() => retomar(work)}>
+                  <AppIcon name="play" className="h-3 w-3" />
+                  Retomar
+                </Btn>
+              )}
+            </Cartao>
+          ))
         )}
       </div>
     </div>
