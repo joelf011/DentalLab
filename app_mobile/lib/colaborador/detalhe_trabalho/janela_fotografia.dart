@@ -3,21 +3,41 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'package:app_mobile/autenticacao/dados/sessao.dart';
 import 'package:app_mobile/colaborador/dados/fotos_pendentes.dart';
+import 'package:app_mobile/colaborador/dados/rascunho_fotografia.dart';
+import 'package:app_mobile/colaborador/dados/registo_etapa.dart';
 import 'package:app_mobile/colaborador/dados/servidor_colaborador.dart';
 import 'package:app_mobile/colaborador/dados/trabalho.dart';
 import 'package:app_mobile/colaborador/detalhe_trabalho/widget_cabecalho_janela.dart';
 import 'package:app_mobile/comum/tema/cores_app.dart';
+import 'package:app_mobile/comum/widgets/widget_campo_texto.dart';
 
 // Janela "Adicionar Fotografia": tirar com a câmara ou escolher da galeria
-// (package image_picker), ver a fotografia e guardar.
+// (package image_picker), escrever a nota da fotografia e guardar.
+// A nota é obrigatória: vai para as notas do trabalho, ligada à fotografia e à
+// etapa atual (notaDaFotografia), e passa para a etapa seguinte.
 //
 // Abre-se com: mostrarJanelaFotografia(context, trabalho)
-Future<void> mostrarJanelaFotografia(BuildContext context, Trabalho trabalho) {
+// emOsMeus: aberta num cartão de "Os Meus" (senão, no detalhe do trabalho).
+// fotografia e descricao: o que havia antes de o Android fechar a app
+// (RascunhoFotografia).
+Future<void> mostrarJanelaFotografia(
+  BuildContext context,
+  Trabalho trabalho, {
+  bool emOsMeus = false,
+  XFile? fotografia,
+  String descricao = '',
+}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    builder: (context) => JanelaFotografia(trabalho: trabalho),
+    builder: (context) => JanelaFotografia(
+      trabalho: trabalho,
+      emOsMeus: emOsMeus,
+      fotografia: fotografia,
+      descricao: descricao,
+    ),
   );
 }
 
@@ -31,10 +51,27 @@ String nomeDaFotografia(String nomeOriginal, DateTime momento) {
   return 'foto_${momento.millisecondsSinceEpoch}$extensao';
 }
 
+// Sem nota, ninguém sabe o que mostra a fotografia nem porque foi tirada.
+String? _validarNota(String? valor) {
+  if (valor == null || valor.trim().isEmpty) {
+    return 'Escreva uma nota a descrever a fotografia.';
+  }
+  return null;
+}
+
 class JanelaFotografia extends StatefulWidget {
-  const JanelaFotografia({super.key, required this.trabalho});
+  const JanelaFotografia({
+    super.key,
+    required this.trabalho,
+    this.emOsMeus = false,
+    this.fotografia,
+    this.descricao = '',
+  });
 
   final Trabalho trabalho;
+  final bool emOsMeus;
+  final XFile? fotografia;
+  final String descricao;
 
   @override
   State<JanelaFotografia> createState() => _JanelaFotografiaState();
@@ -43,8 +80,12 @@ class JanelaFotografia extends StatefulWidget {
 class _JanelaFotografiaState extends State<JanelaFotografia> {
   final _servidor = const ServidorColaborador();
   final _seletor = ImagePicker();
+  final _formulario = GlobalKey<FormState>();
+  late TextEditingController _controladorNota;
   XFile? _fotografia;
   Uint8List? _bytes; // a imagem em memória, para a mostrar (também na web)
+  String? _nome; // o nome com que vai para a API (o mesmo, se repetir)
+  bool _notaEnviada = false; // envio direto: a nota já foi, falta a fotografia
   bool _aGuardar = false;
   String? _erro; // a mensagem da API, se não for possível guardar
   // Fotografias deste trabalho guardadas no telemóvel, ainda por enviar
@@ -53,6 +94,8 @@ class _JanelaFotografiaState extends State<JanelaFotografia> {
   @override
   void initState() {
     super.initState();
+    _controladorNota = TextEditingController(text: widget.descricao);
+    if (widget.fotografia != null) _mostrar(widget.fotografia!);
     if (FotosPendentes.disponivel) {
       _porEnviar = FotosPendentes.obter(
         trabalhoId: widget.trabalho.id,
@@ -60,32 +103,66 @@ class _JanelaFotografiaState extends State<JanelaFotografia> {
     }
   }
 
+  @override
+  void dispose() {
+    _controladorNota.dispose();
+    super.dispose();
+  }
+
   void _fechar() {
     Navigator.pop(context);
   }
 
+  // Enquanto a câmara ou a galeria estão abertas, fica guardado no telemóvel
+  // onde estava esta janela, para a reabrir se o Android fechar a app.
   Future<void> _escolher(ImageSource origem) async {
+    final sessao = Sessao.atual;
+    if (sessao != null) {
+      await RascunhoFotografia(
+        utilizadorId: sessao.id,
+        trabalhoId: widget.trabalho.id,
+        emOsMeus: widget.emOsMeus,
+        descricao: _controladorNota.text,
+      ).guardar();
+    }
+    final XFile? fotografia;
     try {
       // maxWidth e imageQuality: a fotografia fica mais leve para enviar
-      final fotografia = await _seletor.pickImage(
+      fotografia = await _seletor.pickImage(
         source: origem,
         maxWidth: 1600,
         imageQuality: 85,
       );
-      if (fotografia == null) return;
+    } on Exception {
+      _avisarErro();
+      return;
+    } finally {
+      await RascunhoFotografia.apagar();
+    }
+    if (fotografia != null) await _mostrar(fotografia);
+  }
+
+  Future<void> _mostrar(XFile fotografia) async {
+    try {
       final bytes = await fotografia.readAsBytes();
       if (!mounted) return;
       setState(() {
         _fotografia = fotografia;
         _bytes = bytes;
+        _nome = null;
+        _notaEnviada = false;
         _erro = null;
       });
     } on Exception {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Não foi possível abrir a fotografia.')),
-      );
+      _avisarErro();
     }
+  }
+
+  void _avisarErro() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Não foi possível abrir a fotografia.')),
+    );
   }
 
   void _usarCamara() {
@@ -100,11 +177,17 @@ class _JanelaFotografiaState extends State<JanelaFotografia> {
     final fotografia = _fotografia;
     final bytes = _bytes;
     if (fotografia == null || bytes == null) return;
+    if (!_formulario.currentState!.validate()) return;
     setState(() {
       _aGuardar = true;
       _erro = null;
     });
-    final nome = nomeDaFotografia(fotografia.name, DateTime.now());
+    final nome = _nome ??= nomeDaFotografia(fotografia.name, DateTime.now());
+    final nota = notaDaFotografia(
+      _controladorNota.text.trim(),
+      widget.trabalho.etapaAtual?.nome ?? '',
+      nome,
+    );
     var enviada = true;
     try {
       if (FotosPendentes.disponivel) {
@@ -114,10 +197,15 @@ class _JanelaFotografiaState extends State<JanelaFotografia> {
           trabalhoId: widget.trabalho.id,
           nome: nome,
           bytes: bytes,
+          nota: nota,
         );
         await FotosPendentes.enviar();
         enviada = !await FotosPendentes.existe(id);
       } else {
+        if (!_notaEnviada) {
+          await _servidor.adicionarNota(widget.trabalho.id, nota);
+          _notaEnviada = true;
+        }
         await _servidor.adicionarFotografia(widget.trabalho.id, nome, bytes);
       }
     } on Exception catch (erro) {
@@ -177,7 +265,12 @@ class _JanelaFotografiaState extends State<JanelaFotografia> {
   Widget build(BuildContext context) {
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 16,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+        ),
         child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -231,6 +324,22 @@ class _JanelaFotografiaState extends State<JanelaFotografia> {
                     ),
                   ],
                 ),
+              ),
+              const SizedBox(height: 16),
+              Form(
+                key: _formulario,
+                child: CampoTexto(
+                  etiqueta: 'Nota da fotografia',
+                  controlador: _controladorNota,
+                  dica: 'O que mostra a fotografia...',
+                  linhas: 3,
+                  validador: _validarNota,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Fica registada nesta etapa e passa para a etapa seguinte.',
+                style: TextStyle(fontSize: 12, color: CoresApp.textoSuave),
               ),
               _avisoPorEnviar(),
               if (_erro != null) ...[
