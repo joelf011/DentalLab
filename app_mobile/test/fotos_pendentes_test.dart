@@ -9,6 +9,7 @@ void main() {
     trabalhoId: 7,
     caminhoLocal: '/documentos/foto_$id.jpg',
     nome: 'foto_$id.jpg',
+    criadoEm: DateTime(2026, 12, 9, 15),
   );
 
   test('uma linha da tabela passa a FotoPendente', () {
@@ -23,6 +24,23 @@ void main() {
     expect(lida.trabalhoId, 7);
     expect(lida.caminhoLocal, '/documentos/foto_1.jpg');
     expect(lida.nome, 'foto_1.jpg');
+    expect(lida.criadoEm, DateTime(2026, 12, 9, 15));
+    expect(lida.nota, isNull); // linhas da versão 1 da tabela
+    expect(lida.notaEnviada, isFalse);
+  });
+
+  test('a fotografia leva a sua nota, e sabe se já foi enviada', () {
+    final lida = FotoPendente.deLinha({
+      'id': 4,
+      'trabalho_id': 7,
+      'caminho_local': '/documentos/foto_2.jpg',
+      'nome': 'foto_2.jpg',
+      'criado_em': '2026-12-09T15:30:00.000',
+      'nota': 'Bolha junto ao 15.',
+      'nota_enviada': 1,
+    });
+    expect(lida.nota, 'Bolha junto ao 15.');
+    expect(lida.notaEnviada, isTrue);
   });
 
   test('a que a API aceita sai da fila; a que falha fica', () async {

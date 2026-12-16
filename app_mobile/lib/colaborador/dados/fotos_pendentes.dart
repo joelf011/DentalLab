@@ -13,6 +13,9 @@ class FotoPendente {
     required this.trabalhoId,
     required this.caminhoLocal,
     required this.nome,
+    required this.criadoEm,
+    this.nota,
+    this.notaEnviada = false,
   });
 
   factory FotoPendente.deLinha(Map<String, Object?> linha) {
@@ -21,6 +24,9 @@ class FotoPendente {
       trabalhoId: linha['trabalho_id'] as int,
       caminhoLocal: linha['caminho_local'] as String,
       nome: linha['nome'] as String,
+      criadoEm: DateTime.parse(linha['criado_em'] as String),
+      nota: linha['nota'] as String?,
+      notaEnviada: linha['nota_enviada'] == 1,
     );
   }
 
@@ -28,6 +34,10 @@ class FotoPendente {
   final int trabalhoId;
   final String caminhoLocal; // onde o Ficheiro a guardou
   final String nome; // o nome com que vai para a API
+  final DateTime criadoEm;
+  // A nota que vai com a fotografia (notaDaFotografia): é enviada primeiro.
+  final String? nota;
+  final bool notaEnviada;
 }
 
 // Envia as fotografias da lista, uma a uma. A que a API aceitar sai da fila;
@@ -53,6 +63,7 @@ Future<int> enviarFila(
 
 // Fila das fotografias do colaborador por enviar: a tabela fotos_pendentes
 // (SQFLite, num ficheiro só dela) e as imagens na pasta de documentos da app.
+// Cada fotografia leva a sua nota (a descrição), que é enviada antes dela.
 // Estar na tabela é estar "por enviar". A fila envia-se ao guardar uma
 // fotografia e sempre que a vista do colaborador abre ou volta a aparecer.
 // Só existe em Android, iOS e macOS. Na web e no Windows, e com os dados de
@@ -72,8 +83,9 @@ class FotosPendentes {
   static Future<Database> _abrir() async {
     _bd ??= await openDatabase(
       '${await getDatabasesPath()}/fotos_pendentes.db',
-      version: 1,
+      version: 2,
       onCreate: _criarTabela,
+      onUpgrade: _atualizarTabela,
     );
     return _bd!;
   }
@@ -85,15 +97,34 @@ class FotosPendentes {
       'trabalho_id INTEGER NOT NULL, '
       'caminho_local TEXT NOT NULL, '
       'nome TEXT NOT NULL, '
-      'criado_em TEXT NOT NULL)',
+      'criado_em TEXT NOT NULL, '
+      'nota TEXT, '
+      'nota_enviada INTEGER NOT NULL DEFAULT 0)',
     );
   }
 
-  // Guarda a fotografia no telemóvel e põe-na na fila. Devolve o id da linha.
+  // Versão 2: cada fotografia passa a levar a sua nota.
+  static Future<void> _atualizarTabela(
+    Database bd,
+    int versaoAntiga,
+    int versaoNova,
+  ) async {
+    if (versaoAntiga < 2) {
+      await bd.execute('ALTER TABLE fotos_pendentes ADD COLUMN nota TEXT');
+      await bd.execute(
+        'ALTER TABLE fotos_pendentes '
+        'ADD COLUMN nota_enviada INTEGER NOT NULL DEFAULT 0',
+      );
+    }
+  }
+
+  // Guarda a fotografia no telemóvel e põe-na na fila, com a sua nota.
+  // Devolve o id da linha.
   static Future<int> guardar({
     required int trabalhoId,
     required String nome,
     required Uint8List bytes,
+    String? nota,
   }) async {
     final ficheiro = await const Ficheiro().guardar(
       bytes,
@@ -103,8 +134,20 @@ class FotosPendentes {
     final bd = await _abrir();
     return bd.rawInsert(
       'INSERT INTO fotos_pendentes '
-      '(trabalho_id, caminho_local, nome, criado_em) VALUES (?, ?, ?, ?)',
-      [trabalhoId, ficheiro.path, nome, DateTime.now().toIso8601String()],
+      '(trabalho_id, caminho_local, nome, criado_em, nota) '
+      'VALUES (?, ?, ?, ?, ?)',
+      [trabalhoId, ficheiro.path, nome, DateTime.now().toIso8601String(), nota],
+    );
+  }
+
+  // A nota já chegou à API: se a fotografia falhar, não se envia outra vez.
+  static Future<void> marcarNotaEnviada(FotoPendente foto) async {
+    final bd = await _abrir();
+    await bd.update(
+      'fotos_pendentes',
+      {'nota_enviada': 1},
+      where: 'id = ?',
+      whereArgs: [foto.id],
     );
   }
 
@@ -151,6 +194,10 @@ class FotosPendentes {
       await enviarFila(
         await obter(),
         enviar: (foto) async {
+          if (foto.nota != null && !foto.notaEnviada) {
+            await servidor.adicionarNota(foto.trabalhoId, foto.nota!);
+            await marcarNotaEnviada(foto);
+          }
           final bytes = await const Ficheiro().ler(foto.caminhoLocal);
           await servidor.adicionarFotografia(foto.trabalhoId, foto.nome, bytes);
         },

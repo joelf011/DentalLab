@@ -1,7 +1,11 @@
 // Dados de demonstração da vista do colaborador, no formato das vistas da
 // base de dados. Só são usados enquanto configuracao.dart tiver usarDadosDemo = true.
+import 'dart:typed_data';
+
+import 'package:app_mobile/cliente/dados/encomenda.dart' show Comentario;
 import 'package:app_mobile/cliente/dados/notificacao.dart';
 import 'package:app_mobile/colaborador/dados/colaborador.dart';
+import 'package:app_mobile/colaborador/dados/ficheiro_trabalho.dart';
 import 'package:app_mobile/colaborador/dados/trabalho.dart';
 
 DateTime _daquiA(int dias) => DateTime.now().add(Duration(days: dias));
@@ -163,6 +167,26 @@ final trabalhosDemo = [
     ],
   ),
 ];
+
+// Notas internas de cada trabalho (id do trabalho -> notas), como em
+// vw_comentario. O Pedro deixou uma nota ao concluir o Gesso do trabalho 21.
+final notasDemo = <int, List<Comentario>>{
+  21: [
+    Comentario(
+      id: 1,
+      autor: 'Pedro Santos',
+      conteudo:
+          'Modelo com uma pequena bolha junto ao 15, já corrigida. '
+          'Confirmar o ponto de contacto com o 14.',
+      dataCriacao: _daquiA(-5),
+    ),
+  ],
+};
+
+// Fotografias tiradas nas etapas (id do trabalho -> ficheiros) e o conteúdo de
+// cada uma (id do ficheiro -> bytes). Começam vazias.
+final fotografiasDemo = <int, List<FicheiroTrabalho>>{};
+final bytesDemo = <int, Uint8List>{};
 
 // Notificações da Ana (id 2): o administrador atribuiu-lhe estas etapas.
 // Mensagens iguais às do trigger da base de dados.

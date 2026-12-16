@@ -1,8 +1,11 @@
 import 'dart:typed_data';
 
+import 'package:app_mobile/autenticacao/dados/sessao.dart';
+import 'package:app_mobile/cliente/dados/encomenda.dart' show Comentario;
 import 'package:app_mobile/cliente/dados/notificacao.dart';
 import 'package:app_mobile/colaborador/dados/colaborador.dart';
 import 'package:app_mobile/colaborador/dados/dados_demo_colaborador.dart';
+import 'package:app_mobile/colaborador/dados/ficheiro_trabalho.dart';
 import 'package:app_mobile/colaborador/dados/trabalho.dart';
 import 'package:app_mobile/comum/api.dart';
 import 'package:app_mobile/configuracao.dart';
@@ -163,11 +166,30 @@ class ServidorColaborador {
     });
   }
 
+  // GET /api/trabalhos/:id/notas: notas internas do trabalho, da mais antiga
+  // para a mais recente (a clínica não as vê).
+  Future<List<Comentario>> obterNotas(int trabalhoId) async {
+    if (usarDadosDemo) {
+      await _esperar();
+      return [...?notasDemo[trabalhoId]];
+    }
+    final lista = await pedidoGet('/trabalhos/$trabalhoId/notas') as List;
+    return lista.map((linha) => Comentario.deJson(linha)).toList();
+  }
+
   // POST /api/trabalhos/:id/notas: comentário interno associado ao trabalho
   // (a clínica não o vê).
   Future<void> adicionarNota(int trabalhoId, String conteudo) async {
     if (usarDadosDemo) {
       await _esperar();
+      (notasDemo[trabalhoId] ??= []).add(
+        Comentario(
+          id: DateTime.now().millisecondsSinceEpoch,
+          autor: Sessao.atual?.nome ?? '',
+          conteudo: conteudo,
+          dataCriacao: DateTime.now(),
+        ),
+      );
       return;
     }
     await pedidoPost('/trabalhos/$trabalhoId/notas', {'conteudo': conteudo});
@@ -183,6 +205,17 @@ class ServidorColaborador {
   ) async {
     if (usarDadosDemo) {
       await _esperar();
+      final id = DateTime.now().millisecondsSinceEpoch;
+      (fotografiasDemo[trabalhoId] ??= []).add(
+        FicheiroTrabalho(
+          id: id,
+          nome: nome,
+          tipo: 'Fotografia',
+          carregadoPor: Sessao.atual?.nome ?? '',
+          dataCarregamento: DateTime.now(),
+        ),
+      );
+      bytesDemo[id] = bytes;
       return;
     }
     await enviarFicheiro(
@@ -191,5 +224,26 @@ class ServidorColaborador {
       nome,
       bytes,
     );
+  }
+
+  // GET /api/trabalhos/:id/ficheiros: os ficheiros internos do trabalho (as
+  // fotografias tiradas nas etapas), do mais antigo para o mais recente.
+  Future<List<FicheiroTrabalho>> obterFicheiros(int trabalhoId) async {
+    if (usarDadosDemo) {
+      await _esperar();
+      return [...?fotografiasDemo[trabalhoId]];
+    }
+    final lista = await pedidoGet('/trabalhos/$trabalhoId/ficheiros') as List;
+    return lista.map((linha) => FicheiroTrabalho.deJson(linha)).toList();
+  }
+
+  // GET /api/ficheiros/:id: o conteúdo de um ficheiro (ex.: uma fotografia,
+  // para a mostrar).
+  Future<Uint8List> descarregarFicheiro(int ficheiroId) async {
+    if (usarDadosDemo) {
+      await _esperar();
+      return bytesDemo[ficheiroId]!;
+    }
+    return pedidoBytes('/ficheiros/$ficheiroId');
   }
 }
