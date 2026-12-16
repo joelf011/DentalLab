@@ -198,27 +198,60 @@ class ServidorColaborador {
 
   // POST /api/trabalhos/:id/notas: comentário interno associado ao trabalho
   // (a clínica não o vê).
-  Future<void> adicionarNota(int trabalhoId, String conteudo) async {
+  // ficheiros: os ids dos anexos já enviados (ex.: a fotografia da nota), que
+  // ficam ligados à nota e se apagam com ela.
+  // etapaTrabalhoId: a etapa a que a nota diz respeito (tem de ser deste trabalho).
+  Future<void> adicionarNota(
+    int trabalhoId,
+    String conteudo, {
+    List<int> ficheiros = const [],
+    int? etapaTrabalhoId,
+  }) async {
     if (usarDadosDemo) {
       await _esperar();
+      final id = DateTime.now().millisecondsSinceEpoch;
       notasDemo.add((
         trabalhoId,
         NotaTrabalho(
-          id: DateTime.now().millisecondsSinceEpoch,
+          id: id,
           autor: Sessao.atual?.nome ?? '',
           conteudo: conteudo,
           dataCriacao: DateTime.now(),
+          etapaTrabalhoId: etapaTrabalhoId,
+          etapa: _nomeDaEtapaDemo(trabalhoId, etapaTrabalhoId),
         ),
       ));
+      final fotografias = fotografiasDemo[trabalhoId] ?? [];
+      for (var i = 0; i < fotografias.length; i++) {
+        if (ficheiros.contains(fotografias[i].id)) {
+          fotografias[i] = fotografias[i].anexadaA(id);
+        }
+      }
       return;
     }
-    await pedidoPost('/trabalhos/$trabalhoId/notas', {'conteudo': conteudo});
+    await pedidoPost('/trabalhos/$trabalhoId/notas', {
+      'conteudo': conteudo,
+      if (ficheiros.isNotEmpty) 'ficheiros': ficheiros,
+      'etapa_trabalho_id': ?etapaTrabalhoId,
+    });
+  }
+
+  // Na demonstração, o nome da etapa (como em vw_comentario).
+  String? _nomeDaEtapaDemo(int trabalhoId, int? etapaTrabalhoId) {
+    for (final trabalho in trabalhosDemo) {
+      if (trabalho.id != trabalhoId) continue;
+      for (final etapa in trabalho.etapas) {
+        if (etapa.id == etapaTrabalhoId) return etapa.nome;
+      }
+    }
+    return null;
   }
 
   // POST /api/trabalhos/:id/ficheiros?tipo=Fotografia: fotografia interna do
   // trabalho (a clínica não a vê). Vai em bytes, para funcionar também na web.
   // nome: o nome do ficheiro, com a extensão (.jpg, .jpeg, .png, .heic ou .webp).
-  Future<void> adicionarFotografia(
+  // Devolve o id do ficheiro, para o anexar à nota.
+  Future<int> adicionarFotografia(
     int trabalhoId,
     String nome,
     Uint8List bytes,
@@ -236,14 +269,15 @@ class ServidorColaborador {
         ),
       );
       bytesDemo[id] = bytes;
-      return;
+      return id;
     }
-    await enviarFicheiro(
+    final resposta = await enviarFicheiro(
       '/trabalhos/$trabalhoId/ficheiros',
       'Fotografia',
       nome,
       bytes,
     );
+    return (resposta as Map)['id'] as int;
   }
 
   // GET /api/trabalhos/:id/ficheiros, só as fotografias tiradas nas etapas,

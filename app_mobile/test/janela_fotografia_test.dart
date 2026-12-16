@@ -167,15 +167,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Fotografia adicionada'), findsOneWidget);
 
+    // A fotografia foi primeiro; a nota leva-a anexada e fica ligada à etapa.
     final fotografia = fotografiasDemo[trabalho.id]!.single;
-    expect(notasDemo.last.$1, trabalho.id);
+    final nota = notasDemo.last;
+    expect(nota.$1, trabalho.id);
     expect(
-      notasDemo.last.$2.conteudo,
-      notaDaFotografia(
-        'Bolha junto ao 15.',
-        trabalho.etapaAtual!.nome,
-        fotografia.nome,
-      ),
+      nota.$2.conteudo,
+      notaDaFotografia('Bolha junto ao 15.', fotografia.nome),
     );
+    expect(nota.$2.etapaTrabalhoId, trabalho.etapaAtual!.id);
+    expect(fotografia.comentarioId, nota.$2.id);
   });
 }

@@ -15,8 +15,9 @@ import 'package:app_mobile/comum/widgets/widget_campo_texto.dart';
 
 // Janela "Adicionar Fotografia": tirar com a câmara ou escolher da galeria
 // (package image_picker), escrever a nota da fotografia e guardar.
-// A nota é obrigatória: vai para as notas do trabalho, ligada à fotografia e à
-// etapa atual (notaDaFotografia), e passa para a etapa seguinte.
+// A nota é obrigatória: primeiro vai a fotografia, depois a nota, com a
+// fotografia anexada e ligada à etapa atual (notaDaFotografia). Fica nas notas
+// do trabalho e passa para a etapa seguinte.
 //
 // Abre-se com: mostrarJanelaFotografia(context, trabalho)
 // emOsMeus: aberta num cartão de "Os Meus" (senão, no detalhe do trabalho).
@@ -85,7 +86,7 @@ class _JanelaFotografiaState extends State<JanelaFotografia> {
   XFile? _fotografia;
   Uint8List? _bytes; // a imagem em memória, para a mostrar (também na web)
   String? _nome; // o nome com que vai para a API (o mesmo, se repetir)
-  bool _notaEnviada = false; // envio direto: a nota já foi, falta a fotografia
+  int? _ficheiroId; // envio direto: a fotografia já foi, falta a nota
   bool _aGuardar = false;
   String? _erro; // a mensagem da API, se não for possível guardar
   // Fotografias deste trabalho guardadas no telemóvel, ainda por enviar
@@ -150,7 +151,7 @@ class _JanelaFotografiaState extends State<JanelaFotografia> {
         _fotografia = fotografia;
         _bytes = bytes;
         _nome = null;
-        _notaEnviada = false;
+        _ficheiroId = null;
         _erro = null;
       });
     } on Exception {
@@ -183,11 +184,8 @@ class _JanelaFotografiaState extends State<JanelaFotografia> {
       _erro = null;
     });
     final nome = _nome ??= nomeDaFotografia(fotografia.name, DateTime.now());
-    final nota = notaDaFotografia(
-      _controladorNota.text.trim(),
-      widget.trabalho.etapaAtual?.nome ?? '',
-      nome,
-    );
+    final nota = notaDaFotografia(_controladorNota.text.trim(), nome);
+    final etapaId = widget.trabalho.etapaAtual?.id;
     var enviada = true;
     try {
       if (FotosPendentes.disponivel) {
@@ -198,15 +196,23 @@ class _JanelaFotografiaState extends State<JanelaFotografia> {
           nome: nome,
           bytes: bytes,
           nota: nota,
+          etapaTrabalhoId: etapaId,
         );
         await FotosPendentes.enviar();
         enviada = !await FotosPendentes.existe(id);
       } else {
-        if (!_notaEnviada) {
-          await _servidor.adicionarNota(widget.trabalho.id, nota);
-          _notaEnviada = true;
-        }
-        await _servidor.adicionarFotografia(widget.trabalho.id, nome, bytes);
+        // Primeiro a fotografia, depois a nota com a fotografia anexada.
+        final ficheiroId = _ficheiroId ??= await _servidor.adicionarFotografia(
+          widget.trabalho.id,
+          nome,
+          bytes,
+        );
+        await _servidor.adicionarNota(
+          widget.trabalho.id,
+          nota,
+          ficheiros: [ficheiroId],
+          etapaTrabalhoId: etapaId,
+        );
       }
     } on Exception catch (erro) {
       // Ex.: sem ligação, ou um tipo de imagem que a API não aceita

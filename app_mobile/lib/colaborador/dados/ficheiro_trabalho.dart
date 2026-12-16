@@ -7,6 +7,7 @@ class FicheiroTrabalho {
     required this.tipo,
     required this.carregadoPor,
     required this.dataCarregamento,
+    this.comentarioId,
   });
 
   // Um ficheiro tal como vem da API (GET /trabalhos/:id/ficheiros).
@@ -20,6 +21,7 @@ class FicheiroTrabalho {
       dataCarregamento: DateTime.parse(
         json['data_carregamento'] as String,
       ).toLocal(),
+      comentarioId: json['comentario_id'] as int?,
     );
   }
 
@@ -28,6 +30,19 @@ class FicheiroTrabalho {
   final String tipo; // STL, Fotografia, Documento ou Outro
   final String carregadoPor;
   final DateTime dataCarregamento;
+  final int? comentarioId; // a nota a que está anexado (null: solto)
 
   bool get eFotografia => tipo == 'Fotografia';
+
+  // O mesmo ficheiro, já anexado à nota com este id.
+  FicheiroTrabalho anexadaA(int comentarioId) {
+    return FicheiroTrabalho(
+      id: id,
+      nome: nome,
+      tipo: tipo,
+      carregadoPor: carregadoPor,
+      dataCarregamento: dataCarregamento,
+      comentarioId: comentarioId,
+    );
+  }
 }

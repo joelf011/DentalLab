@@ -73,17 +73,17 @@ class _DadosDaEtapaState extends State<DadosDaEtapa> {
     final ficheiros = await _servidor.obterFotografias(trabalho.id);
 
     // As fotografias deste trabalho ainda no telemóvel, por enviar.
-    final porEnviar = <String, Uint8List>{};
+    final bytes = <String, Uint8List>{};
     var locais = <RegistoEtapa>[];
     if (FotosPendentes.disponivel) {
       try {
         final fotos = await FotosPendentes.obter(trabalhoId: trabalho.id);
         for (final foto in fotos) {
-          porEnviar[foto.nome] = await const Ficheiro().ler(foto.caminhoLocal);
+          bytes[foto.nome] = await const Ficheiro().ler(foto.caminhoLocal);
         }
         locais = registosPorEnviar(
           fotos,
-          porEnviar,
+          bytes,
           autor: Sessao.atual?.nome ?? '',
         );
       } catch (_) {
@@ -98,7 +98,7 @@ class _DadosDaEtapaState extends State<DadosDaEtapa> {
         etapaId: etapaId,
         notas: notas,
         ficheiros: ficheiros,
-        porEnviar: porEnviar,
+        bytes: bytes,
         locais: locais,
       );
     }
@@ -402,7 +402,8 @@ class _Linha extends StatelessWidget {
 }
 
 // Uma nota, ou uma fotografia com a sua nota: a fotografia pequena à esquerda
-// (tocar para a ver em grande), o texto, quem a registou e quando.
+// (tocar para a ver em grande), o texto, quem a registou e quando. Com várias
+// fotografias anexadas, ficam todas por baixo do texto.
 class _CaixaRegisto extends StatelessWidget {
   const _CaixaRegisto({required this.registo});
 
@@ -411,7 +412,8 @@ class _CaixaRegisto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final texto = registo.texto;
-    final porEnviar = registo.bytes != null && registo.fotografia == null;
+    final fotografias = registo.fotografias;
+    final umaFotografia = fotografias.length == 1;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
@@ -422,8 +424,8 @@ class _CaixaRegisto extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (registo.temFotografia) ...[
-            _Miniatura(registo: registo),
+          if (umaFotografia) ...[
+            _Miniatura(fotografia: fotografias.single),
             const SizedBox(width: 12),
           ],
           Expanded(
@@ -442,6 +444,41 @@ class _CaixaRegisto extends StatelessWidget {
                         : FontStyle.normal,
                   ),
                 ),
+                if (fotografias.length > 1)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final fotografia in fotografias)
+                          _Miniatura(fotografia: fotografia),
+                      ],
+                    ),
+                  ),
+                for (final nome in registo.outrosAnexos)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.attach_file,
+                          size: 14,
+                          color: CoresApp.textoSuave,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            '$nome · abre-se no site',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: CoresApp.textoSuave,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 const SizedBox(height: 4),
                 Text(
                   '${_primeiroNome(registo.autor)} · '
@@ -451,7 +488,7 @@ class _CaixaRegisto extends StatelessWidget {
                     color: CoresApp.textoSuave,
                   ),
                 ),
-                if (porEnviar)
+                if (registo.porEnviar)
                   const Padding(
                     padding: EdgeInsets.only(top: 4),
                     child: Row(
@@ -474,12 +511,12 @@ class _CaixaRegisto extends StatelessWidget {
   }
 }
 
-// A fotografia de um registo, pequena: a que está no telemóvel por enviar,
-// ou a que está na API (descarregada uma vez).
+// Uma fotografia pequena: a que está no telemóvel por enviar, ou a que está na
+// API (descarregada uma vez).
 class _Miniatura extends StatelessWidget {
-  const _Miniatura({required this.registo});
+  const _Miniatura({required this.fotografia});
 
-  final RegistoEtapa registo;
+  final FotografiaRegisto fotografia;
 
   Widget _imagem(BuildContext context, Uint8List bytes) {
     return GestureDetector(
@@ -495,14 +532,14 @@ class _Miniatura extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bytes = registo.bytes;
-    final fotografia = registo.fotografia;
+    final bytes = fotografia.bytes;
+    final ficheiro = fotografia.ficheiro;
     final Widget conteudo;
     if (bytes != null) {
       conteudo = _imagem(context, bytes);
-    } else if (fotografia != null) {
+    } else if (ficheiro != null) {
       conteudo = FutureBuilder<Uint8List>(
-        future: _descarregar(fotografia.id),
+        future: _descarregar(ficheiro.id),
         builder: (context, estado) {
           if (estado.hasData) return _imagem(context, estado.data!);
           if (estado.hasError) {
@@ -521,7 +558,7 @@ class _Miniatura extends StatelessWidget {
         },
       );
     } else {
-      // A nota já chegou à API, mas a fotografia ainda não.
+      // A nota fala da fotografia, mas ela não está na lista de ficheiros.
       conteudo = const Icon(Icons.image_outlined, color: CoresApp.textoSuave);
     }
     return ClipRRect(

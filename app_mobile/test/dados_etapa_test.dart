@@ -144,10 +144,11 @@ void main() {
         autor: 'Ana Martins',
         conteudo: notaDaFotografia(
           'Ponto de contacto ajustado.',
-          'Enceramento',
           'foto_501.jpg',
         ),
         dataCriacao: agora,
+        etapaTrabalhoId: 102, // Enceramento
+        etapa: 'Enceramento',
       ),
     ));
     fotografiasDemo[21] = [
@@ -157,6 +158,7 @@ void main() {
         tipo: 'Fotografia',
         carregadoPor: 'Ana Martins',
         dataCarregamento: agora,
+        comentarioId: 50,
       ),
       FicheiroTrabalho(
         id: 502,
@@ -175,7 +177,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Ponto de contacto ajustado.'), findsOneWidget);
-    expect(find.textContaining('Fotografia da etapa'), findsNothing);
+    expect(find.textContaining('Anexo:'), findsNothing);
     expect(find.text('Fotografia sem nota'), findsOneWidget);
     final miniaturas = find.byWidgetPredicate(
       (widget) => widget is Image && widget.semanticLabel == 'Fotografia',
