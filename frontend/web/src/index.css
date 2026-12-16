@@ -725,41 +725,6 @@ button {
   gap: 10px;
 }
 
-.mobile-device-frame .mobile-disclosure {
-  color: var(--ink);
-  font-size: var(--mobile-copy-size);
-}
-
-.mobile-device-frame .mobile-disclosure > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: var(--mobile-control-height);
-  padding-block: 10px;
-  cursor: pointer;
-  font-weight: 600;
-  list-style: none;
-}
-
-.mobile-device-frame .mobile-disclosure > summary::-webkit-details-marker {
-  display: none;
-}
-
-.mobile-device-frame .mobile-disclosure > summary::after {
-  content: '+';
-  color: var(--gold-ink);
-  font-size: 22px;
-}
-
-.mobile-device-frame .mobile-disclosure[open] > summary::after {
-  content: '−';
-}
-
-.mobile-device-frame .mobile-disclosure[open] > summary {
-  margin-bottom: 12px;
-}
-
 .mobile-device-frame .mobile-detail-panel {
   padding: 8px 16px;
   background: var(--surface);

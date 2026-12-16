@@ -12,6 +12,7 @@ import {
 import ClinicDesktopNewOrder from './ClinicDesktopNewOrder'
 import PedidoAlteracaoClinica from '../../components/PedidoAlteracaoClinica'
 import ClinicDesktopOrderDetail from './ClinicDesktopOrderDetail'
+import { AppIcon } from '../../components/icons'
 
 // Encomendas por página na lista
 const POR_PAGINA = 20
@@ -406,9 +407,10 @@ export default function ClinicDesktopDashboard({
             </p>
             <button
               onClick={() => onViewChange('encomendas')}
-              className="text-[12px] text-[#C9A227] hover:text-[#8A6F14] transition-colors"
+              className="inline-flex items-center gap-1 text-[12px] text-[#C9A227] hover:text-[#8A6F14] transition-colors"
             >
-              Ver todas →
+              Ver todas
+              <AppIcon name="arrow-right" className="h-3.5 w-3.5" />
             </button>
           </div>
           <div className="space-y-2.5">

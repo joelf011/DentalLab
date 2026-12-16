@@ -440,13 +440,10 @@ function TopBar({
         {showHamburger && (
           <button
             onClick={onHamburger}
+            aria-label="Abrir o menu"
             className="p-2 -ml-1 text-[#475569] hover:text-[#1F2937] transition-colors rounded-sm hover:bg-slate-100"
           >
-            <span className="block w-4 space-y-1">
-              <span className="block h-px bg-current" />
-              <span className="block h-px bg-current" />
-              <span className="block h-px bg-current" />
-            </span>
+            <AppIcon name="menu" className="h-4 w-4" />
           </button>
         )}
         <div>

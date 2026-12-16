@@ -885,9 +885,10 @@ export function Pagination({
         <button
           onClick={() => onChange(page - 1)}
           disabled={page === 1}
-          className="px-2 py-1 text-[11px] text-[var(--muted)] hover:text-[var(--ink)] disabled:opacity-30 disabled:cursor-not-allowed"
+          aria-label="Página anterior"
+          className="px-2 py-1 text-[var(--muted)] hover:text-[var(--ink)] disabled:opacity-30 disabled:cursor-not-allowed"
         >
-          ‹
+          <AppIcon name="chevron-left" className="h-3.5 w-3.5" />
         </button>
         {paginasVisiveis(page, pages).map((p, i) =>
           p === 0 ? (
@@ -914,9 +915,10 @@ export function Pagination({
         <button
           onClick={() => onChange(page + 1)}
           disabled={page === pages}
-          className="px-2 py-1 text-[11px] text-[var(--muted)] hover:text-[var(--ink)] disabled:opacity-30 disabled:cursor-not-allowed"
+          aria-label="Página seguinte"
+          className="px-2 py-1 text-[var(--muted)] hover:text-[var(--ink)] disabled:opacity-30 disabled:cursor-not-allowed"
         >
-          ›
+          <AppIcon name="chevron-right" className="h-3.5 w-3.5" />
         </button>
       </div>
     </div>

@@ -96,9 +96,10 @@ export default function Login({ onLogin, onBack, onSwitchApp }: LoginProps) {
                 </p>
                 <button
                   onClick={closeForgot}
-                  className="text-[12px] text-[var(--gold-ink)] hover:opacity-80"
+                  className="inline-flex items-center gap-1.5 text-[12px] text-[var(--gold-ink)] hover:opacity-80"
                 >
-                  ← Voltar ao início de sessão
+                  <AppIcon name="arrow-left" className="h-3.5 w-3.5" />
+                  Voltar ao início de sessão
                 </button>
               </div>
             ) : (
@@ -144,9 +145,10 @@ export default function Login({ onLogin, onBack, onSwitchApp }: LoginProps) {
                 </form>
                 <button
                   onClick={closeForgot}
-                  className="mt-4 text-[11px] text-[var(--muted)] hover:text-[var(--gold-ink)]"
+                  className="mt-4 inline-flex items-center gap-1.5 text-[11px] text-[var(--muted)] hover:text-[var(--gold-ink)]"
                 >
-                  ← Voltar ao início de sessão
+                  <AppIcon name="arrow-left" className="h-3.5 w-3.5" />
+                  Voltar ao início de sessão
                 </button>
               </>
             )}
@@ -161,9 +163,10 @@ export default function Login({ onLogin, onBack, onSwitchApp }: LoginProps) {
       <div className="fixed top-5 left-5">
         <button
           onClick={onBack}
-          className="text-[11px] text-[var(--muted)] hover:text-[var(--gold-ink)]"
+          className="inline-flex items-center gap-1.5 text-[11px] text-[var(--muted)] hover:text-[var(--gold-ink)]"
         >
-          ← Voltar ao website
+          <AppIcon name="arrow-left" className="h-3.5 w-3.5" />
+          Voltar ao website
         </button>
       </div>
       <div className="fixed top-5 right-5">
@@ -269,9 +272,10 @@ export default function Login({ onLogin, onBack, onSwitchApp }: LoginProps) {
         {onSwitchApp && (
           <button
             onClick={onSwitchApp}
-            className="mt-5 w-full py-2 text-center text-[12px] text-[var(--muted)] hover:text-[var(--gold-ink)] transition-colors"
+            className="mt-5 w-full py-2 inline-flex items-center justify-center gap-1.5 text-[12px] text-[var(--muted)] hover:text-[var(--gold-ink)] transition-colors"
           >
-            Aceder à aplicação móvel →
+            Aceder à aplicação móvel
+            <AppIcon name="arrow-right" className="h-3.5 w-3.5" />
           </button>
         )}
       </div>
