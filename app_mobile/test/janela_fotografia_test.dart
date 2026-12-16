@@ -126,9 +126,11 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final trabalho = trabalhosDemo.first;
-    final notasAntes = [...?notasDemo[trabalho.id]];
+    final notasAntes = List.of(notasDemo);
     addTearDown(() {
-      notasDemo[trabalho.id] = notasAntes;
+      notasDemo
+        ..clear()
+        ..addAll(notasAntes);
       fotografiasDemo.clear();
       bytesDemo.clear();
     });
@@ -166,8 +168,9 @@ void main() {
     expect(find.text('Fotografia adicionada'), findsOneWidget);
 
     final fotografia = fotografiasDemo[trabalho.id]!.single;
+    expect(notasDemo.last.$1, trabalho.id);
     expect(
-      notasDemo[trabalho.id]!.last.conteudo,
+      notasDemo.last.$2.conteudo,
       notaDaFotografia(
         'Bolha junto ao 15.',
         trabalho.etapaAtual!.nome,

@@ -87,19 +87,17 @@ export function StepCompletionForm({
               ? 'outro'
               : 'livre'
         const destinoApi = action === 'clinic' ? 'prova' : 'avancar'
+        // A nota de transição vai no próprio pedido: fica ligada à etapa concluída,
+        // na mesma transação (se o concluir falhar, a nota também não fica)
+        const notaLimpa = notes.trim()
         await pedido('POST', `/etapas-trabalho/${current.id}/concluir`, {
           atribuicao: atribuicaoApi,
           destino: destinoApi,
           ...(atribuicaoApi === 'outro' && collaboratorId
             ? { colaborador_id: Number(collaboratorId) }
             : {}),
+          ...(notaLimpa ? { nota: notaLimpa } : {}),
         })
-        const notaLimpa = notes.trim()
-        if (notaLimpa) {
-          await pedido('POST', `/trabalhos/${work.id}/notas`, {
-            conteudo: notaLimpa,
-          })
-        }
       }
       onDone()
     } catch (cause) {
@@ -185,7 +183,7 @@ export function StepCompletionForm({
             }}
             options={[
               { value: 'free', label: 'Deixar livre' },
-              { value: 'self', label: 'Atribuir a Mim' },
+              { value: 'self', label: 'Atribuir a Mim (fica logo iniciada)' },
               { value: 'other', label: 'Atribuir a Outro Colaborador' },
             ]}
             required
@@ -211,7 +209,7 @@ export function StepCompletionForm({
         label="Notas de Transição / Observações para a Próxima Etapa"
         value={notes}
         onChange={setNotes}
-        placeholder="Opcional — guardado como nota interna"
+        placeholder="Opcional — aparece a quem fizer a próxima etapa"
         rows={3}
       />
       <p className="step-completion-caption">
@@ -219,7 +217,8 @@ export function StepCompletionForm({
           name="lock"
           className="inline-block align-middle mr-1 h-3.5 w-3.5"
         />{' '}
-        Nota de transição: Interna — não visível à clínica.
+        Nota de transição: interna (a clínica não a vê). Aparece no Processo, na
+        etapa seguinte, e nas Notas internas.
       </p>
       <details>
         <summary className="step-completion-options">

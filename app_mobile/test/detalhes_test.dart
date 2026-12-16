@@ -31,6 +31,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: PaginaDetalheTrabalho(trabalho: trabalho)),
     );
+    // Espera pelas notas do trabalho (carregam depois de o ecrã abrir)
+    await tester.pumpAndSettle();
   }
 
   // Escolhe uma opção numa lista (DropdownButtonFormField).

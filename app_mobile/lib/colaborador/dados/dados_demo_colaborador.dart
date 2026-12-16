@@ -2,10 +2,10 @@
 // base de dados. Só são usados enquanto configuracao.dart tiver usarDadosDemo = true.
 import 'dart:typed_data';
 
-import 'package:app_mobile/cliente/dados/encomenda.dart' show Comentario;
 import 'package:app_mobile/cliente/dados/notificacao.dart';
 import 'package:app_mobile/colaborador/dados/colaborador.dart';
 import 'package:app_mobile/colaborador/dados/ficheiro_trabalho.dart';
+import 'package:app_mobile/colaborador/dados/nota_trabalho.dart';
 import 'package:app_mobile/colaborador/dados/trabalho.dart';
 
 DateTime _daquiA(int dias) => DateTime.now().add(Duration(days: dias));
@@ -168,21 +168,6 @@ final trabalhosDemo = [
   ),
 ];
 
-// Notas internas de cada trabalho (id do trabalho -> notas), como em
-// vw_comentario. O Pedro deixou uma nota ao concluir o Gesso do trabalho 21.
-final notasDemo = <int, List<Comentario>>{
-  21: [
-    Comentario(
-      id: 1,
-      autor: 'Pedro Santos',
-      conteudo:
-          'Modelo com uma pequena bolha junto ao 15, já corrigida. '
-          'Confirmar o ponto de contacto com o 14.',
-      dataCriacao: _daquiA(-5),
-    ),
-  ],
-};
-
 // Fotografias tiradas nas etapas (id do trabalho -> ficheiros) e o conteúdo de
 // cada uma (id do ficheiro -> bytes). Começam vazias.
 final fotografiasDemo = <int, List<FicheiroTrabalho>>{};
@@ -208,5 +193,31 @@ final notificacoesColaboradorDemo = [
         '(ordem n.º 13).',
     dataCriacao: _daquiA(-3),
     dataLeitura: _daquiA(-3),
+  ),
+];
+
+// Notas internas dos trabalhos: (id do trabalho, nota). No trabalho 21, a nota de
+// transição da etapa Gesso (escrita ao concluí-la) e uma nota normal.
+final notasDemo = [
+  (
+    21,
+    NotaTrabalho(
+      id: 1,
+      autor: 'Pedro Santos',
+      conteudo:
+          'Modelo pronto. Atenção à margem do dente 15.\nAnexo: modelo.jpg',
+      dataCriacao: _daquiA(-5),
+      etapaTrabalhoId: 101,
+      etapa: 'Gesso',
+    ),
+  ),
+  (
+    21,
+    NotaTrabalho(
+      id: 2,
+      autor: 'Ana Martins',
+      conteudo: 'A clínica pediu um tom ligeiramente mais claro.',
+      dataCriacao: _daquiA(-1),
+    ),
   ),
 ];

@@ -41,6 +41,7 @@ import {
 import {
   DEADLINE_OPTIONS,
   matchesDeadline,
+  semAcentos,
   type DeadlineFilter,
 } from '../../workFilters'
 import EditWorkModal, {
@@ -59,6 +60,7 @@ export type GrupoPainel =
   | 'em_espera'
   | 'perto_prazo'
   | 'concluidas'
+  | 'prioritarios'
 
 const GRUPOS_PAINEL: Record<
   Exclude<GrupoPainel, ''>,
@@ -86,6 +88,14 @@ const GRUPOS_PAINEL: Record<
       w.diasParaPrazo != null &&
       w.diasParaPrazo >= 0 &&
       w.diasParaPrazo <= 3,
+  },
+  prioritarios: {
+    texto: 'Prioritários (em produção, com prazo, do mais urgente)',
+    regra: (w) =>
+      Boolean(w.prazo) &&
+      ['Por iniciar', 'Em processamento', 'Em prova'].includes(
+        w.estadoOrdem ?? '',
+      ),
   },
   concluidas: {
     texto: 'Concluídas e entregues',
@@ -207,7 +217,10 @@ export default function Trabalhos({
   const [filterCliente, setFilterCliente] = useState('')
   const [filterType, setFilterType] = useState('')
   const [filterDeadline, setFilterDeadline] = useState<DeadlineFilter>('')
-  const [sortKey, setSortKey] = useState<SortKey>('padrao')
+  // Vindo de "Trabalhos Prioritários", ordena pelo prazo (o mais urgente primeiro)
+  const [sortKey, setSortKey] = useState<SortKey>(
+    grupoInicial === 'prioritarios' ? 'prazo' : 'padrao',
+  )
   const [sortDir, setSortDir] = useState<SortDir>('asc')
   const [page, setPage] = useState(1)
   const [showFilters, setShowFilters] = useState(false)
@@ -277,17 +290,21 @@ export default function Trabalhos({
   // (Cada trabalho traz a natureza da sua encomenda: todos têm a mesma.)
   const filtered = useMemo(() => {
     let data = encomendas
-    const q = search.toLowerCase()
+    // Sem acentos nem maiúsculas: "clinica" encontra "Clínica"
+    const q = semAcentos(search.trim())
     if (q)
       data = data.filter((e) =>
-        e.trabalhos.some(
-          (w) =>
-            w.ref.toLowerCase().includes(q) ||
-            w.identificadorPaciente.toLowerCase().includes(q) ||
-            w.clienteName.toLowerCase().includes(q) ||
-            w.medico.toLowerCase().includes(q) ||
-            w.tipoName.toLowerCase().includes(q) ||
-            w.etapaAtual.toLowerCase().includes(q),
+        e.trabalhos.some((w) =>
+          [
+            w.ref,
+            w.identificadorPaciente,
+            w.clienteName,
+            w.medico,
+            w.tipoName,
+            w.etapaAtual,
+            w.estadoOrdem ?? '',
+            w.natureza === 'digital' ? 'Digital' : 'Físico',
+          ].some((campo) => semAcentos(campo).includes(q)),
         ),
       )
     if (grupo) data = data.filter((e) => GRUPOS_PAINEL[grupo].regra(e.dados))
@@ -362,12 +379,14 @@ export default function Trabalhos({
     )
 
   const paged = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE)
+  // Filtros ativos (contando o do painel, se se veio de um cartão)
   const activeFilters = [
     filterStatus,
     filterNat,
     filterCliente,
     filterType,
     filterDeadline,
+    grupo,
   ].filter(Boolean).length
 
   return (
@@ -392,7 +411,8 @@ export default function Trabalhos({
               : 'border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--muted)]'
           }`}
         >
-          ⊟ Filtros{' '}
+          <AppIcon name="filter" className="h-3.5 w-3.5" />
+          Filtros{' '}
           {activeFilters > 0 && (
             <span className="bg-[var(--gold)] text-[var(--primary-foreground)] text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
               {activeFilters}
@@ -488,11 +508,13 @@ export default function Trabalhos({
                 setFilterCliente('')
                 setFilterType('')
                 setFilterDeadline('')
+                setGrupo('')
                 setPage(1)
               }}
-              className="text-[11px] text-[var(--muted)] hover:text-[var(--badge-standby-text)] transition-colors"
+              className="inline-flex items-center gap-1 text-[11px] text-[var(--muted)] hover:text-[var(--badge-standby-text)] transition-colors"
             >
-              ✕ Limpar filtros
+              <AppIcon name="x" className="h-3 w-3" />
+              Limpar filtros
             </button>
           )}
           <span className="ml-auto text-[11px] text-[var(--muted)] font-mono">
@@ -511,9 +533,10 @@ export default function Trabalhos({
               setGrupo('')
               setPage(1)
             }}
-            className="text-[11px] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+            className="inline-flex items-center gap-1 text-[11px] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
           >
-            ✕ Ver todas
+            <AppIcon name="x" className="h-3 w-3" />
+            Ver todas
           </button>
         </div>
       )}
@@ -593,7 +616,7 @@ export default function Trabalhos({
 
             {paged.length === 0 ? (
               <EmptyState
-                icon="⊞"
+                icon="search"
                 title="Sem resultados"
                 description="Nenhuma encomenda corresponde aos filtros actuais. Tente ajustar a pesquisa ou filtros."
               />

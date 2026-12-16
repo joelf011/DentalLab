@@ -268,12 +268,16 @@ CREATE TABLE comentario (
     data_criacao        TIMESTAMPTZ NOT NULL DEFAULT now(),
     data_edicao         TIMESTAMPTZ,
     eliminado_em        TIMESTAMPTZ,
-    CONSTRAINT ck_comentario_associacao CHECK (num_nonnulls(ordem_trabalho_id, trabalho_id) = 1)
+    -- nota de transição: a etapa concluída quando a nota foi escrita (só em notas de um trabalho)
+    etapa_trabalho_id   BIGINT      REFERENCES etapa_trabalho (id),
+    CONSTRAINT ck_comentario_associacao CHECK (num_nonnulls(ordem_trabalho_id, trabalho_id) = 1),
+    CONSTRAINT ck_comentario_etapa CHECK (etapa_trabalho_id IS NULL OR trabalho_id IS NOT NULL)
 );
 
 CREATE INDEX ix_comentario_ordem      ON comentario (ordem_trabalho_id);
 CREATE INDEX ix_comentario_trabalho   ON comentario (trabalho_id);
 CREATE INDEX ix_comentario_utilizador ON comentario (utilizador_id);
+CREATE INDEX ix_comentario_etapa      ON comentario (etapa_trabalho_id);
 
 -- Notificações dentro do sistema (sininho), não push
 CREATE TABLE notificacao (

@@ -63,12 +63,14 @@ class _DadosDaEtapaState extends State<DadosDaEtapa> {
 
   Future<_Registos> _carregar() async {
     final trabalho = widget.trabalho;
-    final desde = etapaAnterior(trabalho)?.dataInicio;
-    final inicio = trabalho.etapaAtual?.dataInicio;
+    final anterior = etapaAnterior(trabalho);
+    final atual = trabalho.etapaAtual;
+    final desde = anterior?.dataInicio;
+    final inicio = atual?.dataInicio;
     if (desde == null && inicio == null) return const _Registos();
 
     final notas = await _servidor.obterNotas(trabalho.id);
-    final ficheiros = await _servidor.obterFicheiros(trabalho.id);
+    final ficheiros = await _servidor.obterFotografias(trabalho.id);
 
     // As fotografias deste trabalho ainda no telemóvel, por enviar.
     final porEnviar = <String, Uint8List>{};
@@ -89,10 +91,11 @@ class _DadosDaEtapaState extends State<DadosDaEtapa> {
       }
     }
 
-    List<RegistoEtapa> entre(DateTime desde, DateTime? ate) {
+    List<RegistoEtapa> entre(DateTime desde, DateTime? ate, int etapaId) {
       return registosEntre(
         desde,
         ate,
+        etapaId: etapaId,
         notas: notas,
         ficheiros: ficheiros,
         porEnviar: porEnviar,
@@ -101,8 +104,8 @@ class _DadosDaEtapaState extends State<DadosDaEtapa> {
     }
 
     return _Registos(
-      daAnterior: desde == null ? const [] : entre(desde, inicio),
-      nestaEtapa: inicio == null ? const [] : entre(inicio, null),
+      daAnterior: desde == null ? const [] : entre(desde, inicio, anterior!.id),
+      nestaEtapa: inicio == null ? const [] : entre(inicio, null, atual!.id),
     );
   }
 

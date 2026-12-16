@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
-import 'package:app_mobile/cliente/dados/encomenda.dart' show Comentario;
 import 'package:app_mobile/colaborador/dados/ficheiro_trabalho.dart';
 import 'package:app_mobile/colaborador/dados/fotos_pendentes.dart';
+import 'package:app_mobile/colaborador/dados/nota_trabalho.dart';
 
 // A nota que acompanha uma fotografia: a descrição escrita pelo colaborador e,
 // na última linha, a etapa e o nome da fotografia. Assim também se sabe, no
@@ -31,7 +31,7 @@ class RegistoEtapa {
   // junta-se a fotografia: a que já está na API ou a que ainda está no
   // telemóvel por enviar.
   factory RegistoEtapa.daNota(
-    Comentario nota, {
+    NotaTrabalho nota, {
     Map<String, FicheiroTrabalho> fotografias = const {},
     Map<String, Uint8List> porEnviar = const {},
   }) {
@@ -78,7 +78,7 @@ List<RegistoEtapa> registosPorEnviar(
         )
       else if (!foto.notaEnviada)
         RegistoEtapa.daNota(
-          Comentario(
+          NotaTrabalho(
             id: foto.id,
             autor: autor,
             conteudo: foto.nota!,
@@ -89,21 +89,25 @@ List<RegistoEtapa> registosPorEnviar(
   ];
 }
 
-// Os registos feitos entre [desde] e [ate] (sem fim, se ate for null), do mais
-// antigo para o mais recente.
+// Os registos de uma etapa, do mais antigo para o mais recente: os feitos
+// desde que a etapa começou [desde] até a seguinte começar [ate] (sem fim, se
+// ate for null).
+// As notas de transição trazem a etapa a que pertencem (etapaId): contam só
+// nessa etapa, mesmo que a seguinte tenha começado no mesmo instante.
 // notas e ficheiros: os do trabalho, vindos da API.
 // porEnviar: as fotografias deste trabalho ainda no telemóvel, pelo nome.
 // locais: as fotografias por enviar cuja nota também ainda não foi enviada.
 List<RegistoEtapa> registosEntre(
   DateTime desde,
   DateTime? ate, {
-  required List<Comentario> notas,
+  required int etapaId,
+  required List<NotaTrabalho> notas,
   required List<FicheiroTrabalho> ficheiros,
   Map<String, Uint8List> porEnviar = const {},
   List<RegistoEtapa> locais = const [],
 }) {
   bool naEtapa(DateTime data) =>
-      !data.isBefore(desde) && (ate == null || !data.isAfter(ate));
+      !data.isBefore(desde) && (ate == null || data.isBefore(ate));
 
   final fotografias = {
     for (final ficheiro in ficheiros)
@@ -118,7 +122,10 @@ List<RegistoEtapa> registosEntre(
       porEnviar: porEnviar,
     );
     if (registo.nomeFotografia != null) comNota.add(registo.nomeFotografia!);
-    if (naEtapa(registo.data)) registos.add(registo);
+    final daEtapa = nota.etapaTrabalhoId == null
+        ? naEtapa(registo.data)
+        : nota.etapaTrabalhoId == etapaId;
+    if (daEtapa) registos.add(registo);
   }
   for (final fotografia in fotografias.values) {
     if (!comNota.contains(fotografia.nome) &&

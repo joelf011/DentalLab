@@ -65,7 +65,7 @@ export function EscolherAnexos({
                 onClick={() => onChange(anexos.filter((_, j) => j !== i))}
                 className="text-[var(--muted)] hover:text-red-700"
               >
-                ×
+                <AppIcon name="x" className="h-3 w-3" />
               </button>
             </li>
           ))}

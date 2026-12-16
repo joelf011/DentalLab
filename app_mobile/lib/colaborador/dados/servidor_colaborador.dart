@@ -1,12 +1,13 @@
 import 'dart:typed_data';
 
 import 'package:app_mobile/autenticacao/dados/sessao.dart';
-import 'package:app_mobile/cliente/dados/encomenda.dart' show Comentario;
 import 'package:app_mobile/cliente/dados/notificacao.dart';
 import 'package:app_mobile/colaborador/dados/colaborador.dart';
 import 'package:app_mobile/colaborador/dados/dados_demo_colaborador.dart';
 import 'package:app_mobile/colaborador/dados/ficheiro_trabalho.dart';
+import 'package:app_mobile/colaborador/dados/nota_trabalho.dart';
 import 'package:app_mobile/colaborador/dados/trabalho.dart';
+import 'package:app_mobile/comum/anexos.dart';
 import 'package:app_mobile/comum/api.dart';
 import 'package:app_mobile/configuracao.dart';
 
@@ -132,8 +133,10 @@ class ServidorColaborador {
   }
 
   // Concluir a etapa atual: preenche data_conclusao.
-  // atribuicao: livre | eu | outro (com colaboradorId) — responsável da etapa seguinte.
+  // atribuicao: livre | eu | outro (com colaboradorId) — responsável da etapa seguinte
+  // (com "eu" e "avancar", a etapa seguinte fica logo iniciada).
   // destino: avancar | prova (ordem passa a "Em prova").
+  // nota: a nota de transição (opcional), ligada à etapa concluída, no mesmo pedido.
   Future<void> concluirEtapa(
     int etapaTrabalhoId, {
     required String atribuicao,
@@ -150,6 +153,7 @@ class ServidorColaborador {
       'destino': destino,
       if (atribuicao == 'outro' && colaboradorId != null)
         'colaborador_id': colaboradorId,
+      if (nota.trim().isNotEmpty) 'nota': nota.trim(),
     };
     await pedidoPost('/etapas-trabalho/$etapaTrabalhoId/concluir', corpo);
   }
@@ -166,15 +170,30 @@ class ServidorColaborador {
     });
   }
 
-  // GET /api/trabalhos/:id/notas: notas internas do trabalho, da mais antiga
-  // para a mais recente (a clínica não as vê).
-  Future<List<Comentario>> obterNotas(int trabalhoId) async {
+  // GET /trabalhos/:id/notas: as notas internas do trabalho (as mais antigas
+  // primeiro), incluindo as de transição.
+  // (com os dados de demonstração vêm logo, sem a espera simulada)
+  Future<List<NotaTrabalho>> obterNotas(int trabalhoId) async {
     if (usarDadosDemo) {
-      await _esperar();
-      return [...?notasDemo[trabalhoId]];
+      return notasDemo
+          .where((n) => n.$1 == trabalhoId)
+          .map((n) => n.$2)
+          .toList();
     }
     final lista = await pedidoGet('/trabalhos/$trabalhoId/notas') as List;
-    return lista.map((linha) => Comentario.deJson(linha)).toList();
+    return lista
+        .map((n) => NotaTrabalho.deJson(Map<String, dynamic>.from(n as Map)))
+        .toList();
+  }
+
+  // GET /trabalhos/:id/ficheiros: os ficheiros internos do trabalho (para abrir
+  // as fotografias anexadas às notas).
+  Future<List<FicheiroAnexo>> obterFicheiros(int trabalhoId) async {
+    if (usarDadosDemo) return const [];
+    final lista = await pedidoGet('/trabalhos/$trabalhoId/ficheiros') as List;
+    return lista
+        .map((f) => FicheiroAnexo.deJson(Map<String, dynamic>.from(f as Map)))
+        .toList();
   }
 
   // POST /api/trabalhos/:id/notas: comentário interno associado ao trabalho
@@ -182,14 +201,15 @@ class ServidorColaborador {
   Future<void> adicionarNota(int trabalhoId, String conteudo) async {
     if (usarDadosDemo) {
       await _esperar();
-      (notasDemo[trabalhoId] ??= []).add(
-        Comentario(
+      notasDemo.add((
+        trabalhoId,
+        NotaTrabalho(
           id: DateTime.now().millisecondsSinceEpoch,
           autor: Sessao.atual?.nome ?? '',
           conteudo: conteudo,
           dataCriacao: DateTime.now(),
         ),
-      );
+      ));
       return;
     }
     await pedidoPost('/trabalhos/$trabalhoId/notas', {'conteudo': conteudo});
@@ -226,15 +246,18 @@ class ServidorColaborador {
     );
   }
 
-  // GET /api/trabalhos/:id/ficheiros: os ficheiros internos do trabalho (as
-  // fotografias tiradas nas etapas), do mais antigo para o mais recente.
-  Future<List<FicheiroTrabalho>> obterFicheiros(int trabalhoId) async {
+  // GET /api/trabalhos/:id/ficheiros, só as fotografias tiradas nas etapas,
+  // com a data e quem as enviou, da mais antiga para a mais recente.
+  Future<List<FicheiroTrabalho>> obterFotografias(int trabalhoId) async {
     if (usarDadosDemo) {
       await _esperar();
       return [...?fotografiasDemo[trabalhoId]];
     }
     final lista = await pedidoGet('/trabalhos/$trabalhoId/ficheiros') as List;
-    return lista.map((linha) => FicheiroTrabalho.deJson(linha)).toList();
+    return lista
+        .map((linha) => FicheiroTrabalho.deJson(linha))
+        .where((ficheiro) => ficheiro.eFotografia)
+        .toList();
   }
 
   // GET /api/ficheiros/:id: o conteúdo de um ficheiro (ex.: uma fotografia,
@@ -244,6 +267,6 @@ class ServidorColaborador {
       await _esperar();
       return bytesDemo[ficheiroId]!;
     }
-    return pedidoBytes('/ficheiros/$ficheiroId');
+    return descarregarBytes('/ficheiros/$ficheiroId');
   }
 }

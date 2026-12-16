@@ -5,6 +5,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { AppIcon } from './components/icons'
 
 export type Theme = 'light' | 'dark'
 
@@ -69,9 +70,7 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
       title={theme === 'light' ? 'Modo escuro' : 'Modo claro'}
       className={`theme-toggle inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors ${className}`}
     >
-      <span aria-hidden="true" className="text-sm">
-        {theme === 'light' ? '☾' : '☀'}
-      </span>
+      <AppIcon name={theme === 'light' ? 'moon' : 'sun'} className="h-4 w-4" />
     </button>
   )
 }

@@ -6,9 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:app_mobile/app.dart';
 import 'package:app_mobile/app_go_router.dart';
 import 'package:app_mobile/autenticacao/dados/sessao.dart';
-import 'package:app_mobile/cliente/dados/encomenda.dart' show Comentario;
 import 'package:app_mobile/colaborador/dados/dados_demo_colaborador.dart';
 import 'package:app_mobile/colaborador/dados/ficheiro_trabalho.dart';
+import 'package:app_mobile/colaborador/dados/nota_trabalho.dart';
 import 'package:app_mobile/colaborador/dados/registo_etapa.dart';
 import 'package:app_mobile/colaborador/dados/trabalho.dart';
 import 'package:app_mobile/colaborador/trabalhos/widget_dados_etapa.dart';
@@ -17,7 +17,7 @@ import 'package:app_mobile/colaborador/trabalhos/widget_dados_etapa.dart';
 // anterior e seguinte, notas da etapa anterior, o que já foi registado nesta
 // etapa, Nota e Fotografia.
 void main() {
-  late Map<int, List<Comentario>> notasIniciais;
+  late List<(int, NotaTrabalho)> notasIniciais;
   // Uma imagem PNG de 1x1
   final png = base64Decode(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk'
@@ -27,10 +27,7 @@ void main() {
   setUp(() {
     Sessao.atual = null;
     rotas.go(Rotas.login);
-    notasIniciais = {
-      for (final entrada in notasDemo.entries)
-        entrada.key: List.of(entrada.value),
-    };
+    notasIniciais = List.of(notasDemo);
   });
 
   tearDown(() {
@@ -129,13 +126,10 @@ void main() {
     expect(find.text('Fresagem'), findsOneWidget);
     expect(find.text('A2'), findsOneWidget);
     expect(find.text('15'), findsOneWidget);
-    expect(find.textContaining('pequena bolha junto ao 15'), findsOneWidget);
+    // A nota de transição do Gesso (ligada a essa etapa).
+    expect(find.textContaining('margem do dente 15'), findsOneWidget);
     expect(find.text('Sem notas da etapa anterior.'), findsNothing);
     expect(find.text('NESTA ETAPA'), findsOneWidget);
-    expect(
-      find.text('Ainda sem notas nem fotografias nesta etapa.'),
-      findsOneWidget,
-    );
   });
 
   testWidgets('os meus: a fotografia e a nota desta etapa ficam à vista', (
@@ -143,8 +137,9 @@ void main() {
   ) async {
     // Tirada nesta etapa, com a sua nota, e uma antiga ainda sem nota.
     final agora = DateTime.now();
-    notasDemo[21]!.add(
-      Comentario(
+    notasDemo.add((
+      21,
+      NotaTrabalho(
         id: 50,
         autor: 'Ana Martins',
         conteudo: notaDaFotografia(
@@ -154,7 +149,7 @@ void main() {
         ),
         dataCriacao: agora,
       ),
-    );
+    ));
     fotografiasDemo[21] = [
       FicheiroTrabalho(
         id: 501,
@@ -202,6 +197,10 @@ void main() {
     await tester.tap(find.text('Ver dados do trabalho'));
     await tester.pumpAndSettle();
     expect(find.text('Sem notas da etapa anterior.'), findsOneWidget);
+    expect(
+      find.text('Ainda sem notas nem fotografias nesta etapa.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('os meus: nota interna e fotografia sem sair da lista', (
@@ -219,7 +218,8 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(find.text('Nota adicionada'), findsOneWidget);
-    expect(notasDemo[21]!.last.conteudo, 'Falta polir.');
+    expect(notasDemo.last.$1, 21);
+    expect(notasDemo.last.$2.conteudo, 'Falta polir.');
     // Fica logo à vista em "Nesta etapa".
     expect(find.text('Falta polir.'), findsOneWidget);
     expect(

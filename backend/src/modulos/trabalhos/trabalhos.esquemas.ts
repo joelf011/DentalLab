@@ -159,6 +159,8 @@ export const concluirEtapa = {
   description:
     'Só quem a assumiu, ou o Administrador. Escolhe quem fica com a etapa seguinte (ninguém, eu ou outro ' +
     'colaborador) e se o trabalho avança ou vai para prova na clínica (a ordem passa a "Em prova"). ' +
+    'Com "eu" e "avancar", a etapa seguinte fica logo iniciada por quem concluiu. ' +
+    'A "nota" (opcional) fica como nota interna do trabalho, ligada à etapa concluída (nota de transição). ' +
     'Quem está marcado como ausente não pode ficar com a etapa seguinte (409). ' +
     'Para pôr a ordem em espera usa-se POST /ordens/:id/estado.',
   params: paramId,
@@ -175,6 +177,11 @@ export const concluirEtapa = {
         type: 'string',
         enum: ['avancar', 'prova'],
         description: 'avancar: segue a produção. prova: a ordem passa a "Em prova" (prova clínica).',
+      },
+      nota: {
+        type: 'string',
+        maxLength: 5000,
+        description: 'Nota de transição para quem fizer a etapa seguinte (opcional; só o laboratório a vê).',
       },
     },
     required: ['atribuicao', 'destino'],

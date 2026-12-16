@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { exigirCargo, exigirLogin } from '../../comum/acesso.ts';
+import { exigirCargo } from '../../comum/acesso.ts';
 import { bd, escreverComo } from '../../comum/bd.ts';
 import { enviarErro } from '../../comum/erros.ts';
 import { alterarLaboratorio, esquemaLaboratorio, obterLaboratorio } from './laboratorio.esquemas.ts';
@@ -23,8 +23,9 @@ export async function rotasLaboratorio(app: FastifyInstance) {
   // Esquema com nome, usado pela resposta
   app.addSchema(esquemaLaboratorio);
 
-  // GET /api/v1/laboratorio: os dados do laboratório
-  app.get('/laboratorio', { schema: obterLaboratorio, preHandler: exigirLogin }, async (request, reply) => {
+  // GET /api/v1/laboratorio: os dados do laboratório. É pública (sem login): são dados da empresa,
+  // que o site mostra no rodapé e nas páginas de privacidade, cookies e termos.
+  app.get('/laboratorio', { schema: obterLaboratorio }, async (_request, reply) => {
     const resultado = await bd.query('SELECT * FROM vw_laboratorio');
     if (resultado.rows.length === 0) {
       return enviarErro(reply, 404, 'Os dados do laboratório não existem.');

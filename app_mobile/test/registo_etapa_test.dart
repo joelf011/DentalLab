@@ -2,9 +2,9 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:app_mobile/cliente/dados/encomenda.dart' show Comentario;
 import 'package:app_mobile/colaborador/dados/ficheiro_trabalho.dart';
 import 'package:app_mobile/colaborador/dados/fotos_pendentes.dart';
+import 'package:app_mobile/colaborador/dados/nota_trabalho.dart';
 import 'package:app_mobile/colaborador/dados/registo_etapa.dart';
 
 // O que fica registado em cada etapa: notas, fotografias com a sua nota e
@@ -13,12 +13,13 @@ void main() {
   final dia = DateTime(2026, 12, 10);
   final bytes = Uint8List.fromList([1, 2, 3]);
 
-  Comentario nota(int id, int horas, String conteudo) {
-    return Comentario(
+  NotaTrabalho nota(int id, int horas, String conteudo, {int? etapa}) {
+    return NotaTrabalho(
       id: id,
       autor: 'Ana Martins',
       conteudo: conteudo,
       dataCriacao: dia.add(Duration(hours: horas)),
+      etapaTrabalhoId: etapa,
     );
   }
 
@@ -63,6 +64,7 @@ void main() {
     final registos = registosEntre(
       dia.add(const Duration(hours: 9)),
       dia.add(const Duration(hours: 14)),
+      etapaId: 2,
       notas: [
         nota(1, 8, 'Antes da etapa'),
         nota(2, 12, notaDaFotografia('Com nota', 'Gesso', 'foto_2.jpg')),
@@ -87,10 +89,36 @@ void main() {
     final registos = registosEntre(
       dia.add(const Duration(hours: 9)),
       null,
+      etapaId: 2,
       notas: [nota(1, 8, 'Antes'), nota(2, 20, 'Depois')],
       ficheiros: const [],
     );
     expect(registos.map((registo) => registo.texto), ['Depois']);
+  });
+
+  test('a nota de transição conta só na etapa que foi concluída', () {
+    // Com "Atribuir a mim", a etapa seguinte começa no mesmo instante em que a
+    // nota de transição da anterior é escrita (às 14h).
+    final notas = [
+      nota(1, 14, 'Margem do 15 revista.', etapa: 1),
+      nota(2, 16, 'Falta polir.'),
+    ];
+    final anterior = registosEntre(
+      dia.add(const Duration(hours: 9)),
+      dia.add(const Duration(hours: 14)),
+      etapaId: 1,
+      notas: notas,
+      ficheiros: const [],
+    );
+    final atual = registosEntre(
+      dia.add(const Duration(hours: 14)),
+      null,
+      etapaId: 2,
+      notas: notas,
+      ficheiros: const [],
+    );
+    expect(anterior.map((registo) => registo.texto), ['Margem do 15 revista.']);
+    expect(atual.map((registo) => registo.texto), ['Falta polir.']);
   });
 
   test('a fotografia por enviar aparece com a imagem do telemóvel', () {
@@ -124,6 +152,7 @@ void main() {
     final registos = registosEntre(
       dia,
       null,
+      etapaId: 2,
       notas: [nota(9, 11, notaDaFotografia('Contacto', 'Gesso', 'foto_2.jpg'))],
       ficheiros: const [],
       porEnviar: porEnviar,

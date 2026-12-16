@@ -16,6 +16,7 @@ import {
   useToast,
 } from '../../components/ui'
 import StepCompletion from '../../components/StepCompletion'
+import { AppIcon } from '../../components/icons'
 import type { StepTransition } from '../../workflow'
 import {
   DEADLINE_OPTIONS,
@@ -141,7 +142,7 @@ function QueuedWorkCard({
             onClick={onStart}
             className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#C9A227] text-[#1F2937] rounded-lg text-[12px] font-semibold hover:bg-[#D4AF37] transition-colors shadow-sm"
           >
-            <span className="text-[10px]">▶</span>
+            <AppIcon name="play" className="h-3 w-3" />
             Iniciar Etapa
           </button>
         </div>
@@ -210,7 +211,7 @@ function ActiveManagedWorkCard({
             disabled={completing}
             className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 text-white rounded-lg text-[11px] font-semibold hover:bg-emerald-700 disabled:opacity-70 transition-colors"
           >
-            <span>✓</span>
+            <AppIcon name="check" className="h-3.5 w-3.5" />
             {completing ? 'Etapa concluída' : 'Concluir Etapa'}
           </button>
         </div>
@@ -573,7 +574,10 @@ export default function CollaboratorDashboard({
                 </>
               ) : visibleWorks.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16 text-center bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl">
-                  <span className="text-3xl text-[#E5E7EB] mb-3">◫</span>
+                  <AppIcon
+                    name="inbox"
+                    className="h-8 w-8 text-[#D1D5DB] mb-3"
+                  />
                   <p className="text-[13px] text-[#6B7280] font-serif">
                     Sem trabalhos
                   </p>

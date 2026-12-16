@@ -20,10 +20,15 @@ export const esquemaComentario = {
     data_criacao: { type: 'string', format: 'date-time' },
     data_edicao: { type: ['string', 'null'], format: 'date-time' },
     da_clinica: { type: 'boolean', description: 'true: escrito pela clínica; false: pelo laboratório.' },
+    etapa_trabalho_id: {
+      type: ['integer', 'null'],
+      description: 'Nota de transição: a etapa concluída quando foi escrita (POST /etapas-trabalho/:id/concluir).',
+    },
+    etapa: { type: ['string', 'null'], description: 'O nome dessa etapa.' },
   },
   required: [
     'id', 'ordem_trabalho_id', 'trabalho_id', 'utilizador_id', 'autor', 'cargo_autor', 'conteudo', 'data_criacao',
-    'data_edicao', 'da_clinica',
+    'data_edicao', 'da_clinica', 'etapa_trabalho_id', 'etapa',
   ],
 };
 

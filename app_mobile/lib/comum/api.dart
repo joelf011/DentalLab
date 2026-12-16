@@ -84,9 +84,9 @@ Future<dynamic> enviarFicheiro(
   });
 }
 
-// Descarrega um ficheiro (ex.: GET /ficheiros/1) e devolve o conteúdo em bytes
-// (ex.: uma fotografia, para a mostrar com Image.memory).
-Future<Uint8List> pedidoBytes(String caminho) async {
+// Descarrega um ficheiro (ex.: '/ficheiros/12') e devolve os bytes, para mostrar
+// uma fotografia na app. Os outros ficheiros abrem-se no site.
+Future<Uint8List> descarregarBytes(String caminho) async {
   final http.Response resposta;
   try {
     resposta = await http.get(
@@ -96,7 +96,7 @@ Future<Uint8List> pedidoBytes(String caminho) async {
   } on http.ClientException {
     throw Exception('Não foi possível ligar ao servidor. Tente novamente.');
   }
-  // Com erro, a resposta é JSON com a mensagem: lerResposta lança-a.
+  // Com erro, lerResposta lança a Exception com a mensagem da API
   if (resposta.statusCode >= 400) lerResposta(resposta);
   return resposta.bodyBytes;
 }

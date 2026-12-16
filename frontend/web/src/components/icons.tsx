@@ -24,8 +24,31 @@ export type IconName =
   | 'download'
   | 'upload'
   | 'paperclip'
+  | 'search'
+  | 'log-out'
+  | 'monitor'
+  | 'inbox'
+  | 'loader'
+  | 'x-circle'
+  | 'refresh'
+  | 'trash'
+  | 'circle-half'
+  | 'filter'
+  | 'moon'
+  | 'sun'
+  | 'check'
+  | 'x'
+  | 'play'
 
+// Os ícones do site são todos desenhados aqui, em SVG. Não se usam símbolos de texto
+// (como ⌕, ◷ ou ☾) como ícones: dependem das fontes de cada sistema e, em muitos
+// telemóveis e computadores, aparecem como um quadrado vazio ou com outro aspeto.
 const paths: Record<IconName, React.ReactNode> = {
+  play: (
+    <>
+      <path d="M7 4.5v15l12.5-7.5Z" />
+    </>
+  ),
   file: (
     <>
       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
@@ -136,10 +159,12 @@ const paths: Record<IconName, React.ReactNode> = {
       <path d="M4 21c0-5 3-8 8-8s8 3 8 8" />
     </>
   ),
+  // roda dentada (o sol do modo claro é o 'sun')
   settings: (
     <>
-      <circle cx="12" cy="12" r="3" />
-      <path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" />
+      <circle cx="12" cy="12" r="6.5" />
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" />
     </>
   ),
   bell: (
@@ -167,6 +192,67 @@ const paths: Record<IconName, React.ReactNode> = {
       <path d="m21 15-5-5L5 20" />
     </>
   ),
+  search: (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-4-4" />
+    </>
+  ),
+  'log-out': (
+    <>
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <path d="m16 17 5-5-5-5M21 12H9" />
+    </>
+  ),
+  monitor: (
+    <>
+      <rect x="2" y="3" width="20" height="14" rx="2" />
+      <path d="M8 21h8M12 17v4" />
+    </>
+  ),
+  inbox: (
+    <>
+      <path d="M22 12h-6l-2 3h-4l-2-3H2" />
+      <path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1Z" />
+    </>
+  ),
+  // arco aberto: com a classe animate-spin, fica a rodar
+  loader: <path d="M21 12a9 9 0 1 1-6.2-8.6" />,
+  'x-circle': (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m15 9-6 6M9 9l6 6" />
+    </>
+  ),
+  refresh: (
+    <>
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <path d="M3 3v5h5" />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />
+      <path d="M10 11v6M14 11v6" />
+    </>
+  ),
+  // meio círculo pintado (mudança de estado)
+  'circle-half': (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" />
+    </>
+  ),
+  filter: <path d="M3 5h18l-7 8v6l-4 2v-8Z" />,
+  moon: <path d="M20.5 14A8.5 8.5 0 1 1 10 3.5a7 7 0 0 0 10.5 10.5Z" />,
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4" />
+    </>
+  ),
+  check: <path d="M20 6 9 17l-5-5" />,
+  x: <path d="M18 6 6 18M6 6l12 12" />,
 }
 
 export function AppIcon({

@@ -128,17 +128,15 @@ class _JanelaConcluirEtapaState extends State<JanelaConcluirEtapa> {
         );
         mensagem = 'Trabalho colocado em standby';
       } else {
-        final notaLimpa = _controladorNota.text.trim();
+        // A nota de transição vai no próprio pedido: fica ligada à etapa
+        // concluída, na mesma transação.
         await _servidor.concluirEtapa(
           etapa.id,
           atribuicao: _atribuicao,
           colaboradorId: _atribuicao == 'outro' ? _colaboradorId : null,
-          nota: notaLimpa,
+          nota: _controladorNota.text.trim(),
           destino: _destino,
         );
-        if (notaLimpa.isNotEmpty) {
-          await _servidor.adicionarNota(widget.trabalho.id, notaLimpa);
-        }
         mensagem = 'Etapa atualizada com sucesso';
       }
       if (!mounted) return;
@@ -220,7 +218,7 @@ class _JanelaConcluirEtapaState extends State<JanelaConcluirEtapa> {
                       ),
                       DropdownMenuItem(
                         value: 'eu',
-                        child: Text('Atribuir a Mim'),
+                        child: Text('Atribuir a Mim (fica logo iniciada)'),
                       ),
                       DropdownMenuItem(
                         value: 'outro',

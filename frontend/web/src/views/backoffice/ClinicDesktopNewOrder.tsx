@@ -434,7 +434,7 @@ export default function ClinicDesktopNewOrder({
         <div className="min-h-full flex items-center justify-center p-7">
           <div className="w-full max-w-xl text-center">
             <div className="w-20 h-20 rounded-full bg-[#C9A227]/15 border border-[#C9A227]/30 flex items-center justify-center mx-auto mb-6">
-              <span className="text-[#8A6F14] text-3xl">✓</span>
+              <AppIcon name="check" className="h-8 w-8 text-[#8A6F14]" />
             </div>
             <p className="text-[26px] font-serif text-[#1F2937]">
               Encomenda enviada
