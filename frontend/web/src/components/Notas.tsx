@@ -21,7 +21,7 @@ export function CartaoNota({
 }: {
   notaId: number
   autor: string
-  etiqueta?: string // ex.: "Laboratório", "Clínica" ou "Transição · Acabamento"
+  etiqueta?: string // ex.: "Laboratório", "Clínica" ou "Etapa · Acabamento"
   data: string
   texto: string
   ficheiros: FicheiroApi[]

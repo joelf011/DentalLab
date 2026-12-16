@@ -9,7 +9,11 @@ import {
 } from '../../conversoes'
 import { guardarEdicao } from '../../guardarEdicao'
 import { enviarAnexos, textoComAnexos } from '../../anexos'
-import { EscolherAnexos, ListaFicheiros } from '../../components/Anexos'
+import {
+  EscolherAnexos,
+  ListaFicheiros,
+  TextoDaNota,
+} from '../../components/Anexos'
 import { CartaoNota, FormularioNota } from '../../components/Notas'
 import DenteOdontograma from '../../components/DenteOdontograma'
 import ClientConversation from '../../components/ClientConversation'
@@ -117,13 +121,16 @@ function Odontogram({ selected }: { selected: number[] }) {
 
 // ─── Process stepper ──────────────────────────────────────────────────────────
 
-// Uma nota de transição (a nota escrita ao concluir uma etapa, para quem faz a seguinte)
-function NotaTransicao({
+// Uma nota ligada a uma etapa: a de transição (escrita ao concluir a etapa, para quem faz a seguinte)
+// ou a de uma fotografia tirada nessa etapa (pela app). As fotografias aparecem em miniatura.
+function NotaDaEtapa({
   nota,
   titulo,
+  ficheiros,
 }: {
   nota: ComentarioApi
   titulo: string
+  ficheiros: FicheiroApi[]
 }) {
   return (
     <div className="mt-2 px-3 py-2 rounded-md border border-[var(--line)] bg-[var(--surface)]">
@@ -136,9 +143,13 @@ function NotaTransicao({
           minute: '2-digit',
         })}
       </p>
-      <p className="mt-1 text-[12px] text-[var(--ink)] whitespace-pre-wrap">
-        {nota.conteudo}
-      </p>
+      <div className="mt-1 text-[var(--ink)]">
+        <TextoDaNota
+          texto={nota.conteudo}
+          ficheiros={ficheiros}
+          notaId={nota.id}
+        />
+      </div>
     </div>
   )
 }
@@ -150,13 +161,15 @@ function ProcessStep({
   emEspera,
   notas,
   notasAnteriores,
+  ficheiros,
 }: {
   step: WorkOrderStep
   isLast: boolean
   atual: boolean
   emEspera: boolean
-  notas: ComentarioApi[] // notas de transição escritas ao concluir esta etapa
+  notas: ComentarioApi[] // as notas ligadas a esta etapa (de transição ou de fotografias)
   notasAnteriores: ComentarioApi[] // na etapa atual: as da etapa anterior
+  ficheiros: FicheiroApi[] // os ficheiros internos do trabalho (as fotografias das notas)
 }) {
   // Três aspetos: concluída (verde), a etapa atual (destacada) e as seguintes (cinzento)
   const done = step.status === 'concluida'
@@ -262,14 +275,20 @@ function ProcessStep({
         )}
         {atual &&
           notasAnteriores.map((nota) => (
-            <NotaTransicao
+            <NotaDaEtapa
               key={nota.id}
               nota={nota}
               titulo={`Nota da etapa anterior (${nota.etapa})`}
+              ficheiros={ficheiros}
             />
           ))}
         {notas.map((nota) => (
-          <NotaTransicao key={nota.id} nota={nota} titulo="Nota de transição" />
+          <NotaDaEtapa
+            key={nota.id}
+            nota={nota}
+            titulo="Nota da etapa"
+            ficheiros={ficheiros}
+          />
         ))}
       </div>
     </div>
@@ -806,7 +825,7 @@ function NotasInternas({
             key={nota.id}
             notaId={nota.id}
             onApagar={podeApagar(nota) ? () => apagar(nota) : undefined}
-            etiqueta={nota.etapa ? `Transição · ${nota.etapa}` : undefined}
+            etiqueta={nota.etapa ? `Etapa · ${nota.etapa}` : undefined}
             autor={nota.autor}
             data={nota.data_criacao}
             texto={nota.conteudo}
@@ -968,8 +987,10 @@ export default function TrabalhoDetalhe({
   const [real, setReal] = useState<WorkOrder>()
   const [erroReal, setErroReal] = useState('')
   const [apiEvents, setApiEvents] = useState<TimelineEvent[]>([])
-  // As notas de transição do trabalho (notas internas ligadas a uma etapa)
-  const [notasTransicao, setNotasTransicao] = useState<ComentarioApi[]>([])
+  // As notas das etapas (notas internas ligadas a uma etapa) e os ficheiros internos
+  // (para as fotografias dessas notas aparecerem em miniatura)
+  const [notasDasEtapas, setNotasDasEtapas] = useState<ComentarioApi[]>([])
+  const [ficheirosInternos, setFicheirosInternos] = useState<FicheiroApi[]>([])
   const [versao, setVersao] = useState(0)
   const recarregar = () => setVersao((v) => v + 1)
 
@@ -982,12 +1003,16 @@ export default function TrabalhoDetalhe({
         const convertido = paraWorkOrder(trabalho)
         setReal(convertido)
         setErroReal('')
-        pedido<ComentarioApi[]>('GET', `/trabalhos/${workId}/notas`)
-          .then((lista) => {
-            if (atual)
-              setNotasTransicao(
-                lista.filter((nota) => nota.etapa_trabalho_id !== null),
-              )
+        Promise.all([
+          pedido<ComentarioApi[]>('GET', `/trabalhos/${workId}/notas`),
+          pedido<FicheiroApi[]>('GET', `/trabalhos/${workId}/ficheiros`),
+        ])
+          .then(([lista, ficheiros]) => {
+            if (!atual) return
+            setNotasDasEtapas(
+              lista.filter((nota) => nota.etapa_trabalho_id !== null),
+            )
+            setFicheirosInternos(ficheiros)
           })
           .catch(() => {
             // Sem as notas, o processo mostra-se na mesma
@@ -1187,12 +1212,13 @@ export default function TrabalhoDetalhe({
                         work.steps.find((e) => e.status !== 'concluida')?.id
                     }
                     emEspera={work.estadoOrdem === 'Em espera'}
-                    notas={notasTransicao.filter(
+                    ficheiros={ficheirosInternos}
+                    notas={notasDasEtapas.filter(
                       (n) => String(n.etapa_trabalho_id) === step.id,
                     )}
                     notasAnteriores={
                       i > 0
-                        ? notasTransicao.filter(
+                        ? notasDasEtapas.filter(
                             (n) =>
                               String(n.etapa_trabalho_id) ===
                               work.steps[i - 1].id,

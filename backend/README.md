@@ -369,7 +369,7 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `GET /api/v1/ordens/:id/comentarios` | Mensagens da ordem, entre a clínica e o laboratório (Cliente: só as suas ordens) |
 | `POST /api/v1/ordens/:id/comentarios` | Escreve uma mensagem na ordem: `{ "conteudo", "ficheiros" }` (`ficheiros`: ids dos anexos já enviados, opcional). Responde 201 com a mensagem |
 | `GET /api/v1/trabalhos/:id/notas` | Notas internas do trabalho; a clínica não as vê (laboratório) |
-| `POST /api/v1/trabalhos/:id/notas` | Escreve uma nota interna: `{ "conteudo", "ficheiros" }` (laboratório) |
+| `POST /api/v1/trabalhos/:id/notas` | Escreve uma nota interna: `{ "conteudo", "ficheiros", "etapa_trabalho_id" }` (laboratório; a etapa, opcional, liga a nota a essa etapa) |
 | `DELETE /api/v1/comentarios/:id` | Apaga a mensagem ou nota e os seus anexos (quem a escreveu, ou o Administrador) |
 | `GET /api/v1/notificacoes` | As minhas notificações, as mais recentes primeiro; `?por_ler=true` só as por ler |
 | `POST /api/v1/notificacoes/:id/lida` | Marca uma notificação como lida |

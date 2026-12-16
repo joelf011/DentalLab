@@ -72,16 +72,21 @@ export async function rotasComentarios(app: FastifyInstance) {
     return resultado.rows;
   });
 
-  // POST /api/v1/trabalhos/1/notas com { "conteudo": "...", "ficheiros": [ids dos anexos] }: escreve uma nota interna
+  // POST /api/v1/trabalhos/1/notas com { "conteudo": "...", "ficheiros": [ids dos anexos], "etapa_trabalho_id": 5 }:
+  // escreve uma nota interna (os anexos e a etapa são opcionais)
   app.post('/trabalhos/:id/notas', { schema: criarNotaTrabalho, preHandler: laboratorio }, async (request, reply) => {
     const { id } = request.params as { id: number };
-    const { conteudo, ficheiros } = request.body as { conteudo: string; ficheiros?: number[] };
-    // Se o trabalho não existir, a função responde 404 (no_data_found)
+    const { conteudo, ficheiros, etapa_trabalho_id } = request.body as {
+      conteudo: string;
+      ficheiros?: number[];
+      etapa_trabalho_id?: number;
+    };
+    // Se o trabalho não existir, a função responde 404 (no_data_found); se a etapa não for dele, 400
     const resultado = await escreverComo(
       request.user.id,
       `SELECT fn_comentario_crud('CREATE', NULL, p_trabalho_id => $1, p_utilizador_id => $2, p_conteudo => $3,
-                                 p_ficheiros => $4::bigint[]) AS id`,
-      [id, request.user.id, conteudo, ficheiros ?? null],
+                                 p_ficheiros => $4::bigint[], p_etapa_trabalho_id => $5) AS id`,
+      [id, request.user.id, conteudo, ficheiros ?? null, etapa_trabalho_id ?? null],
     );
     return reply.code(201).send(await lerComentario(resultado.rows[0].id));
   });
