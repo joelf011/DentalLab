@@ -75,6 +75,12 @@ export function EscolherAnexos({
   )
 }
 
+// É anexo de uma nota? (comentario_id com o id da nota). Sem o campo (uma API mais antiga)
+// ou com null, é um ficheiro solto.
+function eAnexoDeNota(ficheiro: FicheiroApi) {
+  return typeof ficheiro.comentario_id === 'number'
+}
+
 // O ficheiro de um anexo: o que está ligado à nota com esse nome; nas notas antigas (sem ligação),
 // o ficheiro solto mais recente com esse nome
 function ficheiroDoAnexo(
@@ -88,9 +94,7 @@ function ficheiroDoAnexo(
   )
   return (
     ligado ??
-    [...ficheiros]
-      .reverse()
-      .find((f) => f.comentario_id === null && f.nome === nome)
+    [...ficheiros].reverse().find((f) => !eAnexoDeNota(f) && f.nome === nome)
   )
 }
 
@@ -168,11 +172,11 @@ export function ListaFicheiros({
 }) {
   const [aApagar, setAApagar] = useState<FicheiroApi | null>(null)
   const [erro, setErro] = useState('')
-  const soltos = ficheiros.filter((f) => f.comentario_id === null)
-  const dasNotas = ficheiros.filter((f) => f.comentario_id !== null)
+  const soltos = ficheiros.filter((f) => !eAnexoDeNota(f))
+  const dasNotas = ficheiros.filter(eAnexoDeNota)
   const podeApagar = (ficheiro: FicheiroApi) =>
     Boolean(quemSou && onApagado) &&
-    ficheiro.comentario_id === null &&
+    !eAnexoDeNota(ficheiro) &&
     (quemSou!.admin || String(ficheiro.carregado_por_id) === quemSou!.id)
 
   async function apagar(ficheiro: FicheiroApi) {
