@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
-// A janela "Adicionar Fotografia" aberta, guardada no telemóvel enquanto a
+// A janela "Adicionar Nota" aberta, guardada no telemóvel enquanto a
 // câmara ou a galeria estão por cima da app: de quem é, de que trabalho, se
 // foi aberta num cartão de "Os Meus" ou no detalhe do trabalho, e a nota que já
 // estava escrita.

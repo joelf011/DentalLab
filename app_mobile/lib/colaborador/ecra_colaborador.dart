@@ -7,7 +7,7 @@ import 'package:app_mobile/colaborador/dados/fotos_pendentes.dart';
 import 'package:app_mobile/colaborador/dados/rascunho_fotografia.dart';
 import 'package:app_mobile/colaborador/dados/servidor_colaborador.dart';
 import 'package:app_mobile/colaborador/dados/trabalho.dart';
-import 'package:app_mobile/colaborador/detalhe_trabalho/janela_fotografia.dart';
+import 'package:app_mobile/colaborador/detalhe_trabalho/janela_nota.dart';
 import 'package:app_mobile/colaborador/inicio/pagina_inicio_colaborador.dart';
 import 'package:app_mobile/colaborador/perfil/pagina_perfil.dart';
 import 'package:app_mobile/colaborador/trabalhos/pagina_disponiveis.dart';
@@ -51,8 +51,8 @@ class _EcraColaboradorState extends State<EcraColaborador> {
   }
 
   // Se o Android fechou a app com a câmara ou a galeria abertas por cima da
-  // janela "Adicionar Fotografia", a app arranca de novo aqui: volta a "Os
-  // Meus" ou ao detalhe do trabalho e reabre a janela com a fotografia tirada.
+  // janela "Adicionar Nota", a app arranca de novo aqui: volta a "Os Meus" ou
+  // ao detalhe do trabalho e reabre a janela com a fotografia tirada.
   Future<void> _retomarFotografia() async {
     final rascunho = await RascunhoFotografia.retomar(
       utilizadorId: Sessao.atual!.id,
@@ -74,7 +74,7 @@ class _EcraColaboradorState extends State<EcraColaborador> {
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
     }
-    await mostrarJanelaFotografia(
+    await mostrarJanelaNota(
       context,
       trabalho,
       emOsMeus: rascunho.emOsMeus,

@@ -15,7 +15,7 @@ import 'package:app_mobile/colaborador/trabalhos/widget_dados_etapa.dart';
 
 // Testes de "Ver dados do trabalho" nos cartões de "Os Meus": etapa atual,
 // anterior e seguinte, notas da etapa anterior, o que já foi registado nesta
-// etapa, Nota e Fotografia.
+// etapa e o botão Nota (com ou sem fotografia).
 void main() {
   late List<(int, NotaTrabalho)> notasIniciais;
   // Uma imagem PNG de 1x1
@@ -205,7 +205,7 @@ void main() {
     );
   });
 
-  testWidgets('os meus: nota interna e fotografia sem sair da lista', (
+  testWidgets('os meus: nota, com ou sem fotografia, sem sair da lista', (
     tester,
   ) async {
     await abrirOsMeus(tester);
@@ -229,9 +229,12 @@ void main() {
       findsNothing,
     );
 
-    await tester.tap(find.text('Foto'));
+    // Um só botão: a fotografia junta-se na janela da nota.
+    expect(find.text('Foto'), findsNothing);
+    await tester.tap(find.text('Nota'));
     await tester.pumpAndSettle();
-    expect(find.text('Adicionar Fotografia'), findsOneWidget);
+    expect(find.text('Câmara'), findsOneWidget);
+    expect(find.text('Galeria'), findsOneWidget);
   });
 
   testWidgets('os meus: tocar no cartão abre o trabalho', (tester) async {

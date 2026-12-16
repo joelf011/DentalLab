@@ -7,7 +7,6 @@ import 'package:app_mobile/colaborador/dados/fotos_pendentes.dart';
 import 'package:app_mobile/colaborador/dados/registo_etapa.dart';
 import 'package:app_mobile/colaborador/dados/servidor_colaborador.dart';
 import 'package:app_mobile/colaborador/dados/trabalho.dart';
-import 'package:app_mobile/colaborador/detalhe_trabalho/janela_fotografia.dart';
 import 'package:app_mobile/colaborador/detalhe_trabalho/janela_nota.dart';
 import 'package:app_mobile/comum/ficheiro.dart';
 import 'package:app_mobile/comum/formatar_datas.dart';
@@ -17,8 +16,8 @@ import 'package:app_mobile/comum/widgets/widget_etiqueta_natureza.dart';
 // "Ver dados do trabalho" nos cartões de "Os Meus": a etapa atual, a anterior
 // e a seguinte, a cor e os dentes, as notas e fotografias deixadas na etapa
 // anterior e as que já foram registadas nesta.
-// Com a etapa iniciada (emExecucao) dá também para escrever uma nota interna
-// ou tirar uma fotografia sem abrir o trabalho: aparecem logo em "Nesta etapa".
+// Com a etapa iniciada (emExecucao) dá também para escrever uma nota interna,
+// com ou sem fotografia, sem abrir o trabalho: aparece logo em "Nesta etapa".
 // As notas e as fotografias só são pedidas à API quando se abre esta secção.
 class DadosDaEtapa extends StatefulWidget {
   const DadosDaEtapa({
@@ -117,12 +116,7 @@ class _DadosDaEtapaState extends State<DadosDaEtapa> {
   }
 
   Future<void> _escreverNota() async {
-    await mostrarJanelaNota(context, widget.trabalho);
-    _recarregar();
-  }
-
-  Future<void> _tirarFotografia() async {
-    await mostrarJanelaFotografia(context, widget.trabalho, emOsMeus: true);
+    await mostrarJanelaNota(context, widget.trabalho, emOsMeus: true);
     _recarregar();
   }
 
@@ -217,24 +211,10 @@ class _DadosDaEtapaState extends State<DadosDaEtapa> {
         ),
         if (widget.emExecucao) ...[
           const SizedBox(height: 16),
-          Row(
-            spacing: 8,
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _escreverNota,
-                  icon: const Icon(Icons.note_add_outlined, size: 16),
-                  label: const Text('Nota'),
-                ),
-              ),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _tirarFotografia,
-                  icon: const Icon(Icons.photo_camera_outlined, size: 16),
-                  label: const Text('Foto'),
-                ),
-              ),
-            ],
+          OutlinedButton.icon(
+            onPressed: _escreverNota,
+            icon: const Icon(Icons.note_add_outlined, size: 16),
+            label: const Text('Nota'),
           ),
         ],
         Align(

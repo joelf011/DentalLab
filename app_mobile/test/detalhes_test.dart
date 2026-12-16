@@ -187,18 +187,16 @@ void main() {
     expect(find.text('Trabalho colocado em standby'), findsOneWidget);
   });
 
-  testWidgets('fotografia: câmara, galeria e guardar só com fotografia', (
+  testWidgets('nota: fotografia opcional, pela câmara ou pela galeria', (
     tester,
   ) async {
     await abrir(tester, 21);
-    await tester.tap(find.text('Foto'));
+    expect(find.text('Foto'), findsNothing);
+    await tester.tap(find.text('Nota'));
     await tester.pumpAndSettle();
+    expect(find.text('FOTOGRAFIA (OPCIONAL)'), findsOneWidget);
     expect(find.text('Câmara'), findsOneWidget);
     expect(find.text('Galeria'), findsOneWidget);
-    final guardar = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Guardar'),
-    );
-    expect(guardar.onPressed, isNull);
   });
 
   // Num ecrã pequeno, se algum texto não couber o teste falha (overflow).
