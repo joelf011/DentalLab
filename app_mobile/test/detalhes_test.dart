@@ -5,6 +5,7 @@ import 'package:app_mobile/autenticacao/dados/sessao.dart';
 import 'package:app_mobile/cliente/dados/dados_demo_cliente.dart';
 import 'package:app_mobile/cliente/detalhe_encomenda/pagina_detalhe_encomenda.dart';
 import 'package:app_mobile/colaborador/dados/dados_demo_colaborador.dart';
+import 'package:app_mobile/colaborador/dados/trabalho.dart';
 import 'package:app_mobile/colaborador/detalhe_trabalho/pagina_detalhe_trabalho.dart';
 
 // Testes dos detalhes (trabalho e encomenda) e das janelas do colaborador
@@ -62,6 +63,40 @@ void main() {
     await tester.tap(find.text('Assumir Etapa'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Etapa atual iniciada'), findsOneWidget);
+  });
+
+  testWidgets('atribuída a mim e por iniciar: Iniciar Etapa', (tester) async {
+    tester.view.physicalSize = const Size(600, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const trabalho = Trabalho(
+      id: 97,
+      ordemTrabalhoId: 9,
+      tipoTrabalho: 'Coroa',
+      natureza: 'FISICO',
+      cliente: 'Clínica de Teste',
+      estadoOrdem: 'Por iniciar',
+      etapas: [
+        EtapaTrabalho(
+          id: 1,
+          nome: 'Gesso',
+          ordem: 1,
+          responsavelId: 2,
+          responsavel: 'Ana Martins',
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      const MaterialApp(home: PaginaDetalheTrabalho(trabalho: trabalho)),
+    );
+    expect(find.text('A etapa atual não está atribuída a si.'), findsNothing);
+    expect(find.text('Assumir Etapa'), findsNothing);
+
+    await tester.tap(find.text('Iniciar Etapa'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Etapa atual iniciada'), findsOneWidget);
+    expect(find.text('Concluir Etapa'), findsOneWidget);
   });
 
   testWidgets('concluir etapa: próxima etapa e colaborador obrigatório', (

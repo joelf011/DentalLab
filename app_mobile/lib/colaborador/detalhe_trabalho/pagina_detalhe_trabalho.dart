@@ -150,7 +150,11 @@ class _PaginaDetalheTrabalhoState extends State<PaginaDetalheTrabalho> {
     final trabalho = _trabalho;
     final etapa = trabalho.etapaAtual;
     final prazo = trabalho.prazoEntrega;
-    final estaEmExecucao = trabalho.estaEmExecucaoPor(Sessao.atual!.id);
+    final eu = Sessao.atual!.id;
+    final estaEmExecucao = trabalho.estaEmExecucaoPor(eu);
+    // Atribuída a quem tem sessão (pelo administrador ou por quem concluiu a
+    // etapa anterior) e ainda por iniciar: o botão chama-se "Iniciar Etapa".
+    final porIniciar = trabalho.eDe(eu) && etapa?.dataInicio == null;
 
     return Scaffold(
       backgroundColor: CoresApp.fundo,
@@ -290,7 +294,7 @@ class _PaginaDetalheTrabalhoState extends State<PaginaDetalheTrabalho> {
               ),
             ),
             const SizedBox(height: 12),
-            if (trabalho.estaDisponivel)
+            if (trabalho.estaDisponivel || porIniciar)
               FilledButton(
                 onPressed: _aAssumir ? null : _assumirEtapa,
                 style: FilledButton.styleFrom(
@@ -302,7 +306,9 @@ class _PaginaDetalheTrabalhoState extends State<PaginaDetalheTrabalho> {
                   ),
                 ),
                 child: Text(
-                  _aAssumir ? 'A assumir...' : 'Assumir Etapa',
+                  porIniciar
+                      ? (_aAssumir ? 'A iniciar...' : 'Iniciar Etapa')
+                      : (_aAssumir ? 'A assumir...' : 'Assumir Etapa'),
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
