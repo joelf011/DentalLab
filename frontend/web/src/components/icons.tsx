@@ -39,11 +39,13 @@ export type IconName =
   | 'check'
   | 'x'
   | 'play'
+  | 'chevron-left'
 
 // Os ícones do site são todos desenhados aqui, em SVG. Não se usam símbolos de texto
 // (como ⌕, ◷ ou ☾) como ícones: dependem das fontes de cada sistema e, em muitos
 // telemóveis e computadores, aparecem como um quadrado vazio ou com outro aspeto.
 const paths: Record<IconName, React.ReactNode> = {
+  'chevron-left': <path d="m15 18-6-6 6-6" />,
   play: (
     <>
       <path d="M7 4.5v15l12.5-7.5Z" />

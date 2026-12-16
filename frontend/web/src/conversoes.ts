@@ -430,6 +430,8 @@ export interface FicheiroApi {
   carregado_por_id: number
   carregado_por: string
   data_carregamento: string
+  // Anexo de uma nota: o id da nota (apaga-se com ela). null ou sem o campo: ficheiro solto.
+  comentario_id?: number | null
 }
 
 // O histórico de uma ordem, a partir das suas datas (como a app faz em Encomenda.historico)

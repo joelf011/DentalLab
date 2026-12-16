@@ -313,7 +313,9 @@ SELECT f.id, f.ordem_trabalho_id, f.trabalho_id,
        f.nome, f.localizacao,
        f.carregado_por AS carregado_por_id,
        u.nome AS carregado_por,
-       f.data_carregamento
+       f.data_carregamento,
+       -- no fim (atualização 15): a nota de que o ficheiro é anexo (NULL: ficheiro solto)
+       f.comentario_id
 FROM ficheiro f
 JOIN tipo_ficheiro tf ON tf.id = f.tipo_ficheiro_id
 JOIN utilizador u     ON u.id = f.carregado_por

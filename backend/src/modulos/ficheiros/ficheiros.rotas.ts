@@ -181,6 +181,7 @@ export async function rotasFicheiros(app: FastifyInstance) {
   // DELETE /api/v1/ficheiros/1: apaga um ficheiro (por exemplo, um anexo enviado por engano).
   // Pode apagar quem o enviou, ou o Administrador. Na BD fica marcado como eliminado (eliminado_em)
   // e deixa de aparecer; o conteúdo sai do armazenamento. Responde 204.
+  // O anexo de uma nota não se apaga aqui (409): apaga-se com a nota (DELETE /comentarios/:id).
   app.delete('/ficheiros/:id', { schema: apagarFicheiroEsquema, preHandler: exigirLogin }, async (request, reply) => {
     const { id } = request.params as { id: number };
     const resultado = await bd.query('SELECT * FROM vw_ficheiro WHERE id = $1', [id]);
@@ -191,6 +192,9 @@ export async function rotasFicheiros(app: FastifyInstance) {
     }
     if (Number(ficheiro.carregado_por_id) !== request.user.id && request.user.cargo !== 'Administrador') {
       return enviarErro(reply, 403, 'Só quem enviou o ficheiro, ou o Administrador, o pode apagar.');
+    }
+    if (ficheiro.comentario_id !== null) {
+      return enviarErro(reply, 409, 'Este ficheiro é anexo de uma nota: apaga-se com a nota, na aba Notas.');
     }
     await escreverComo(request.user.id, "SELECT fn_ficheiro_crud(p_operacao => 'DELETE', p_id => $1) AS id", [id]);
     await apagarFicheiro(ficheiro.localizacao);

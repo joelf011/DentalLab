@@ -367,9 +367,10 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `POST /api/v1/etapas-trabalho/:id/assumir` | Assume e começa a etapa (laboratório; uma etapa atribuída a outra pessoa só ela a assume; quem está ausente não assume) |
 | `POST /api/v1/etapas-trabalho/:id/concluir` | Conclui a etapa: `{ "atribuicao": "livre" \| "eu" \| "outro", "colaborador_id", "destino": "avancar" \| "prova", "nota" }` (quem a assumiu, ou o Administrador). Com "eu" e "avancar" a etapa seguinte fica logo iniciada; a `nota` (opcional) fica como nota interna ligada à etapa. Tudo no `pr_concluir_etapa` |
 | `GET /api/v1/ordens/:id/comentarios` | Mensagens da ordem, entre a clínica e o laboratório (Cliente: só as suas ordens) |
-| `POST /api/v1/ordens/:id/comentarios` | Escreve uma mensagem na ordem: `{ "conteudo" }`. Responde 201 com a mensagem |
+| `POST /api/v1/ordens/:id/comentarios` | Escreve uma mensagem na ordem: `{ "conteudo", "ficheiros" }` (`ficheiros`: ids dos anexos já enviados, opcional). Responde 201 com a mensagem |
 | `GET /api/v1/trabalhos/:id/notas` | Notas internas do trabalho; a clínica não as vê (laboratório) |
-| `POST /api/v1/trabalhos/:id/notas` | Escreve uma nota interna: `{ "conteudo" }` (laboratório) |
+| `POST /api/v1/trabalhos/:id/notas` | Escreve uma nota interna: `{ "conteudo", "ficheiros", "etapa_trabalho_id" }` (laboratório; a etapa, opcional, liga a nota a essa etapa) |
+| `DELETE /api/v1/comentarios/:id` | Apaga a mensagem ou nota e os seus anexos (quem a escreveu, ou o Administrador) |
 | `GET /api/v1/notificacoes` | As minhas notificações, as mais recentes primeiro; `?por_ler=true` só as por ler |
 | `POST /api/v1/notificacoes/:id/lida` | Marca uma notificação como lida |
 | `POST /api/v1/notificacoes/lidas` | Marca todas como lidas |
@@ -378,7 +379,7 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `GET /api/v1/ordens/:id/ficheiros` | Ficheiros da ordem (Cliente: só as suas) |
 | `GET /api/v1/trabalhos/:id/ficheiros` | Ficheiros do trabalho (laboratório) |
 | `GET /api/v1/ficheiros/:id` | Descarrega o ficheiro, com o nome original |
-| `DELETE /api/v1/ficheiros/:id` | Apaga o ficheiro (quem o enviou, ou o Administrador) |
+| `DELETE /api/v1/ficheiros/:id` | Apaga o ficheiro (quem o enviou, ou o Administrador). O anexo de uma nota dá 409: apaga-se com a nota |
 | `GET /api/v1/auditoria` | Registo de Atividades, por páginas: `?pagina`, `tamanho`, `de`, `ate`, `utilizador_id`, `entidade`, `tipo_acao`, `pesquisa` (Administrador) |
 | `GET /api/v1/colaboradores` | Pessoas ativas do laboratório, com o `ausente` e a carga (`etapas_em_curso`, `trabalhos_por_acabar`, `etapas_concluidas_mes`, `disponibilidade`), para atribuir etapas (laboratório) |
 | `GET /api/v1/laboratorio` | Os dados do laboratório: nome, NIF, morada, telefone, email e apresentação (público, sem login) |

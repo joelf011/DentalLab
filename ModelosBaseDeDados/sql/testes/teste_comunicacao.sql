@@ -21,6 +21,8 @@ DECLARE
     v_clinica  bigint;
     v_colab    bigint;
     v_etapa    bigint;
+    v_anexo    bigint;
+    v_alheio   bigint;
     n          integer;
 BEGIN
     SELECT id INTO v_admin FROM vw_utilizador WHERE cargo = 'Administrador' AND ativo ORDER BY id LIMIT 1;
@@ -130,6 +132,50 @@ BEGIN
     SELECT count(*) INTO n FROM vw_notificacao
      WHERE utilizador_id = v_colab AND NOT lida AND mensagem LIKE 'Ficou com a etapa%';
     RAISE NOTICE '9. Depois de ficar ela própria com outra: avisos: % (esperado: 1)', n;
+
+    -- 10. Anexos de uma nota: ficam ligados à nota, não se apagam sozinhos e saem com a nota
+    v_anexo := fn_ficheiro_crud('CREATE', NULL, p_tipo_ficheiro_id => v_tipo, p_ordem_trabalho_id => v_ordem,
+                                p_carregado_por => v_admin, p_nome => 'cor.jpg', p_localizacao => 'cor.jpg');
+    v_id := fn_comentario_crud('CREATE', NULL, p_ordem_trabalho_id => v_ordem, p_utilizador_id => v_admin,
+                               p_conteudo => 'Segue a cor.' || chr(10) || 'Anexo: cor.jpg',
+                               p_ficheiros => ARRAY[v_anexo]);
+    SELECT count(*) INTO n FROM vw_ficheiro WHERE id = v_anexo AND comentario_id = v_id;
+    RAISE NOTICE '10. Anexo ligado à nota: % (esperado: 1)', n;
+
+    -- o mesmo ficheiro noutra nota: tem de dar erro
+    BEGIN
+        PERFORM fn_comentario_crud('CREATE', NULL, p_ordem_trabalho_id => v_ordem, p_utilizador_id => v_admin,
+                                   p_conteudo => 'Outra vez', p_ficheiros => ARRAY[v_anexo]);
+        RAISE NOTICE '10. FALHOU: o anexo ficou em duas notas';
+    EXCEPTION WHEN OTHERS THEN
+        RAISE NOTICE '10. Erro esperado (anexo já de outra nota): %', SQLERRM;
+    END;
+
+    -- um ficheiro enviado pela clínica não pode ser anexo de uma nota do laboratório
+    v_alheio := fn_ficheiro_crud('CREATE', NULL, p_tipo_ficheiro_id => v_tipo, p_ordem_trabalho_id => v_ordem,
+                                 p_carregado_por => v_clinica, p_nome => 'x.jpg', p_localizacao => 'x.jpg');
+    BEGIN
+        PERFORM fn_comentario_crud('CREATE', NULL, p_ordem_trabalho_id => v_ordem, p_utilizador_id => v_admin,
+                                   p_conteudo => 'Com o ficheiro da clínica', p_ficheiros => ARRAY[v_alheio]);
+        RAISE NOTICE '10. FALHOU: ficou anexo o ficheiro de outra pessoa';
+    EXCEPTION WHEN OTHERS THEN
+        RAISE NOTICE '10. Erro esperado (ficheiro de outra pessoa): %', SQLERRM;
+    END;
+
+    -- apagar o anexo sozinho: tem de dar erro (apaga-se com a nota)
+    BEGIN
+        PERFORM fn_ficheiro_crud('DELETE', v_anexo);
+        RAISE NOTICE '10. FALHOU: o anexo foi apagado sem a nota';
+    EXCEPTION WHEN object_not_in_prerequisite_state THEN
+        RAISE NOTICE '10. Erro esperado (anexo de uma nota): %', SQLERRM;
+    END;
+
+    -- apagar a nota: o anexo sai com ela; o ficheiro solto fica
+    PERFORM fn_comentario_crud('DELETE', v_id);
+    SELECT count(*) INTO n FROM vw_ficheiro WHERE id = v_anexo;
+    RAISE NOTICE '10. Depois de apagar a nota, o anexo na vista: % (esperado: 0)', n;
+    SELECT count(*) INTO n FROM vw_ficheiro WHERE id = v_alheio;
+    RAISE NOTICE '10. O ficheiro solto continua na vista: % (esperado: 1)', n;
 
     RAISE NOTICE 'Teste terminado sem problemas.';
 END

@@ -251,6 +251,9 @@ CREATE TABLE ficheiro (
     localizacao        TEXT         NOT NULL,
     data_carregamento  TIMESTAMPTZ  NOT NULL DEFAULT now(),
     eliminado_em       TIMESTAMPTZ,
+    -- anexo de uma nota: a nota com que o ficheiro foi enviado (NULL: ficheiro solto).
+    -- A chave estrangeira está depois da tabela comentario (que é criada a seguir).
+    comentario_id      BIGINT,
     CONSTRAINT ck_ficheiro_associacao CHECK (num_nonnulls(ordem_trabalho_id, trabalho_id) = 1)
 );
 
@@ -278,6 +281,10 @@ CREATE INDEX ix_comentario_ordem      ON comentario (ordem_trabalho_id);
 CREATE INDEX ix_comentario_trabalho   ON comentario (trabalho_id);
 CREATE INDEX ix_comentario_utilizador ON comentario (utilizador_id);
 CREATE INDEX ix_comentario_etapa      ON comentario (etapa_trabalho_id);
+
+-- ficheiro.comentario_id: só agora, porque a tabela comentario é criada depois da ficheiro
+ALTER TABLE ficheiro ADD CONSTRAINT fk_ficheiro_comentario FOREIGN KEY (comentario_id) REFERENCES comentario (id);
+CREATE INDEX ix_ficheiro_comentario ON ficheiro (comentario_id);
 
 -- Notificações dentro do sistema (sininho), não push
 CREATE TABLE notificacao (

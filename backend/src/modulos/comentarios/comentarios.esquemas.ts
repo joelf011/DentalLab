@@ -1,4 +1,4 @@
-import { paramId, resposta, respostasErro } from '../../comum/esquemas.ts';
+import { paramId, resposta, respostaSemConteudo, respostasErro } from '../../comum/esquemas.ts';
 
 // Esquemas das rotas dos comentários (ver comum/esquemas.ts)
 
@@ -37,9 +37,32 @@ const corpoComentario = {
   type: 'object',
   properties: {
     conteudo: { type: 'string', minLength: 1, maxLength: 5000 },
+    ficheiros: {
+      type: 'array',
+      items: { type: 'integer', minimum: 1 },
+      maxItems: 20,
+      description:
+        'Os anexos: ids de ficheiros acabados de enviar (POST .../ficheiros) por quem escreve, na mesma ordem ' +
+        'ou trabalho. Ficam ligados à nota e apagam-se com ela.',
+    },
   },
   required: ['conteudo'],
   additionalProperties: false,
+};
+
+// O que se envia para escrever uma nota interna: o mesmo, e a etapa (opcional)
+const corpoNota = {
+  ...corpoComentario,
+  properties: {
+    ...corpoComentario.properties,
+    etapa_trabalho_id: {
+      type: 'integer',
+      minimum: 1,
+      description:
+        'A etapa do trabalho a que a nota diz respeito (ex.: a nota de uma fotografia tirada nessa etapa). ' +
+        'Tem de ser deste trabalho. Ver GET /trabalhos/:id (etapas).',
+    },
+  },
 };
 
 // 201: o comentário criado (não tem endereço próprio, por isso não há Location; como em AI3)
@@ -72,6 +95,21 @@ export const criarComentarioOrdem = {
   },
 };
 
+// DELETE /api/v1/comentarios/:id
+export const apagarComentario = {
+  tags: etiqueta,
+  operationId: 'apagarComentario',
+  summary: 'Apagar uma mensagem ou nota',
+  description:
+    'Pode apagar quem a escreveu, ou o Administrador. Os anexos da nota são apagados com ela ' +
+    '(na BD ficam marcados como eliminados; o conteúdo sai do armazenamento).',
+  params: paramId,
+  response: {
+    204: respostaSemConteudo,
+    ...respostasErro(400, 401, 403, 404),
+  },
+};
+
 // GET /api/v1/trabalhos/:id/notas
 export const listarNotasTrabalho = {
   tags: etiqueta,
@@ -90,9 +128,11 @@ export const criarNotaTrabalho = {
   tags: etiqueta,
   operationId: 'criarNotaTrabalho',
   summary: 'Escrever uma nota interna num trabalho',
-  description: 'Só o laboratório. A clínica não a vê; para falar com a clínica usa-se POST /ordens/:id/comentarios.',
+  description:
+    'Só o laboratório. A clínica não a vê; para falar com a clínica usa-se POST /ordens/:id/comentarios. ' +
+    'Com etapa_trabalho_id, a nota fica ligada a essa etapa (aparece nela, no Processo).',
   params: paramId,
-  body: corpoComentario,
+  body: corpoNota,
   response: {
     201: comentarioCriado,
     ...respostasErro(400, 401, 403, 404),

@@ -3,8 +3,7 @@ import { enviarFicheiro } from './api'
 // Anexos das notas: os ficheiros ficam na encomenda (POST /ordens/:id/ficheiros, a clínica vê-os)
 // ou no trabalho (POST /trabalhos/:id/ficheiros, só o laboratório os vê).
 // A nota leva no fim uma linha "Anexo: nome" por anexo; no site, essas linhas passam a links
-// (na app lê-se o texto tal como está)
-// (components/Anexos.tsx).
+// (components/Anexos.tsx). Os ids dos anexos vão com a nota: ficam ligados a ela e apagam-se com ela.
 
 // As extensões que a API aceita (as mesmas da nova encomenda), até 50 MB cada
 export const EXTENSOES_ANEXO =
@@ -34,21 +33,28 @@ export function problemaDoFicheiro(ficheiro: File) {
   return ''
 }
 
-// Envia os anexos, um de cada vez. Devolve os nomes dos que foram e os erros dos que falharam.
+// Envia os anexos, um de cada vez. Devolve os nomes e os ids dos que foram e os erros dos que falharam.
+// Os ids vão depois com a nota ("ficheiros"), para os anexos ficarem ligados a ela e se apagarem com ela.
 export async function enviarAnexos(caminho: string, anexos: File[]) {
   const enviados: string[] = []
+  const ids: number[] = []
   const erros: string[] = []
   for (const anexo of anexos) {
     try {
-      await enviarFicheiro(caminho, tipoDoFicheiro(anexo.name), anexo)
+      const { id } = await enviarFicheiro<{ id: number }>(
+        caminho,
+        tipoDoFicheiro(anexo.name),
+        anexo,
+      )
       enviados.push(anexo.name)
+      ids.push(id)
     } catch (causa) {
       erros.push(
         `${anexo.name}: ${causa instanceof Error ? causa.message : 'não foi enviado.'}`,
       )
     }
   }
-  return { enviados, erros }
+  return { enviados, ids, erros }
 }
 
 // O texto da nota com uma linha "Anexo: nome" por anexo enviado
