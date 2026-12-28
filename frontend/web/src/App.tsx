@@ -310,9 +310,20 @@ function Sidebar({
         collapsed ? 'w-16' : 'w-[242px]'
       }`}
     >
-      {/* Logo */}
+      {/* Logo: leva ao início (painel do laboratório ou início da clínica) */}
       <div className={`${collapsed ? 'px-3 pt-5 pb-4' : 'px-6 pt-7 pb-6'}`}>
-        <BrandLogo width={collapsed ? 32 : 130} />
+        <button
+          type="button"
+          aria-label="Ir para o início"
+          title="Ir para o início"
+          onClick={() => {
+            onNav(isClinic ? 'inicio' : 'dashboard')
+            onClose?.()
+          }}
+          className="block cursor-pointer rounded-md transition-opacity hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gold)]"
+        >
+          <BrandLogo width={collapsed ? 32 : 130} />
+        </button>
       </div>
 
       <div className="h-px bg-white/10" />
