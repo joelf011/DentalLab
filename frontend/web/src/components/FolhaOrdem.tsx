@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { pedido } from '../api'
 import { formatarDia, type OrdemApi } from '../conversoes'
+import type { WorkOrder } from '../data'
 import './FolhaOrdem.css'
 
 // Imprimir a ordem de trabalho: uma folha A4 limpa, que acompanha o trabalho na bancada.
@@ -9,6 +10,10 @@ import './FolhaOrdem.css'
 // (window.print) e, quando ela fecha, chama onFim. No ecrã a folha não aparece (FolhaOrdem.css).
 //
 // Exemplo: {aImprimir && <ImprimirOrdem ordem={ordem} onFim={() => setAImprimir(false)} />}
+//
+// trabalhosComEtapas (opcional, só no laboratório): os trabalhos da lista das Encomendas,
+// que trazem as etapas. A API da ordem não as traz, porque a clínica também a usa.
+// Com eles, a folha mostra as etapas de cada trabalho, com uma coluna "Visto" para assinar.
 
 // Os dados do laboratório para o cabeçalho (GET /laboratorio)
 interface LaboratorioApi {
@@ -26,9 +31,11 @@ const LABORATORIO_POR_OMISSAO: LaboratorioApi = {
 
 export default function ImprimirOrdem({
   ordem,
+  trabalhosComEtapas,
   onFim,
 }: {
   ordem: OrdemApi
+  trabalhosComEtapas?: WorkOrder[]
   onFim: () => void
 }) {
   const [laboratorio, setLaboratorio] = useState<LaboratorioApi | null>(null)
@@ -60,6 +67,7 @@ export default function ImprimirOrdem({
   return createPortal(
     <FolhaOrdem
       ordem={ordem}
+      trabalhosComEtapas={trabalhosComEtapas}
       laboratorio={laboratorio}
       impressoA={impressoA}
     />,
@@ -83,13 +91,19 @@ function dia(data: string | null) {
 
 export function FolhaOrdem({
   ordem,
+  trabalhosComEtapas,
   laboratorio,
   impressoA,
 }: {
   ordem: OrdemApi
+  trabalhosComEtapas?: WorkOrder[]
   laboratorio: LaboratorioApi
   impressoA: string
 }) {
+  // As etapas de um trabalho da ordem. Na lista, o id é texto; na ordem, é um número.
+  const etapasDe = (id: number) =>
+    trabalhosComEtapas?.find((w) => String(w.id) === String(id))?.steps ?? []
+
   const contactos = [
     laboratorio.morada,
     laboratorio.telefone,
@@ -158,7 +172,7 @@ export function FolhaOrdem({
         </div>
       </section>
 
-      <section className="folha-seccao">
+      <section className="folha-seccao folha-seccao-trabalhos">
         <h2 className="folha-titulo">
           Trabalhos ({ordem.trabalhos.length}) ·{' '}
           {ordem.natureza === 'DIGITAL' ? 'Digital' : 'Físico'}
@@ -172,18 +186,51 @@ export function FolhaOrdem({
               <th>Dentes (FDI)</th>
             </tr>
           </thead>
-          <tbody>
-            {ordem.trabalhos.map((trabalho, indice) => (
-              <tr key={trabalho.id}>
-                <td>{indice + 1}</td>
-                <td>{trabalho.tipo_trabalho}</td>
-                <td>{trabalho.cor || '—'}</td>
-                <td>
-                  {[...trabalho.dentes].sort((a, b) => a - b).join(', ') || '—'}
-                </td>
-              </tr>
-            ))}
-          </tbody>
+          {/* Um tbody por trabalho: o trabalho e as suas etapas ficam juntos na mesma página */}
+          {ordem.trabalhos.map((trabalho, indice) => {
+            const etapas = etapasDe(trabalho.id)
+            return (
+              <tbody key={trabalho.id} className="folha-trabalho">
+                <tr>
+                  <td>{indice + 1}</td>
+                  <td>{trabalho.tipo_trabalho}</td>
+                  <td>{trabalho.cor || '—'}</td>
+                  <td>
+                    {[...trabalho.dentes].sort((a, b) => a - b).join(', ') ||
+                      '—'}
+                  </td>
+                </tr>
+                {etapas.length > 0 && (
+                  <tr>
+                    <td colSpan={4} className="folha-etapas-celula">
+                      <table className="folha-etapas">
+                        <thead>
+                          <tr>
+                            <th>Nº</th>
+                            <th>Etapa</th>
+                            <th>Responsável</th>
+                            <th>Concluída em</th>
+                            <th>Visto</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {etapas.map((etapa, posicao) => (
+                            <tr key={etapa.id}>
+                              <td>{posicao + 1}</td>
+                              <td>{etapa.name}</td>
+                              <td>{etapa.collaboratorName ?? ''}</td>
+                              <td>{dia(etapa.completedAt ?? null)}</td>
+                              <td className="folha-visto"></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            )
+          })}
         </table>
       </section>
 

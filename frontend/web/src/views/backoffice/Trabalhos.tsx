@@ -264,7 +264,11 @@ export default function Trabalhos({
   const [loading, setLoading] = useState(true)
   const [erro, setErro] = useState('')
   const [mudarEstado, setMudarEstado] = useState<WorkOrder | null>(null)
-  const [aImprimir, setAImprimir] = useState<OrdemApi | null>(null)
+  // A ordem a imprimir e os trabalhos dela tal como vêm na lista (com as etapas)
+  const [aImprimir, setAImprimir] = useState<{
+    ordem: OrdemApi
+    trabalhos: WorkOrder[]
+  } | null>(null)
   const [search, setSearch] = useState('')
   const [filterStatus, setFilterStatus] = useState('')
   const [filterNat, setFilterNat] = useState<WorkNature | ''>('')
@@ -303,10 +307,11 @@ export default function Trabalhos({
       .finally(() => setLoading(false))
   }, [])
 
-  // Imprimir a ordem do trabalho: GET /ordens/:id (a ordem com todos os seus trabalhos)
-  const imprimir = (work: WorkOrder) => {
-    pedido<OrdemApi>('GET', `/ordens/${work.ordemId}`)
-      .then(setAImprimir)
+  // Imprimir a encomenda: GET /ordens/:id (a ordem com todos os seus trabalhos).
+  // Os trabalhos da lista vão junto, porque são eles que trazem as etapas.
+  const imprimir = (encomenda: Encomenda) => {
+    pedido<OrdemApi>('GET', `/ordens/${encomenda.dados.ordemId}`)
+      .then((ordem) => setAImprimir({ ordem, trabalhos: encomenda.trabalhos }))
       .catch((causa: Error) => window.alert(causa.message))
   }
 
@@ -726,7 +731,7 @@ export default function Trabalhos({
                           ? () => setMudarEstado(encomenda.dados)
                           : undefined
                       }
-                      onPrint={() => imprimir(encomenda.dados)}
+                      onPrint={() => imprimir(encomenda)}
                     />
                   ))}
                 </div>
@@ -745,7 +750,7 @@ export default function Trabalhos({
                           ? () => setMudarEstado(encomenda.dados)
                           : undefined
                       }
-                      onPrint={() => imprimir(encomenda.dados)}
+                      onPrint={() => imprimir(encomenda)}
                     />
                   ))}
                 </div>
@@ -763,7 +768,11 @@ export default function Trabalhos({
       </div>
 
       {aImprimir && (
-        <ImprimirOrdem ordem={aImprimir} onFim={() => setAImprimir(null)} />
+        <ImprimirOrdem
+          ordem={aImprimir.ordem}
+          trabalhosComEtapas={aImprimir.trabalhos}
+          onFim={() => setAImprimir(null)}
+        />
       )}
 
       {mudarEstado && (
