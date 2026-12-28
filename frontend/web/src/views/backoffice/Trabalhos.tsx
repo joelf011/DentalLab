@@ -60,6 +60,7 @@ export type GrupoPainel =
   | 'perto_prazo'
   | 'concluidas'
   | 'prioritarios'
+  | 'atrasadas'
 
 const GRUPOS_PAINEL: Record<
   Exclude<GrupoPainel, ''>,
@@ -95,6 +96,13 @@ const GRUPOS_PAINEL: Record<
       ['Por iniciar', 'Em processamento', 'Em prova'].includes(
         w.estadoOrdem ?? '',
       ),
+  },
+  atrasadas: {
+    texto: 'Com prazo excedido',
+    regra: (w) =>
+      !['Concluído', 'Entregue', 'Rejeitado'].includes(w.estadoOrdem ?? '') &&
+      w.diasParaPrazo != null &&
+      w.diasParaPrazo < 0,
   },
   concluidas: {
     texto: 'Concluídas e entregues',

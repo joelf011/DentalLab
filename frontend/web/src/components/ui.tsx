@@ -1032,12 +1032,15 @@ export function ErrorState({
 
 // ─── Warning banner ────────────────────────────────────────────────────────────
 
+// acao (opcional): um botão à direita do aviso, por exemplo para abrir uma lista
 export function WarningBanner({
   message,
   onDismiss,
+  acao,
 }: {
   message: string
   onDismiss?: () => void
+  acao?: { texto: string; onClick: () => void }
 }) {
   return (
     <div className="flex items-center gap-3 px-5 py-3 bg-[var(--badge-standby-bg)] border-b border-[var(--badge-standby-text)]">
@@ -1048,6 +1051,16 @@ export function WarningBanner({
       <span className="text-[12px] text-[var(--badge-standby-text)] flex-1">
         {message}
       </span>
+      {acao && (
+        <button
+          type="button"
+          onClick={acao.onClick}
+          className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--badge-standby-text)] underline-offset-2 hover:underline cursor-pointer whitespace-nowrap"
+        >
+          {acao.texto}
+          <AppIcon name="arrow-right" className="h-3 w-3" />
+        </button>
+      )}
       {onDismiss && (
         <button
           onClick={onDismiss}

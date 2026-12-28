@@ -487,6 +487,10 @@ export default function Dashboard({
             message={`${resumo.atrasadas} orde${
               resumo.atrasadas > 1 ? 'ns' : 'm'
             } com prazo excedido — requer atenção imediata.`}
+            acao={{
+              texto: 'Ver encomendas',
+              onClick: () => onVerEncomendas('atrasadas'),
+            }}
           />
         )}
 
