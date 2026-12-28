@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { User } from '../../data'
 import { NatureBadge, Pagination } from '../../components/ui'
 import { pedido } from '../../api'
-import { coresDoEstado, estadoClinica, type EstadoClinica } from '../../estados'
+import { coresDoEstado, estadoClinica, percentagemClinica } from '../../estados'
 import {
   formatarDia,
   type ClienteApi,
@@ -34,20 +34,14 @@ interface AlertaApi {
   lida: boolean
 }
 
-// O progresso que a clínica vê: o estado resumido (estados.ts), com a cor da app
-const PERCENTAGEM: Record<EstadoClinica, number> = {
-  Iniciar: 33,
-  Processamento: 66,
-  Concluído: 100,
-  Rejeitado: 100,
-}
-
-function getMacroProgress(estado: string) {
-  const resumo = estadoClinica(estado)
-  const cores = coresDoEstado(estado, true)
+// O progresso que a clínica vê: o estado resumido (estados.ts), com a cor da app,
+// e a percentagem das etapas já concluídas
+function getMacroProgress(order: OrdemApi) {
+  const resumo = estadoClinica(order.estado)
+  const cores = coresDoEstado(order.estado, true)
   return {
     label: resumo,
-    percentage: PERCENTAGEM[resumo],
+    percentage: percentagemClinica(order),
     color: cores.barra,
     textColor: cores.texto,
   }
@@ -76,7 +70,7 @@ function OrderCard({
   order: OrdemApi
   onSelect: () => void
 }) {
-  const progress = getMacroProgress(order.estado)
+  const progress = getMacroProgress(order)
 
   return (
     <button

@@ -6,6 +6,7 @@ import { pedido } from '../api'
 import type { ColaboradorCargaApi } from '../conversoes'
 import {
   getSequentialSteps,
+  podeStandby,
   type StepTransition,
   type TransitionAssignment,
 } from '../workflow'
@@ -222,7 +223,9 @@ export function StepCompletionForm({
       </p>
       <details>
         <summary className="step-completion-options">
-          Outras opções: prova clínica ou standby
+          {podeStandby(work)
+            ? 'Outras opções: prova clínica ou standby'
+            : 'Outras opções: prova clínica'}
         </summary>
         <Select
           label="Destino"
@@ -234,7 +237,10 @@ export function StepCompletionForm({
           options={[
             { value: 'advance', label: 'Avançar na sequência de produção' },
             { value: 'clinic', label: 'Enviar para Prova Clínica' },
-            { value: 'standby', label: 'Colocar em standby' },
+            // na prova não há standby (a BD só deixa voltar a "Em processamento")
+            ...(podeStandby(work)
+              ? [{ value: 'standby', label: 'Colocar em standby' }]
+              : []),
           ]}
         />
       </details>

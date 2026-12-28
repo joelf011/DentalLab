@@ -7,7 +7,13 @@ import { CartaoTrabalho, Selo } from '../../components/CartaoTrabalho'
 import StepCompletion from '../../components/StepCompletion'
 import { AppIcon } from '../../components/icons'
 import type { StepTransition } from '../../workflow'
-import { eMeu, emProducao, estadoAoRetomar, etapaAtual } from '../../workflow'
+import {
+  eMeu,
+  emProducao,
+  estadoAoRetomar,
+  etapaAtual,
+  podeStandby,
+} from '../../workflow'
 
 // "Os Meus Trabalhos" do colaborador: os trabalhos cuja etapa atual é dele
 // (assumida por ele ou atribuída a ele). As mesmas regras da app:
@@ -106,8 +112,7 @@ export default function OsMeusTrabalhos({ user, onSelectWork }: Props) {
 
   // Os meus: primeiro os em curso, depois os por iniciar, depois os em espera;
   // dentro de cada grupo, do prazo mais próximo para o mais distante
-  const emCurso = (w: WorkOrder) =>
-    w.estadoOrdem === 'Em processamento' && !!etapaAtual(w)?.startedAt
+  const emCurso = (w: WorkOrder) => emProducao(w) && !!etapaAtual(w)?.startedAt
   const porIniciar = (w: WorkOrder) =>
     emProducao(w) && !etapaAtual(w)?.startedAt
   const grupo = (w: WorkOrder) =>
@@ -191,9 +196,11 @@ export default function OsMeusTrabalhos({ user, onSelectWork }: Props) {
             >
               {emCurso(work) && (
                 <>
-                  <Btn onClick={() => abrirConclusao(work, 'standby')}>
-                    Standby
-                  </Btn>
+                  {podeStandby(work) && (
+                    <Btn onClick={() => abrirConclusao(work, 'standby')}>
+                      Standby
+                    </Btn>
+                  )}
                   <Btn
                     variant="primary"
                     onClick={() => abrirConclusao(work, 'advance')}
