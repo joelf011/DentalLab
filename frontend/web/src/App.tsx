@@ -1,6 +1,6 @@
 import BrandLogo from './components/BrandLogo'
 import DesktopNotifications from './components/DesktopNotifications'
-import { useState, useEffect, useSyncExternalStore } from 'react'
+import { useState, useEffect } from 'react'
 import type { User, UserRole } from './data'
 import { Avatar, RoleBadge } from './components/ui'
 import Login from './views/auth/Login'
@@ -183,19 +183,6 @@ function useWindowWidth() {
     return () => window.removeEventListener('resize', handler)
   }, [])
   return width
-}
-
-// true enquanto a janela cumpre a media query (ex.: '(max-width: 1023px)').
-// useSyncExternalStore: o React lê o valor do navegador e volta a desenhar quando muda.
-function useMediaQuery(query: string) {
-  return useSyncExternalStore(
-    (avisar) => {
-      const mediaQuery = window.matchMedia(query)
-      mediaQuery.addEventListener('change', avisar)
-      return () => mediaQuery.removeEventListener('change', avisar)
-    },
-    () => window.matchMedia(query).matches,
-  )
 }
 
 // ─── Sidebar ──────────────────────────────────────────────────────────────────
@@ -489,35 +476,6 @@ function TopBar({
   )
 }
 
-function DesktopAdminGuard({ onLogout }: { onLogout: () => void }) {
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-[#F3F4F6] p-6">
-      <div className="fixed top-5 right-5">
-        <ThemeToggle />
-      </div>
-      <div className="w-full max-w-lg bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl p-8 text-center shadow-sm">
-        <div className="w-12 h-12 rounded-full bg-[#C9A227]/15 border border-[#C9A227]/30 flex items-center justify-center mx-auto text-[#8A6F14]">
-          <AppIcon name="monitor" className="h-6 w-6" />
-        </div>
-        <h1 className="text-[22px] font-serif text-[#1F2937] mt-5">
-          Acesso exclusivo Desktop
-        </h1>
-        <p className="text-[13px] text-[#475569] leading-6 mt-3">
-          O Backoffice de Administração requer um ecrã de computador (Desktop).
-          Por favor, aceda através de um dispositivo com resolução mínima de
-          1024px.
-        </p>
-        <button
-          onClick={onLogout}
-          className="mt-6 px-4 py-2.5 border border-[#D1D5DB] rounded-md text-[12px] text-[#475569] hover:border-[#C9A227]"
-        >
-          Terminar sessão
-        </button>
-      </div>
-    </div>
-  )
-}
-
 // O início e as secções de cada perfil (a parte do endereço depois do #)
 const ROTAS_PERFIL = {
   admin: {
@@ -573,7 +531,6 @@ export default function App() {
   const [rotaVista, setRotaVista] = useState('')
 
   const windowWidth = useWindowWidth()
-  const adminDesktopBlocked = useMediaQuery('(max-width: 1023px)')
   // < 768: hamburger + drawer; 768-1024: icon-only sidebar; >= 1024: full sidebar
   const isMobileLayout = windowWidth < 768
   const isTabletLayout = windowWidth >= 768 && windowWidth < 1024
@@ -681,10 +638,6 @@ export default function App() {
 
   if (!user)
     return <Login onLogin={handleLabLogin} onBack={() => navigate('#/')} />
-
-  if (user.role === 'admin' && adminDesktopBlocked) {
-    return <DesktopAdminGuard onLogout={handleLogout} />
-  }
 
   // O Administrador abre o trabalho nas Encomendas; o colaborador fica na secção
   // de onde veio (ex.: Os Meus Trabalhos), para o "voltar" o levar lá

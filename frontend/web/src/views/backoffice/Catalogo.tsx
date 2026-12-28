@@ -102,10 +102,14 @@ export default function Catalogo({ etapas }: { etapas: boolean }) {
     })
   }
   return (
-    <div className="flex-1 overflow-y-auto p-7 space-y-5">
-      <div className="flex justify-between items-center">
+    <div className="flex-1 overflow-y-auto p-4 md:p-7 space-y-5">
+      <div className="flex justify-between items-center gap-3">
         <h1 className="font-serif text-2xl">{titulo}</h1>
-        <button className={acao} disabled={ocupado} onClick={() => abrir()}>
+        <button
+          className={`${acao} whitespace-nowrap`}
+          disabled={ocupado}
+          onClick={() => abrir()}
+        >
           {etapas ? 'Nova etapa' : 'Novo tipo'}
         </button>
       </div>
