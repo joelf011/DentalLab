@@ -4,6 +4,7 @@ import {
   paraCliente,
   paraWorkType,
   type ClienteApi,
+  type OrdemApi,
   type TipoTrabalhoApi,
 } from '../../conversoes'
 import { Erro, useFormulario } from '../../formularios'
@@ -422,7 +423,9 @@ export default function ClinicDesktopNewOrder({
         await enviarFicheiro('/ordens/' + id + '/ficheiros', tipo, ficheiro)
         proximo.current++
       }
-      setOrderReference(String(id))
+      // A API devolve só o id; a referência (ex.: LCD-2026-0023) vem com a ordem
+      const criada = await pedido<OrdemApi>('GET', '/ordens/' + id)
+      setOrderReference(criada.referencia)
       setSubmitted(true)
     })
   }
