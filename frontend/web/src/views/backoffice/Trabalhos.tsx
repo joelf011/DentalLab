@@ -15,7 +15,6 @@ import {
   Pagination,
   EmptyState,
   SkeletonRow,
-  Select,
   Modal,
   Input,
   Textarea,
@@ -124,6 +123,10 @@ interface Props {
 type SortKey = 'padrao' | 'prazo' | 'criadoEm' | 'ref' | 'status'
 type SortDir = 'asc' | 'desc'
 
+// O aspeto dos cinco filtros das Encomendas (todos iguais)
+const FILTRO =
+  'px-3 py-1.5 bg-[var(--surface)] border border-[var(--input-line)] rounded-sm text-[12px] text-[var(--ink)] focus:border-[var(--gold-ink)] focus:outline-none cursor-pointer'
+
 // Os 8 estados da BD (estados.ts), pela ordem em que uma ordem passa por eles
 const STATUS_OPTS: { value: string; label: string }[] = [
   { value: '', label: 'Todos os estados' },
@@ -136,7 +139,7 @@ function posicaoEstado(estado?: string) {
 }
 
 const NAT_OPTS: { value: string; label: string }[] = [
-  { value: '', label: 'Todas' },
+  { value: '', label: 'Todas as naturezas' },
   { value: 'fisico', label: 'Físico' },
   { value: 'digital', label: 'Digital' },
 ]
@@ -465,16 +468,17 @@ export default function Trabalhos({
         )}
       </div>
 
-      {/* Filters */}
+      {/* Filtros: os cinco com o mesmo aspeto, cada um com o seu aria-label */}
       {showFilters && (
         <div className="flex items-center [&>*]:w-full [&>*]:max-w-full sm:[&>*]:w-auto gap-3 px-4 md:px-7 py-3 border-b border-[var(--line)] bg-[var(--surface)] flex-shrink-0 flex-wrap gap-y-2">
           <select
+            aria-label="Filtrar por estado"
             value={filterStatus}
             onChange={(e) => {
               setFilterStatus(e.target.value)
               setPage(1)
             }}
-            className="px-3 py-1.5 bg-[var(--surface)] border border-[var(--input-line)] rounded-sm text-[12px] text-[var(--ink)] focus:border-[var(--gold-ink)] focus:outline-none"
+            className={FILTRO}
           >
             {opcoesEstado.map((o) => (
               <option key={o.value} value={o.value}>
@@ -483,12 +487,13 @@ export default function Trabalhos({
             ))}
           </select>
           <select
+            aria-label="Filtrar por natureza"
             value={filterNat}
             onChange={(e) => {
               setFilterNat(e.target.value as WorkNature | '')
               setPage(1)
             }}
-            className="px-3 py-1.5 bg-[var(--surface)] border border-[var(--input-line)] rounded-sm text-[12px] text-[var(--ink)] focus:border-[var(--gold-ink)] focus:outline-none"
+            className={FILTRO}
           >
             {NAT_OPTS.map((o) => (
               <option key={o.value} value={o.value}>
@@ -497,12 +502,13 @@ export default function Trabalhos({
             ))}
           </select>
           <select
+            aria-label="Filtrar por cliente"
             value={filterCliente}
             onChange={(e) => {
               setFilterCliente(e.target.value)
               setPage(1)
             }}
-            className="px-3 py-1.5 bg-[var(--surface)] border border-[var(--input-line)] rounded-sm text-[12px] text-[var(--ink)] focus:border-[var(--gold-ink)] focus:outline-none"
+            className={FILTRO}
           >
             <option value="">Todos os clientes</option>
             {clientes.map((c) => (
@@ -511,30 +517,37 @@ export default function Trabalhos({
               </option>
             ))}
           </select>
-          <Select
-            label="Tipo"
+          <select
+            aria-label="Filtrar por tipo"
             value={filterType}
-            onChange={(value) => {
-              setFilterType(value)
+            onChange={(e) => {
+              setFilterType(e.target.value)
               setPage(1)
             }}
-            options={[
-              { value: '', label: 'Todos os tipos' },
-              ...tipos.map((type) => ({
-                value: type.nome,
-                label: type.nome,
-              })),
-            ]}
-          />
-          <Select
-            label="Prazo"
+            className={FILTRO}
+          >
+            <option value="">Todos os tipos</option>
+            {tipos.map((tipo) => (
+              <option key={tipo.id} value={tipo.nome}>
+                {tipo.nome}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Filtrar por prazo"
             value={filterDeadline}
-            onChange={(value) => {
-              setFilterDeadline(value as DeadlineFilter)
+            onChange={(e) => {
+              setFilterDeadline(e.target.value as DeadlineFilter)
               setPage(1)
             }}
-            options={DEADLINE_OPTIONS}
-          />
+            className={FILTRO}
+          >
+            {DEADLINE_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
           {activeFilters > 0 && (
             <button
               onClick={() => {
