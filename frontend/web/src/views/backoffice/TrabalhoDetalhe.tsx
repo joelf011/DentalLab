@@ -1207,10 +1207,18 @@ export default function TrabalhoDetalhe({
               work.status !== 'concluido' &&
               work.status !== 'por_receber' && (
                 <>
-                  <Btn size="sm" onClick={() => setModal('assume')}>
+                  <Btn
+                    size="sm"
+                    variant="primary"
+                    onClick={() => setModal('assume')}
+                  >
                     Assumir Etapa
                   </Btn>
-                  <Btn size="sm" onClick={() => setModal('complete')}>
+                  <Btn
+                    size="sm"
+                    variant="sucesso"
+                    onClick={() => setModal('complete')}
+                  >
                     Concluir Etapa
                   </Btn>
                 </>
@@ -1226,7 +1234,11 @@ export default function TrabalhoDetalhe({
               </Btn>
             )}
             {collaboratorCanAssume && (
-              <Btn size="sm" onClick={() => setModal('assume')}>
+              <Btn
+                size="sm"
+                variant="primary"
+                onClick={() => setModal('assume')}
+              >
                 Assumir Etapa
               </Btn>
             )}
@@ -1241,7 +1253,11 @@ export default function TrabalhoDetalhe({
               </Btn>
             )}
             {collaboratorCanComplete && (
-              <Btn size="sm" onClick={() => setModal('complete')}>
+              <Btn
+                size="sm"
+                variant="sucesso"
+                onClick={() => setModal('complete')}
+              >
                 Concluir Etapa
               </Btn>
             )}

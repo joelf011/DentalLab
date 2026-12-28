@@ -324,7 +324,7 @@ export function DeadlineBadge({
 
 // ─── Button ────────────────────────────────────────────────────────────────────
 
-type BtnVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
+type BtnVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'sucesso'
 interface BtnProps {
   children: ReactNode
   variant?: BtnVariant
@@ -352,6 +352,8 @@ export function Btn({
     ghost: 'bg-transparent text-[var(--ink)] hover:bg-[var(--soft)]',
     danger:
       'bg-[var(--badge-standby-bg)] border border-[var(--badge-standby-text)] text-[var(--badge-standby-text)] hover:brightness-95',
+    // Verde, para concluir (por exemplo "Concluir Etapa")
+    sucesso: 'bg-emerald-600 text-white hover:bg-emerald-700',
   }[variant]
   return (
     <button
