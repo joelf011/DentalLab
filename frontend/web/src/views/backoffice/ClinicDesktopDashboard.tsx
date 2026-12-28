@@ -119,6 +119,19 @@ function OrderCard({
   )
 }
 
+// O botão "Nova Encomenda", igual no Início e nas Encomendas
+function BotaoNovaEncomenda({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className="inline-flex items-center justify-center self-start gap-2 px-5 py-3 bg-[#C9A227] text-[#1F2937] rounded-md text-[13px] font-semibold hover:bg-[#D4AF37] active:opacity-90 transition-all shadow-sm cursor-pointer"
+    >
+      <span className="text-[17px] font-medium leading-none">+</span>
+      Nova Encomenda
+    </button>
+  )
+}
+
 export default function ClinicDesktopDashboard({
   user,
   activeView,
@@ -210,7 +223,11 @@ export default function ClinicDesktopDashboard({
     )
   }
 
-  if (creatingOrder && activeView === 'inicio') {
+  // O formulário da encomenda nova abre-se no Início ou nas Encomendas
+  if (
+    creatingOrder &&
+    (activeView === 'inicio' || activeView === 'encomendas')
+  ) {
     return (
       <ClinicDesktopNewOrder
         onCancel={() => setCreatingOrder(false)}
@@ -227,11 +244,16 @@ export default function ClinicDesktopDashboard({
     return (
       <div className="flex-1 overflow-y-auto">
         <div className="p-4 md:p-7 max-w-[1100px] space-y-5">
-          <div>
-            <p className="text-[22px] font-serif text-[#1F2937]">Encomendas</p>
-            <p className="text-[12px] text-[#64748B] mt-1">
-              Acompanhe o progresso das suas encomendas.
-            </p>
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <div>
+              <p className="text-[22px] font-serif text-[#1F2937]">
+                Encomendas
+              </p>
+              <p className="text-[12px] text-[#64748B] mt-1">
+                Acompanhe o progresso das suas encomendas.
+              </p>
+            </div>
+            <BotaoNovaEncomenda onClick={() => setCreatingOrder(true)} />
           </div>
           <div className="space-y-2.5">
             {semLista}
@@ -386,13 +408,7 @@ export default function ClinicDesktopDashboard({
           ))}
         </div>
 
-        <button
-          onClick={() => setCreatingOrder(true)}
-          className="inline-flex items-center justify-center self-start gap-2 px-5 py-3 bg-[#C9A227] text-[#1F2937] rounded-md text-[13px] font-semibold hover:bg-[#D4AF37] active:opacity-90 transition-all shadow-sm"
-        >
-          <span className="text-[17px] font-medium leading-none">+</span>
-          Nova Encomenda
-        </button>
+        <BotaoNovaEncomenda onClick={() => setCreatingOrder(true)} />
 
         <div>
           <div className="flex items-center justify-between mb-3">
