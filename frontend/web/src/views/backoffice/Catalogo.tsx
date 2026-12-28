@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { pedido } from '../../api'
 import { Erro, acao, campo, useFormulario } from '../../formularios'
 import type { TipoTrabalhoApi } from '../../conversoes'
+import { AppIcon } from '../../components/icons'
 
 type Etapa = {
   id: number
@@ -171,14 +172,14 @@ export default function Catalogo({ etapas }: { etapas: boolean }) {
                       aria-label={'Subir etapa ' + (indice + 1)}
                       onClick={() => mover(indice, indice - 1)}
                     >
-                      ↑
+                      <AppIcon name="arrow-up" className="h-4 w-4" />
                     </button>
                     <button
                       disabled={indice === ordem.length - 1}
                       aria-label={'Descer etapa ' + (indice + 1)}
                       onClick={() => mover(indice, indice + 1)}
                     >
-                      ↓
+                      <AppIcon name="arrow-down" className="h-4 w-4" />
                     </button>
                     <button
                       onClick={() =>

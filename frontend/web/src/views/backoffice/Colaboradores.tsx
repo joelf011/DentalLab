@@ -23,6 +23,7 @@ import {
   StatusBadge,
   useToast,
 } from '../../components/ui'
+import { AppIcon } from '../../components/icons'
 
 // Página Colaboradores (só o Administrador): as pessoas do laboratório e a carga de cada uma.
 // Ler: GET /utilizadores (as contas das clínicas ficam de fora: têm cliente_id).
@@ -329,9 +330,10 @@ function DetalheColaborador({
         <button
           type="button"
           onClick={onVoltar}
-          className="text-[var(--muted)] hover:text-[var(--ink)] transition-colors flex items-center gap-1 text-[12px]"
+          className="text-[var(--muted)] hover:text-[var(--ink)] transition-colors flex items-center gap-1.5 text-[12px]"
         >
-          ← Colaboradores
+          <AppIcon name="arrow-left" className="h-3.5 w-3.5" />
+          Colaboradores
         </button>
         <span className="text-[var(--muted)]">/</span>
         <span className="text-[12px] text-[var(--ink)]">{pessoa.nome}</span>

@@ -196,7 +196,10 @@ function ColHeader({
           active ? 'text-[var(--gold)]' : 'opacity-0 group-hover:opacity-40'
         }`}
       >
-        {active && dir === 'asc' ? '↑' : '↓'}
+        <AppIcon
+          name={active && dir === 'asc' ? 'chevron-up' : 'chevron-down'}
+          className="h-3 w-3"
+        />
       </span>
     </button>
   )

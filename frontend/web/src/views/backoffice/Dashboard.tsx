@@ -241,9 +241,10 @@ function StaffLoad({
         </div>
         <button
           onClick={onOpenTeam}
-          className="text-[11px] text-[var(--muted)] hover:text-[var(--gold-ink)] transition-colors"
+          className="inline-flex items-center gap-1 text-[11px] text-[var(--muted)] hover:text-[var(--gold-ink)] transition-colors"
         >
-          Ver equipa →
+          Ver equipa
+          <AppIcon name="arrow-right" className="h-3 w-3" />
         </button>
       </div>
       <div className="grid grid-cols-2 divide-x divide-[var(--soft)] lg:grid-cols-3 xl:grid-cols-5">
@@ -327,9 +328,10 @@ function Disponiveis({
         {trabalhos.length > 0 && (
           <button
             onClick={onVerTodos}
-            className="text-[11px] text-[#64748B] hover:text-[#C9A227] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 text-[11px] text-[#64748B] hover:text-[#C9A227] transition-colors"
           >
-            Ver todos →
+            Ver todos
+            <AppIcon name="arrow-right" className="h-3 w-3" />
           </button>
         )}
       </div>
@@ -510,9 +512,10 @@ export default function Dashboard({
               </div>
               <button
                 onClick={() => onVerEncomendas('prioritarios')}
-                className="text-[11px] text-[#64748B] hover:text-[#C9A227] transition-colors"
+                className="inline-flex items-center gap-1 text-[11px] text-[#64748B] hover:text-[#C9A227] transition-colors"
               >
-                Ver todos →
+                Ver todos
+                <AppIcon name="arrow-right" className="h-3 w-3" />
               </button>
             </div>
 

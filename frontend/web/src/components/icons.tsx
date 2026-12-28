@@ -40,12 +40,32 @@ export type IconName =
   | 'x'
   | 'play'
   | 'chevron-left'
+  | 'chevron-up'
+  | 'chevron-down'
+  | 'arrow-left'
+  | 'arrow-right'
+  | 'arrow-up'
+  | 'arrow-down'
+  | 'arrow-up-right'
+  | 'pause'
+  | 'minus'
+  | 'menu'
 
 // Os ícones do site são todos desenhados aqui, em SVG. Não se usam símbolos de texto
 // (como ⌕, ◷ ou ☾) como ícones: dependem das fontes de cada sistema e, em muitos
 // telemóveis e computadores, aparecem como um quadrado vazio ou com outro aspeto.
 const paths: Record<IconName, React.ReactNode> = {
   'chevron-left': <path d="m15 18-6-6 6-6" />,
+  'chevron-up': <path d="m18 15-6-6-6 6" />,
+  'chevron-down': <path d="m6 9 6 6 6-6" />,
+  'arrow-left': <path d="M19 12H5m7 7-7-7 7-7" />,
+  'arrow-right': <path d="M5 12h14m-7-7 7 7-7 7" />,
+  'arrow-up': <path d="M12 19V5m-7 7 7-7 7 7" />,
+  'arrow-down': <path d="M12 5v14m7-7-7 7-7-7" />,
+  'arrow-up-right': <path d="M7 17 17 7M7 7h10v10" />,
+  pause: <path d="M9 5v14M15 5v14" />,
+  minus: <path d="M5 12h14" />,
+  menu: <path d="M4 6h16M4 12h16M4 18h16" />,
   play: (
     <>
       <path d="M7 4.5v15l12.5-7.5Z" />

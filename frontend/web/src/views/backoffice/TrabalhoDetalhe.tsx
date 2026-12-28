@@ -202,7 +202,7 @@ function ProcessStep({
           {done ? (
             <AppIcon name="check" className="h-3.5 w-3.5 text-emerald-700" />
           ) : atual && emEspera ? (
-            <span className="text-orange-700 text-xs">⏸</span>
+            <AppIcon name="pause" className="h-3.5 w-3.5 text-orange-700" />
           ) : atual ? (
             <span
               className={`w-2.5 h-2.5 rounded-full bg-[var(--gold)] ${active ? 'animate-pulse' : ''}`}
@@ -359,11 +359,15 @@ function AcceptWorkModal({
           </label>
           <div className="px-3 py-2 bg-[#FFFFFF] border border-[#E5E7EB] rounded-sm">
             <p className="text-[12px] text-[#1F2937]">{work.tipoName}</p>
-            <p className="text-[10px] text-[#64748B] font-mono mt-0.5">
+            <p className="text-[10px] text-[#64748B] font-mono mt-0.5 flex items-center gap-1 flex-wrap">
               {work.steps.length} etapa{work.steps.length === 1 ? '' : 's'}
-              {work.steps.length > 0
-                ? ` · ${work.steps[0].name} → ${work.steps[work.steps.length - 1].name}`
-                : ''}
+              {work.steps.length > 0 && (
+                <>
+                  {` · ${work.steps[0].name}`}
+                  <AppIcon name="arrow-right" className="h-3 w-3" />
+                  {work.steps[work.steps.length - 1].name}
+                </>
+              )}
             </p>
           </div>
         </div>
@@ -1158,9 +1162,10 @@ export default function TrabalhoDetalhe({
         <div className="flex items-center gap-3 px-7 py-3 border-b border-[#E5E7EB]">
           <button
             onClick={onBack}
-            className="text-[#64748B] hover:text-[#1F2937] transition-colors text-sm flex items-center gap-1"
+            className="text-[#64748B] hover:text-[#1F2937] transition-colors flex items-center gap-1.5"
           >
-            ← <span className="text-[12px]">Trabalhos</span>
+            <AppIcon name="arrow-left" className="h-3.5 w-3.5" />
+            <span className="text-[12px]">Trabalhos</span>
           </button>
           <span className="text-[#9CA3AF]">/</span>
           <span className="text-[11px] font-mono text-[#C9A227]">

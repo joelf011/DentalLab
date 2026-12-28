@@ -25,6 +25,7 @@ import {
   Field,
   useToast,
 } from '../../components/ui'
+import { AppIcon } from '../../components/icons'
 
 interface Props {
   onSelectWork: (id: string) => void
@@ -369,9 +370,10 @@ function ClienteDetail({
       <div className="flex items-center gap-3 px-7 py-3 border-b border-[#E5E7EB] flex-shrink-0">
         <button
           onClick={onBack}
-          className="text-[#64748B] hover:text-[#1F2937] transition-colors flex items-center gap-1 text-[12px]"
+          className="text-[#64748B] hover:text-[#1F2937] transition-colors flex items-center gap-1.5 text-[12px]"
         >
-          ← Clientes
+          <AppIcon name="arrow-left" className="h-3.5 w-3.5" />
+          Clientes
         </button>
         <span className="text-[#9CA3AF]">/</span>
         <span className="text-[12px] text-[#1F2937]">{cliente.name}</span>
