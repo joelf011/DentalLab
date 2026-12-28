@@ -24,13 +24,21 @@ A base de dados do projeto chama-se **`abd_lab_cd`** (PostgreSQL 12 ou mais rece
 
 1. No pgAdmin, criar uma base de dados vazia chamada `abd_lab_cd`.
 2. No **Query Tool** dessa BD, abrir `sql/script_completo.sql` e correr tudo (F5).
-3. Opcional: abrir `sql/07_dados_exemplo.sql` e correr. Cria estas contas:
+3. Opcional: abrir `sql/07_dados_exemplo.sql` e correr. Pode correr-se mais do que uma vez.
+   Cria dados para a demonstração: 3 clínicas (uma ainda por aprovar), 3 colaboradores (uma ausente),
+   10 encomendas em todos os estados (uma atrasada e uma em prova), um pedido de alteração de dados por decidir
+   e notas de transição entre etapas. Tudo é feito com as funções e os procedimentos, por isso os triggers,
+   as notificações e a auditoria ficam como na aplicação. Contas:
 
    | Email | Palavra-passe | Cargo |
    | --- | --- | --- |
    | `admin@dentallab.local` | `Admin#2026` | Administrador |
    | `ana@dentallab.local` | `Admin#2026` | Colaborador |
+   | `bruno@dentallab.local` | `Admin#2026` | Colaborador |
+   | `carla@dentallab.local` | `Admin#2026` | Colaborador (ausente) |
    | `clinica.teste@dentallab.local` | `Clinica#2026` | Cliente |
+   | `clinica.sorriso@dentallab.local` | `Clinica#2026` | Cliente |
+   | `consultorio.mendes@dentallab.local` | `Clinica#2026` | Cliente (por aprovar: ainda não entra) |
 
 ## Utilizador da API (`api_dentallab`)
 
