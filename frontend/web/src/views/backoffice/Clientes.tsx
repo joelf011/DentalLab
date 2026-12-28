@@ -136,8 +136,9 @@ export default function Clientes({ onSelectWork }: Props) {
           }}
         />
       )}
-      <div className="flex items-center gap-3 px-7 py-4 border-b border-[#E5E7EB] flex-shrink-0">
-        <div className="flex-1 max-w-xs">
+      {/* No telemóvel, a pesquisa, o filtro e o botão dobram para a linha seguinte */}
+      <div className="flex items-center gap-3 gap-y-2 flex-wrap px-4 md:px-7 py-4 border-b border-[#E5E7EB] flex-shrink-0">
+        <div className="flex-1 min-w-48 max-w-xs">
           <SearchInput
             value={search}
             onChange={setSearch}

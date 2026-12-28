@@ -171,7 +171,7 @@ function PriorityRow({
           </p>
           <p className="text-[11px] text-[#475569] truncate">
             {order.etapaAtual || '—'}
-            {order.responsavelName ? ` · ${order.responsavelName}` : ''}
+            {` · ${order.responsavelName || 'Não atribuído'}`}
           </p>
         </div>
         <div className="flex-shrink-0 pt-0.5">
@@ -207,7 +207,7 @@ function PriorityRow({
               </span>
             </>
           ) : (
-            <span className="text-[11px] text-[#6B7280]">—</span>
+            <span className="text-[11px] text-[#6B7280]">Não atribuído</span>
           )}
         </div>
         <div className="flex justify-center">
@@ -424,13 +424,15 @@ export default function Dashboard({
     )
 
   const { resumo } = dados
-  // Prioritários: os trabalhos em produção com prazo, do prazo mais próximo (os atrasados
-  // primeiro) para o mais distante. A API já os devolve por prazo. Ficam de fora os "Em avaliação"
-  // (ainda sem prazo) e os "Em espera" (têm a secção Em Standby). Mostram-se os 8 primeiros.
-  const comPrazo = dados.trabalhos.filter(
-    (w) => w.prazo && w.estadoOrdem !== 'Em espera',
+  // A decorrer: os trabalhos das encomendas "Por iniciar", "Em processamento" e "Em prova",
+  // do prazo mais próximo (os atrasados primeiro) para o mais distante. A API já os devolve
+  // por prazo. Os "Em espera" ficam de fora (têm a secção Em Standby). Mostram-se os 8 primeiros.
+  const aDecorrer = dados.trabalhos.filter((w) =>
+    ['Por iniciar', 'Em processamento', 'Em prova'].includes(
+      w.estadoOrdem ?? '',
+    ),
   )
-  const urgentes = comPrazo.slice(0, 8)
+  const urgentes = aDecorrer.slice(0, 8)
   const disponiveis = dados.trabalhos.filter(estaDisponivel)
 
   return (
@@ -487,6 +489,10 @@ export default function Dashboard({
             message={`${resumo.atrasadas} orde${
               resumo.atrasadas > 1 ? 'ns' : 'm'
             } com prazo excedido — requer atenção imediata.`}
+            acao={{
+              texto: 'Ver encomendas',
+              onClick: () => onVerEncomendas('atrasadas'),
+            }}
           />
         )}
 
@@ -499,19 +505,19 @@ export default function Dashboard({
 
         {/* Main grid */}
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
-          {/* Priority work orders */}
+          {/* Trabalhos a decorrer */}
           <div className="xl:col-span-2 bg-white rounded-md shadow-sm overflow-hidden flex flex-col">
             <div className="flex items-center justify-between gap-3 flex-wrap px-5 py-4 border-b border-[#E5E7EB]">
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-[13px] font-semibold text-[#1F2937]">
-                  Trabalhos Prioritários
+                  Trabalhos a decorrer
                 </h2>
                 <span className="text-[10px] font-mono font-medium px-2 py-1 bg-orange-50 text-orange-800 rounded-md">
-                  {comPrazo.length} com prazo
+                  {aDecorrer.length} trabalho{aDecorrer.length !== 1 ? 's' : ''}
                 </span>
               </div>
               <button
-                onClick={() => onVerEncomendas('prioritarios')}
+                onClick={() => onVerEncomendas('a_decorrer')}
                 className="inline-flex items-center gap-1 text-[11px] text-[#64748B] hover:text-[#C9A227] transition-colors"
               >
                 Ver todos
@@ -546,7 +552,7 @@ export default function Dashboard({
               <div>
                 {urgentes.length === 0 ? (
                   <div className="flex items-center justify-center py-12 text-[#9CA3AF] text-[12px]">
-                    Sem trabalhos em produção com prazo
+                    Sem trabalhos a decorrer
                   </div>
                 ) : (
                   urgentes.map((o) => (

@@ -1159,7 +1159,7 @@ export default function TrabalhoDetalhe({
           isLate ? 'border-b-red-500/40' : 'border-b-[#E5E7EB]'
         }`}
       >
-        <div className="flex items-center gap-3 px-7 py-3 border-b border-[#E5E7EB]">
+        <div className="flex items-center gap-3 px-4 md:px-7 py-3 border-b border-[#E5E7EB]">
           <button
             onClick={onBack}
             className="text-[#64748B] hover:text-[#1F2937] transition-colors flex items-center gap-1.5"
@@ -1172,7 +1172,8 @@ export default function TrabalhoDetalhe({
             {work.ref}
           </span>
         </div>
-        <div className="px-7 py-4 flex items-start gap-4">
+        {/* No telemóvel, os botões ficam por baixo do título */}
+        <div className="px-4 md:px-7 py-4 flex flex-col sm:flex-row sm:items-start gap-4">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap mb-1">
               <StatusBadge status={work.status} stage={work.etapaAtual} />
@@ -1189,7 +1190,7 @@ export default function TrabalhoDetalhe({
               {work.identificadorPaciente || '—'}
             </p>
           </div>
-          <div className="flex items-center gap-2 flex-shrink-0 flex-wrap justify-end">
+          <div className="flex items-center gap-2 flex-shrink-0 flex-wrap sm:justify-end">
             {work.prazo && (
               <DeadlineBadge prazo={work.prazo} status={work.status} />
             )}
@@ -1206,10 +1207,18 @@ export default function TrabalhoDetalhe({
               work.status !== 'concluido' &&
               work.status !== 'por_receber' && (
                 <>
-                  <Btn size="sm" onClick={() => setModal('assume')}>
+                  <Btn
+                    size="sm"
+                    variant="primary"
+                    onClick={() => setModal('assume')}
+                  >
                     Assumir Etapa
                   </Btn>
-                  <Btn size="sm" onClick={() => setModal('complete')}>
+                  <Btn
+                    size="sm"
+                    variant="sucesso"
+                    onClick={() => setModal('complete')}
+                  >
                     Concluir Etapa
                   </Btn>
                 </>
@@ -1225,7 +1234,11 @@ export default function TrabalhoDetalhe({
               </Btn>
             )}
             {collaboratorCanAssume && (
-              <Btn size="sm" onClick={() => setModal('assume')}>
+              <Btn
+                size="sm"
+                variant="primary"
+                onClick={() => setModal('assume')}
+              >
                 Assumir Etapa
               </Btn>
             )}
@@ -1240,7 +1253,11 @@ export default function TrabalhoDetalhe({
               </Btn>
             )}
             {collaboratorCanComplete && (
-              <Btn size="sm" onClick={() => setModal('complete')}>
+              <Btn
+                size="sm"
+                variant="sucesso"
+                onClick={() => setModal('complete')}
+              >
                 Concluir Etapa
               </Btn>
             )}
@@ -1264,9 +1281,10 @@ export default function TrabalhoDetalhe({
         </div>
       </div>
 
-      <div className="flex-1 overflow-hidden flex">
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <div className="flex items-center border-b border-[#E5E7EB] px-7 flex-shrink-0 overflow-x-auto">
+      {/* Abaixo de 768px, o processo e os dados do trabalho ficam um por baixo do outro */}
+      <div className="flex-1 overflow-y-auto md:overflow-hidden flex flex-col md:flex-row">
+        <div className="flex flex-col min-w-0 md:flex-1 md:overflow-hidden">
+          <div className="flex items-center border-b border-[#E5E7EB] px-4 md:px-7 flex-shrink-0 overflow-x-auto">
             {tabs.map((t) => (
               <button
                 key={t.id}
@@ -1282,7 +1300,7 @@ export default function TrabalhoDetalhe({
             ))}
           </div>
 
-          <div className="flex-1 overflow-y-auto p-7">
+          <div className="p-4 md:p-7 md:flex-1 md:overflow-y-auto">
             {activeTab === 'processo' && (
               <div className="max-w-2xl space-y-0">
                 {work.steps.map((step, i) => (
@@ -1360,7 +1378,7 @@ export default function TrabalhoDetalhe({
           </div>
         </div>
 
-        <div className="w-72 flex-shrink-0 border-l border-[#E5E7EB] overflow-y-auto">
+        <div className="w-full md:w-72 flex-shrink-0 border-t md:border-t-0 md:border-l border-[#E5E7EB] md:overflow-y-auto">
           <div className="p-5 space-y-5">
             <div className="space-y-3">
               <SectionTitle>Dados do Trabalho</SectionTitle>
