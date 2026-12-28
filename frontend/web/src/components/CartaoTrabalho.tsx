@@ -54,7 +54,9 @@ export function CartaoTrabalho({
             Etapa:{' '}
             <span
               className={
-                emCurso ? 'text-emerald-700 font-medium' : 'text-[var(--ink)]'
+                emCurso
+                  ? 'text-emerald-700 font-medium dark-info-text'
+                  : 'text-[var(--ink)]'
               }
             >
               {work.etapaAtual || '—'}

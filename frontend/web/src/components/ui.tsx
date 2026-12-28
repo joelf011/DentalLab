@@ -32,8 +32,9 @@ export const WORK_STATUS: Record<
   },
   em_standby: {
     label: 'Em espera',
-    color: 'text-[var(--badge-standby-text)] bg-[var(--badge-standby-bg)]',
-    dot: 'bg-[var(--badge-standby-text)]',
+    color:
+      'text-[var(--badge-standby-text)] bg-[var(--badge-standby-bg)] dark-warning-badge',
+    dot: 'bg-[var(--badge-standby-text)] dark-warning-dot',
   },
   aguarda_aprovacao: {
     label: 'Em prova',
@@ -299,7 +300,7 @@ export function DeadlineBadge({
   const isSoon = !closed && days > 2 && days <= 5
   const color =
     isLate || isUrgent
-      ? 'text-[var(--badge-standby-text)] bg-[var(--badge-standby-bg)]'
+      ? `text-[var(--badge-standby-text)] bg-[var(--badge-standby-bg)] ${isLate ? 'dark-error-badge' : 'dark-warning-badge'}`
       : isSoon
         ? 'text-[var(--gold-ink)] bg-[var(--gold-soft)]'
         : 'text-[var(--ink)] bg-[var(--soft)]'
@@ -1037,15 +1038,20 @@ export function ErrorState({
 // acao (opcional): um botão à direita do aviso, por exemplo para abrir uma lista
 export function WarningBanner({
   message,
+  tone,
   onDismiss,
   acao,
 }: {
   message: string
+  tone: 'error' | 'warning'
   onDismiss?: () => void
   acao?: { texto: string; onClick: () => void }
 }) {
   return (
-    <div className="flex items-center gap-3 px-5 py-3 bg-[var(--badge-standby-bg)] border-b border-[var(--badge-standby-text)]">
+    <div
+      data-tone={tone}
+      className="dark-notice flex items-center gap-3 px-5 py-3 bg-[var(--badge-standby-bg)] border-b border-[var(--badge-standby-text)]"
+    >
       <AppIcon
         name="alert"
         className="h-4 w-4 text-[var(--badge-standby-text)]"

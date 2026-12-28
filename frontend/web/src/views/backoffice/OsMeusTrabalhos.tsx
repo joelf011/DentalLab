@@ -171,20 +171,20 @@ export default function OsMeusTrabalhos({ user, onSelectWork }: Props) {
                 emCurso(work) ? (
                   <Selo
                     texto="Em curso"
-                    fundo="bg-emerald-50 text-emerald-800"
-                    ponto="bg-emerald-500 animate-pulse"
+                    fundo="bg-emerald-50 text-emerald-800 dark-info-badge"
+                    ponto="bg-emerald-500 animate-pulse dark-info-dot"
                   />
                 ) : porIniciar(work) ? (
                   <Selo
                     texto="Por iniciar"
-                    fundo="bg-slate-100 text-slate-700"
+                    fundo="bg-slate-100 text-slate-700 dark-neutral-badge"
                     ponto="bg-slate-400"
                   />
                 ) : work.estadoOrdem === 'Em espera' ? (
                   <Selo
                     texto="Em espera"
-                    fundo="bg-orange-50 text-orange-800"
-                    ponto="bg-orange-400"
+                    fundo="bg-orange-50 text-orange-800 dark-warning-badge"
+                    ponto="bg-orange-400 dark-warning-dot"
                   />
                 ) : (
                   <StatusBadge

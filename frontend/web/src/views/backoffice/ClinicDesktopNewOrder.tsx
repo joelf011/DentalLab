@@ -4,6 +4,7 @@ import {
   paraCliente,
   paraWorkType,
   type ClienteApi,
+  type OrdemApi,
   type TipoTrabalhoApi,
 } from '../../conversoes'
 import { Erro, useFormulario } from '../../formularios'
@@ -145,11 +146,11 @@ function Odontogram({
         </div>
 
         <div className="flex items-center gap-4 my-3 px-4">
-          <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[#D1D5DB] to-[#D1D5DB]" />
+          <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[#D1D5DB] to-[#D1D5DB] dark-occlusal-line" />
           <span className="text-[8px] font-mono text-[#9CA3AF] uppercase tracking-widest">
             Linha oclusal
           </span>
-          <div className="h-px flex-1 bg-gradient-to-l from-transparent via-[#D1D5DB] to-[#D1D5DB]" />
+          <div className="h-px flex-1 bg-gradient-to-l from-transparent via-[#D1D5DB] to-[#D1D5DB] dark-occlusal-line" />
         </div>
 
         <div className="flex items-start justify-center gap-1">
@@ -422,7 +423,9 @@ export default function ClinicDesktopNewOrder({
         await enviarFicheiro('/ordens/' + id + '/ficheiros', tipo, ficheiro)
         proximo.current++
       }
-      setOrderReference(String(id))
+      // A API devolve só o id; a referência (ex.: LCD-2026-0023) vem com a ordem
+      const criada = await pedido<OrdemApi>('GET', '/ordens/' + id)
+      setOrderReference(criada.referencia)
       setSubmitted(true)
     })
   }

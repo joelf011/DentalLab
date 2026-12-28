@@ -188,7 +188,7 @@ function ProcessStep({
     ? 'border-emerald-600 bg-emerald-50'
     : atual
       ? emEspera
-        ? 'border-orange-500 bg-orange-50'
+        ? 'border-orange-500 bg-orange-50 dark-warning-panel'
         : 'border-[var(--gold)] bg-[var(--gold-soft)]'
       : 'border-[#D1D5DB] bg-white'
   const linha = done ? 'bg-emerald-500/40' : 'bg-[#E5E7EB]'
@@ -202,7 +202,10 @@ function ProcessStep({
           {done ? (
             <AppIcon name="check" className="h-3.5 w-3.5 text-emerald-700" />
           ) : atual && emEspera ? (
-            <AppIcon name="pause" className="h-3.5 w-3.5 text-orange-700" />
+            <AppIcon
+              name="pause"
+              className="h-3.5 w-3.5 text-orange-700 dark-warning-text"
+            />
           ) : atual ? (
             <span
               className={`w-2.5 h-2.5 rounded-full bg-[var(--gold)] ${active ? 'animate-pulse' : ''}`}
@@ -221,7 +224,7 @@ function ProcessStep({
           atual
             ? `-mt-1 px-3 py-2 rounded-md border-l-4 ${
                 emEspera
-                  ? 'border-orange-500 bg-orange-50'
+                  ? 'border-orange-500 bg-orange-50 dark-warning-panel'
                   : 'border-[var(--gold)] bg-[var(--gold-soft)]'
               }`
             : 'pb-1'
@@ -232,7 +235,9 @@ function ProcessStep({
             {atual && (
               <p
                 className={`text-[10px] font-mono uppercase tracking-wider mb-0.5 ${
-                  emEspera ? 'text-orange-700' : 'text-[var(--gold-ink)]'
+                  emEspera
+                    ? 'text-orange-700 dark-warning-text'
+                    : 'text-[var(--gold-ink)]'
                 }`}
               >
                 Etapa atual · {estadoAtual}
@@ -272,8 +277,8 @@ function ProcessStep({
           </div>
         </div>
         {step.standbyReason && (
-          <div className="mt-2 px-3 py-2 bg-orange-400/8 border border-orange-400/20 rounded-sm">
-            <p className="text-[11px] text-[var(--badge-standby-text)] italic">
+          <div className="mt-2 px-3 py-2 bg-orange-400/8 border border-orange-400/20 rounded-sm dark-warning-panel">
+            <p className="text-[11px] text-[var(--badge-standby-text)] dark-warning-text italic">
               Motivo: {step.standbyReason}
             </p>
           </div>
@@ -475,8 +480,8 @@ function ReopenWorkModal({
       onClose={onClose}
     >
       <div className="p-6 space-y-5">
-        <div className="px-4 py-3 bg-amber-400/10 border border-amber-400/25 rounded-sm">
-          <p className="text-[11px] text-amber-800">
+        <div className="px-4 py-3 bg-amber-400/10 border border-amber-400/25 rounded-sm dark-warning-panel">
+          <p className="text-[11px] text-amber-800 dark-warning-text">
             O trabalho regressará à produção e as etapas selecionadas serão
             reiniciadas sem eliminar o histórico existente.
           </p>
@@ -484,7 +489,7 @@ function ReopenWorkModal({
 
         <div className="space-y-2">
           <SectionTitle>Etapas a reabrir</SectionTitle>
-          <div className="max-h-48 overflow-y-auto border border-[#E5E7EB] rounded-sm divide-y divide-[#E5E7EB]">
+          <div className="max-h-48 overflow-y-auto border border-[#E5E7EB] rounded-sm divide-y divide-[#E5E7EB] dark-divide">
             {work.steps.map((step) => (
               <label
                 key={step.id}
@@ -1062,6 +1067,10 @@ export default function TrabalhoDetalhe({
   // Dias até ao prazo: vem da API (calculado na BD, no dia de Portugal)
   const days = work.diasParaPrazo ?? 0
   const isLate = Boolean(work.prazo) && work.status !== 'concluido' && days < 0
+  // Os avisos de prazo excedido e de standby (o Administrador e o colaborador veem-nos)
+  const showLateWarning = isLate
+  const showStandbyWarning =
+    work.status === 'em_standby' && !standbyWarningDismissed
   const isInternalManager = userRole === 'admin'
   // O colaborador segue as mesmas regras da app:
   // - Assumir: a etapa atual ainda não é de ninguém;
@@ -1142,21 +1151,27 @@ export default function TrabalhoDetalhe({
     <div className="flex-1 flex flex-col overflow-hidden">
       {ToastEl}
 
-      {isLate && (
-        <WarningBanner
-          message={`Prazo excedido em ${Math.abs(days)} dias — este trabalho necessita de atenção imediata.`}
-        />
-      )}
-      {work.status === 'em_standby' && !standbyWarningDismissed && (
-        <WarningBanner
-          message="Trabalho em standby — aguarda resolução antes de continuar a produção."
-          onDismiss={() => setStandbyWarningDismissed(true)}
-        />
+      {(showLateWarning || showStandbyWarning) && (
+        <div className="dark-notices">
+          {showLateWarning && (
+            <WarningBanner
+              tone="error"
+              message={`Prazo excedido em ${Math.abs(days)} dias — este trabalho necessita de atenção imediata.`}
+            />
+          )}
+          {showStandbyWarning && (
+            <WarningBanner
+              tone="warning"
+              message="Trabalho em standby — aguarda resolução antes de continuar a produção."
+              onDismiss={() => setStandbyWarningDismissed(true)}
+            />
+          )}
+        </div>
       )}
 
       <div
         className={`flex-shrink-0 border-b ${
-          isLate ? 'border-b-red-500/40' : 'border-b-[#E5E7EB]'
+          isLate ? 'border-b-red-500/40 dark-error-line' : 'border-b-[#E5E7EB]'
         }`}
       >
         <div className="flex items-center gap-3 px-4 md:px-7 py-3 border-b border-[#E5E7EB]">

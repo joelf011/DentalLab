@@ -39,9 +39,9 @@ const textoEstado = {
 }
 
 const corEstado = {
-  pendente: 'bg-amber-50 text-amber-800',
+  pendente: 'bg-amber-50 text-amber-800 dark-warning-badge',
   aprovado: 'bg-emerald-50 text-emerald-800',
-  rejeitado: 'bg-red-50 text-red-700',
+  rejeitado: 'bg-red-50 text-red-700 dark-error-badge',
 }
 
 function data(texto: string | null) {

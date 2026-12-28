@@ -117,6 +117,14 @@
   --badge-process-text: #bae6fd;
   --badge-standby-bg: #881337;
   --badge-standby-text: #fecdd3;
+  --tone-info-text: #93c5fd;
+  --tone-success-text: #86efac;
+  --tone-warning-text: #fdba74;
+  --tone-warning-bg: #2c231a;
+  --tone-warning-line: #60432b;
+  --tone-error-text: #fda4af;
+  --tone-error-bg: #2d1a20;
+  --tone-error-line: #65333f;
 
   /* Compatibility aliases used by the existing utility classes. */
   --dark: var(--dark-btn);
@@ -470,6 +478,209 @@ time,
 .text-red-700,
 .text-red-800 {
   color: var(--badge-standby-text) !important;
+}
+
+.dark-notices {
+  display: contents;
+}
+
+[data-theme='dark'] {
+  [data-tone='info'] {
+    --local-tone-text: var(--tone-info-text);
+  }
+
+  [data-tone='success'] {
+    --local-tone-text: var(--tone-success-text);
+  }
+
+  [data-tone='warning'] {
+    --local-tone-text: var(--tone-warning-text);
+    --local-tone-bg: var(--tone-warning-bg);
+    --local-tone-line: var(--tone-warning-line);
+  }
+
+  [data-tone='error'] {
+    --local-tone-text: var(--tone-error-text);
+    --local-tone-bg: var(--tone-error-bg);
+    --local-tone-line: var(--tone-error-line);
+  }
+
+  .dark-kpi,
+  .dark-active-work {
+    background-color: var(--surface) !important;
+    border-color: var(--line) !important;
+  }
+
+  .dark-soft-hover:hover {
+    background-color: var(--soft);
+  }
+
+  .dark-kpi:hover {
+    background-color: var(--soft) !important;
+  }
+
+  .dark-kpi-value {
+    color: var(--local-tone-text, var(--ink)) !important;
+  }
+
+  .dark-active-work {
+    box-shadow: var(--shadow);
+  }
+
+  .dark-panel {
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+  }
+
+  .dark-divide > :not(:last-child) {
+    border-color: var(--line);
+  }
+
+  .dark-neutral-badge {
+    background-color: var(--soft) !important;
+    color: var(--muted) !important;
+  }
+
+  .dark-info-badge {
+    background-color: var(--soft) !important;
+  }
+
+  .dark-info-text,
+  .dark-info-badge {
+    color: var(--tone-info-text) !important;
+  }
+
+  .dark-success-text {
+    color: var(--tone-success-text) !important;
+  }
+
+  .dark-warning-badge,
+  .dark-warning-panel {
+    background-color: var(--tone-warning-bg) !important;
+  }
+
+  .dark-warning-panel,
+  .dark-warning-hover:hover {
+    border-color: var(--tone-warning-line);
+  }
+
+  .dark-warning-badge,
+  .dark-warning-text,
+  .dark-warning-hover:hover {
+    color: var(--tone-warning-text) !important;
+  }
+
+  .dark-error-badge,
+  .dark-error-panel {
+    background-color: var(--tone-error-bg) !important;
+  }
+
+  .dark-error-badge,
+  .dark-error-text {
+    color: var(--tone-error-text) !important;
+  }
+
+  .dark-error-panel,
+  .dark-error-line {
+    border-color: var(--tone-error-line);
+  }
+
+  .dark-info-dot {
+    background-color: var(--tone-info-text);
+  }
+
+  .dark-success-dot {
+    background-color: var(--tone-success-text);
+  }
+
+  .dark-warning-dot {
+    background-color: var(--tone-warning-text);
+  }
+
+  .dark-error-dot {
+    background-color: var(--tone-error-text);
+  }
+
+  .dark-error-row {
+    background-color: color-mix(
+      in srgb,
+      var(--tone-error-bg) 50%,
+      var(--surface)
+    );
+  }
+
+  .dark-error-row:hover {
+    background-color: var(--tone-error-bg);
+  }
+
+  .dark-warning-row {
+    background-color: color-mix(
+      in srgb,
+      var(--tone-warning-bg) 50%,
+      var(--surface)
+    );
+  }
+
+  .dark-warning-row:hover {
+    background-color: var(--tone-warning-bg);
+  }
+
+  .dark-notices {
+    display: grid;
+    flex-shrink: 0;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem 0;
+  }
+
+  @media (min-width: 48rem) {
+    .dark-notices {
+      padding-inline: 1.75rem;
+    }
+  }
+
+  .dark-notice {
+    padding-inline: 1rem;
+    border: 1px solid var(--local-tone-line);
+    border-radius: 0.5rem;
+    background-color: var(--local-tone-bg);
+    color: var(--local-tone-text);
+
+    > * {
+      color: inherit;
+    }
+
+    > svg {
+      flex-shrink: 0;
+    }
+
+    > button {
+      display: inline-flex;
+      width: 1.75rem;
+      height: 1.75rem;
+      flex-shrink: 0;
+      align-items: center;
+      justify-content: center;
+      border-radius: 0.375rem;
+    }
+  }
+
+  .dark-tooth-hover:hover,
+  .dark-tooth-hover:focus-visible {
+    background-color: var(--gold-soft);
+  }
+
+  .dark-tooth-hover:focus-visible {
+    outline-color: var(--gold);
+  }
+
+  .dark-tooth-hover[aria-pressed='false']:hover > span {
+    color: var(--ink) !important;
+  }
+
+  .dark-occlusal-line {
+    --tw-gradient-via: var(--line);
+    --tw-gradient-to: var(--line);
+  }
 }
 
 button,
