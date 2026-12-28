@@ -173,6 +173,44 @@ function resumoTrabalhos(encomenda: Encomenda) {
   return `${total} ${total === 1 ? 'trabalho' : 'trabalhos'}: ${tipos}`
 }
 
+// Quem está na etapa atual dos trabalhos da encomenda (a coluna "Responsável").
+// texto: "—" (sem etapa em curso), "Não atribuído", "Ana" ou "Ana +1";
+// nomes: todos os nomes, para o title; atribuido: falso quando não há ninguém.
+function responsaveis(encomenda: Encomenda) {
+  const estado = encomenda.dados.estadoOrdem ?? ''
+  if (['Em avaliação', 'Rejeitado', 'Concluído', 'Entregue'].includes(estado))
+    return { texto: '—', nomes: '', atribuido: false }
+  // Cada pessoa só conta uma vez, mesmo que tenha vários trabalhos
+  const nomes = [
+    ...new Set(
+      encomenda.trabalhos
+        .map((w) => w.responsavelName)
+        .filter((nome): nome is string => Boolean(nome) && nome !== '—'),
+    ),
+  ]
+  if (nomes.length === 0)
+    return { texto: 'Não atribuído', nomes: '', atribuido: false }
+  const primeiro = nomes[0].split(' ')[0]
+  const texto =
+    nomes.length === 1 ? nomes[0] : `${primeiro} +${nomes.length - 1}`
+  return { texto, nomes: nomes.join(', '), atribuido: true }
+}
+
+// O texto da coluna "Responsável": a cinzento quando não há nome
+function ColunaResponsavel({ encomenda }: { encomenda: Encomenda }) {
+  const r = responsaveis(encomenda)
+  return (
+    <p
+      title={r.nomes || r.texto}
+      className={`min-w-0 text-[11px] truncate ${
+        r.atribuido ? 'text-[var(--ink)]' : 'text-[var(--muted)]'
+      }`}
+    >
+      {r.texto}
+    </p>
+  )
+}
+
 // "Dentes 11, 12 · Cor A2"
 function dentesECor(work: WorkOrder) {
   const dentes = [...work.dentes].sort((a, b) => a - b).join(', ')
@@ -619,15 +657,18 @@ export default function Trabalhos({
                   onSort={handleSort}
                 />
               </div>
-              <div className="flex-1 min-w-0 grid grid-cols-3 gap-2">
-                <span className="text-[10px] font-mono text-[var(--muted)] uppercase tracking-wider">
+              <div className="flex-1 min-w-0 grid grid-cols-4 gap-2">
+                <span className="min-w-0 truncate text-[10px] font-mono text-[var(--muted)] uppercase tracking-wider">
                   Cliente · Médico
                 </span>
-                <span className="text-[10px] font-mono text-[var(--muted)] uppercase tracking-wider">
+                <span className="min-w-0 truncate text-[10px] font-mono text-[var(--muted)] uppercase tracking-wider">
                   Paciente
                 </span>
-                <span className="text-[10px] font-mono text-[var(--muted)] uppercase tracking-wider">
+                <span className="min-w-0 truncate text-[10px] font-mono text-[var(--muted)] uppercase tracking-wider">
                   Trabalhos
+                </span>
+                <span className="min-w-0 truncate text-[10px] font-mono text-[var(--muted)] uppercase tracking-wider">
+                  Responsável
                 </span>
               </div>
               <div className="w-20 flex-shrink-0">
@@ -851,6 +892,10 @@ function EncomendaCard({
           <p className="text-[11px] text-[var(--muted)] truncate">
             {resumoTrabalhos(encomenda)}
           </p>
+          <div className="flex items-center gap-1 text-[11px] text-[var(--muted)]">
+            <span className="flex-shrink-0">Responsável:</span>
+            <ColunaResponsavel encomenda={encomenda} />
+          </div>
         </div>
         <div className="flex flex-col items-end justify-between flex-shrink-0">
           {order.prazo ? (
@@ -934,7 +979,7 @@ function EncomendaRow({
             {order.ref}
           </span>
         </div>
-        <div className="flex-1 min-w-0 grid grid-cols-3 gap-2">
+        <div className="flex-1 min-w-0 grid grid-cols-4 gap-2">
           <div className="min-w-0">
             <p className="text-[12px] text-[var(--ink)] truncate">
               {order.clienteName}
@@ -958,6 +1003,9 @@ function EncomendaRow({
             <p className="min-w-0 text-[11px] text-[var(--muted)] truncate">
               {resumoTrabalhos(encomenda)}
             </p>
+          </div>
+          <div className="min-w-0 flex items-center">
+            <ColunaResponsavel encomenda={encomenda} />
           </div>
         </div>
         <div className="w-20 flex-shrink-0">
