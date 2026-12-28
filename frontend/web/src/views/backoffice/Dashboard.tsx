@@ -564,7 +564,7 @@ export default function Dashboard({
               <Disponiveis
                 trabalhos={disponiveis}
                 onSelectWork={onSelectWork}
-                onVerTodos={() => onVerEncomendas('disponiveis')}
+                onVerTodos={() => onNav('disponiveis')}
               />
             )}
 
