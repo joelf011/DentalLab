@@ -53,8 +53,14 @@ void main() {
       expect(emCurso.estaEmExecucaoPor(ana), isTrue);
     });
 
-    test('ordem em prova ou em espera: não aparece', () {
-      expect(trabalho('Em prova', iniciada: true).eDe(ana), isFalse);
+    test('ordem em prova: aparece, porque a prova não pára a produção', () {
+      expect(trabalho('Em prova').eDe(ana), isTrue);
+      final emCurso = trabalho('Em prova', iniciada: true);
+      expect(emCurso.eDe(ana), isTrue);
+      expect(emCurso.estaEmExecucaoPor(ana), isTrue);
+    });
+
+    test('ordem em espera: não aparece', () {
       expect(trabalho('Em espera', iniciada: true).eDe(ana), isFalse);
       expect(trabalho('Em espera').eDe(ana), isFalse);
     });
@@ -79,8 +85,16 @@ void main() {
   group('Trabalho.estaDisponivel', () {
     test('ordem em produção e etapa sem responsável', () {
       expect(trabalho('Por iniciar', responsavel: null).estaDisponivel, isTrue);
-      expect(trabalho('Em prova', responsavel: null).estaDisponivel, isFalse);
+      expect(trabalho('Em prova', responsavel: null).estaDisponivel, isTrue);
+      expect(trabalho('Em espera', responsavel: null).estaDisponivel, isFalse);
       expect(trabalho('Em processamento').estaDisponivel, isFalse);
+    });
+  });
+
+  group('Trabalho.podeStandby', () {
+    test('na prova não há standby; nos outros estados de produção há', () {
+      expect(trabalho('Em prova', iniciada: true).podeStandby, isFalse);
+      expect(trabalho('Em processamento', iniciada: true).podeStandby, isTrue);
     });
   });
 }

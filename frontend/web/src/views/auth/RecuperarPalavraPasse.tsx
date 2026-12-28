@@ -153,9 +153,10 @@ export default function RecuperarPalavraPasse({
               </form>
               <button
                 onClick={onEntrar}
-                className="mt-4 text-[11px] text-[var(--muted)] hover:text-[var(--gold-ink)]"
+                className="mt-4 inline-flex items-center gap-1.5 text-[11px] text-[var(--muted)] hover:text-[var(--gold-ink)]"
               >
-                ← Voltar ao início de sessão
+                <AppIcon name="arrow-left" className="h-3.5 w-3.5" />
+                Voltar ao início de sessão
               </button>
             </>
           )}

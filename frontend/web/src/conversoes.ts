@@ -185,6 +185,8 @@ export interface OrdemApi {
   situacao_prazo: SituacaoPrazo
   trabalhos: TrabalhoDaOrdemApi[]
   natureza: 'FISICO' | 'DIGITAL' // a encomenda é física ou digital (vale para todos os trabalhos)
+  etapas_concluidas?: number // o progresso que a clínica vê: etapas feitas de todos os trabalhos
+  etapas_total?: number
 }
 
 // Um comentário da conversa de uma ordem (GET /ordens/:id/comentarios)

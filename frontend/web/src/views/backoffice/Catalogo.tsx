@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { pedido } from '../../api'
 import { Erro, acao, campo, useFormulario } from '../../formularios'
 import type { TipoTrabalhoApi } from '../../conversoes'
+import { AppIcon } from '../../components/icons'
 
 type Etapa = {
   id: number
@@ -22,6 +23,9 @@ export default function Catalogo({ etapas }: { etapas: boolean }) {
   const [nome, setNome] = useState('')
   const [descricao, setDescricao] = useState('')
   const [ordem, setOrdem] = useState<number[]>([])
+  // Arrastar as etapas: a posição da que está a ser arrastada e a do sítio onde vai cair
+  const [aArrastar, setAArrastar] = useState<number | null>(null)
+  const [alvo, setAlvo] = useState<number | null>(null)
   const [aviso, setAviso] = useState('')
   const { erros, setErros, executar, ocupado, falha } = useFormulario()
   useEffect(() => {
@@ -59,6 +63,16 @@ export default function Catalogo({ etapas }: { etapas: boolean }) {
       setDescricao(item?.descricao ?? '')
       setAviso('')
     })
+  }
+  // A linha dourada mostra onde a etapa vai cair: por cima da etapa de destino
+  // quando sobe, por baixo quando desce (fica a seguir a ela)
+  function linhaDoAlvo(indice: number) {
+    const fina = 'border-b-[var(--line)]'
+    if (aArrastar === null || alvo !== indice || aArrastar === indice)
+      return `border-t-transparent ${fina}`
+    return aArrastar > indice
+      ? `border-t-[var(--gold)] ${fina}`
+      : 'border-t-transparent border-b-[var(--gold)]'
   }
   function mover(indice: number, destino: number) {
     const nova = [...ordem]
@@ -101,10 +115,14 @@ export default function Catalogo({ etapas }: { etapas: boolean }) {
     })
   }
   return (
-    <div className="flex-1 overflow-y-auto p-7 space-y-5">
-      <div className="flex justify-between items-center">
+    <div className="flex-1 overflow-y-auto p-4 md:p-7 space-y-5">
+      <div className="flex justify-between items-center gap-3">
         <h1 className="font-serif text-2xl">{titulo}</h1>
-        <button className={acao} disabled={ocupado} onClick={() => abrir()}>
+        <button
+          className={`${acao} whitespace-nowrap`}
+          disabled={ocupado}
+          onClick={() => abrir()}
+        >
           {etapas ? 'Nova etapa' : 'Novo tipo'}
         </button>
       </div>
@@ -156,12 +174,41 @@ export default function Catalogo({ etapas }: { etapas: boolean }) {
                     ))}
                 </select>
               </label>
+              {/* As etapas mudam de lugar a arrastar (rato) ou com ↑ e ↓
+                  (ecrãs táteis e teclado, onde o arrastar do navegador não funciona) */}
               <ol>
                 {ordem.map((etapaId, indice) => (
                   <li
-                    className="flex items-center gap-4 border-b border-[var(--line)] py-2"
+                    draggable
+                    onDragStart={(event) => {
+                      event.dataTransfer.effectAllowed = 'move'
+                      event.dataTransfer.setData('text/plain', String(indice))
+                      setAArrastar(indice)
+                    }}
+                    onDragOver={(event) => {
+                      // sem isto, o navegador não deixa largar aqui
+                      event.preventDefault()
+                      setAlvo(indice)
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault()
+                      if (aArrastar !== null) mover(aArrastar, indice)
+                      setAArrastar(null)
+                      setAlvo(null)
+                    }}
+                    onDragEnd={() => {
+                      setAArrastar(null)
+                      setAlvo(null)
+                    }}
+                    className={`flex items-center gap-3 border-y-2 py-2 cursor-grab active:cursor-grabbing ${linhaDoAlvo(
+                      indice,
+                    )} ${aArrastar === indice ? 'opacity-50' : ''}`}
                     key={indice}
                   >
+                    <AppIcon
+                      name="grip"
+                      className="h-4 w-4 text-[var(--muted)]"
+                    />
                     <span className="flex-1">
                       {indice + 1}.{' '}
                       {opcoes.find((etapa) => etapa.id === etapaId)?.nome}
@@ -170,15 +217,17 @@ export default function Catalogo({ etapas }: { etapas: boolean }) {
                       disabled={!indice}
                       aria-label={'Subir etapa ' + (indice + 1)}
                       onClick={() => mover(indice, indice - 1)}
+                      className="p-1 rounded hover:bg-[var(--soft)] disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
                     >
-                      ↑
+                      <AppIcon name="arrow-up" className="h-3.5 w-3.5" />
                     </button>
                     <button
                       disabled={indice === ordem.length - 1}
                       aria-label={'Descer etapa ' + (indice + 1)}
                       onClick={() => mover(indice, indice + 1)}
+                      className="p-1 rounded hover:bg-[var(--soft)] disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
                     >
-                      ↓
+                      <AppIcon name="arrow-down" className="h-3.5 w-3.5" />
                     </button>
                     <button
                       onClick={() =>

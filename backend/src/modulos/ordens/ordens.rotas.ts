@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { exigirCargo, exigirLogin } from '../../comum/acesso.ts';
+import { ESTADOS_SO_ADMINISTRADOR, colaboradorVeEstado, exigirCargo, exigirLogin, podeVerOrdem } from '../../comum/acesso.ts';
 import { bd, escreverComo } from '../../comum/bd.ts';
 import { enviarErro } from '../../comum/erros.ts';
 import { enviarCriado } from '../../comum/respostas.ts';
@@ -48,6 +48,9 @@ interface DadosEncomenda extends DadosOrdem {
   trabalhos: TrabalhoNovo[];
 }
 
+// Os estados para que o Colaborador pode passar uma ordem: em espera (standby) e de volta à produção
+const ESTADOS_DO_COLABORADOR = ['Em espera', 'Por iniciar', 'Em processamento'];
+
 export async function rotasOrdens(app: FastifyInstance) {
   // Esquemas com nome, usados pelas respostas das leituras
   app.addSchema(esquemaTrabalho);
@@ -55,19 +58,25 @@ export async function rotasOrdens(app: FastifyInstance) {
 
   const laboratorio = exigirCargo('Administrador', 'Colaborador');
 
-  // GET /api/v1/ordens: a clínica vê as suas; o laboratório vê todas
+  // GET /api/v1/ordens: a clínica vê as suas; o Administrador vê todas; o Colaborador vê as aceites
   // GET /api/v1/ordens?estado=Em%20avaliação: só as ordens nesse estado
   app.get('/ordens', { schema: listarOrdens, preHandler: exigirLogin }, async (request) => {
     const { estado } = request.query as { estado?: string };
     const eClinica = request.user.cargo === 'Cliente';
     // "$1 IS NULL OR ..." quer dizer: se o filtro não vier, não filtra.
+    // $3: os estados que ficam de fora (para o Colaborador: "Em avaliação" e "Rejeitado").
     // Cada ordem já traz os seus trabalhos (coluna trabalhos da vista).
     const resultado = await bd.query(
       `SELECT * FROM vw_ordem_trabalho
        WHERE ($1::bigint IS NULL OR cliente_id = $1)
          AND ($2::text IS NULL OR estado = $2)
+         AND NOT (estado = ANY($3::text[]))
        ORDER BY data_criacao DESC`,
-      [eClinica ? request.user.cliente_id : null, estado ?? null],
+      [
+        eClinica ? request.user.cliente_id : null,
+        estado ?? null,
+        request.user.cargo === 'Colaborador' ? ESTADOS_SO_ADMINISTRADOR : [],
+      ],
     );
     return resultado.rows;
   });
@@ -84,8 +93,12 @@ export async function rotasOrdens(app: FastifyInstance) {
     const eClinica = request.user.cargo === 'Cliente';
     const resultado = await bd.query('SELECT * FROM vw_ordem_trabalho WHERE id = $1', [id]);
     const ordem = resultado.rows[0];
-    // Ordem que não existe, ou de outra clínica: 404 nos dois casos.
-    if (!ordem || (eClinica && ordem.cliente_id !== request.user.cliente_id)) {
+    // Ordem que não existe, de outra clínica, ou que o Colaborador não vê: 404 em todos os casos.
+    if (
+      !ordem ||
+      (eClinica && ordem.cliente_id !== request.user.cliente_id) ||
+      !colaboradorVeEstado(request.user, ordem.estado)
+    ) {
       return enviarErro(reply, 404, 'A ordem de trabalho não existe.');
     }
     return ordem;
@@ -175,18 +188,28 @@ export async function rotasOrdens(app: FastifyInstance) {
     return resultado.rows[0];
   });
 
-  // POST /api/v1/ordens/1/aceitar com { "prazo_entrega": "2026-12-20" }: o laboratório aceita a ordem
-  app.post('/ordens/:id/aceitar', { schema: aceitarOrdem, preHandler: laboratorio }, async (request) => {
+  // POST /api/v1/ordens/1/aceitar com { "prazo_entrega": "2026-12-20" }: o Administrador aceita a ordem
+  app.post('/ordens/:id/aceitar', { schema: aceitarOrdem, preHandler: exigirCargo('Administrador') }, async (request) => {
     const { id } = request.params as { id: number };
     const { prazo_entrega } = request.body as { prazo_entrega: string };
     await escreverComo(request.user.id, 'CALL pr_aceitar_ordem($1, $2, $3)', [id, request.user.id, prazo_entrega]);
     return { id };
   });
 
-  // POST /api/v1/ordens/1/estado com { "estado": "Em espera", "motivo": "..." }: muda o estado da ordem
-  app.post('/ordens/:id/estado', { schema: mudarEstadoOrdem, preHandler: laboratorio }, async (request) => {
+  // POST /api/v1/ordens/1/estado com { "estado": "Em espera", "motivo": "..." }: muda o estado da ordem.
+  // O Administrador pode passar a qualquer estado que a BD deixe. O Colaborador só pode pôr a ordem
+  // em espera (standby) e retomá-la ("Por iniciar" ou "Em processamento"); o resto é do Administrador.
+  app.post('/ordens/:id/estado', { schema: mudarEstadoOrdem, preHandler: laboratorio }, async (request, reply) => {
     const { id } = request.params as { id: number };
     const { estado, motivo } = request.body as { estado: string; motivo?: string };
+    if (request.user.cargo === 'Colaborador') {
+      if (!(await podeVerOrdem(request.user, id))) {
+        return enviarErro(reply, 404, 'A ordem de trabalho não existe.');
+      }
+      if (!ESTADOS_DO_COLABORADOR.includes(estado)) {
+        return enviarErro(reply, 403, `Só o Administrador pode passar a ordem para "${estado}".`);
+      }
+    }
     await escreverComo(request.user.id, 'CALL pr_mudar_estado_ordem($1, $2, $3, $4)', [
       id,
       request.user.id,

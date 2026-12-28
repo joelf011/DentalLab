@@ -101,7 +101,11 @@ export default function PublicLanding({ onPortal }: { onPortal: () => void }) {
           <div className="lab-nav-actions">
             <ThemeToggle />
             <button onClick={onPortal} className="lab-button lab-button-small">
-              Aceder ao portal <span aria-hidden="true">↗</span>
+              Aceder ao portal{' '}
+              <AppIcon
+                name="arrow-up-right"
+                className="inline-block h-3.5 w-3.5 align-[-2px]"
+              />
             </button>
           </div>
         </div>
@@ -120,7 +124,11 @@ export default function PublicLanding({ onPortal }: { onPortal: () => void }) {
               Para clínicas e consultórios que cuidam de cada detalhe.
             </p>
             <button className="lab-button" onClick={() => go('contacto')}>
-              Contacto <span aria-hidden="true">↗</span>
+              Contacto{' '}
+              <AppIcon
+                name="arrow-up-right"
+                className="inline-block h-3.5 w-3.5 align-[-2px]"
+              />
             </button>
           </div>
           <figure className="lab-hero-image">
@@ -237,7 +245,13 @@ export default function PublicLanding({ onPortal }: { onPortal: () => void }) {
           )}
           <p className="lab-services-note">
             Tem dúvidas sobre um trabalho?{' '}
-            <button onClick={() => go('contacto')}>Fale connosco →</button>
+            <button onClick={() => go('contacto')}>
+              Fale connosco{' '}
+              <AppIcon
+                name="arrow-right"
+                className="inline-block h-3.5 w-3.5 align-[-2px]"
+              />
+            </button>
           </p>
         </section>
 
@@ -327,7 +341,10 @@ export default function PublicLanding({ onPortal }: { onPortal: () => void }) {
               </p>
               <button className="lab-button" type="submit" disabled={aEnviar}>
                 {aEnviar ? 'A enviar…' : 'Enviar mensagem'}{' '}
-                <span aria-hidden="true">↗</span>
+                <AppIcon
+                  name="arrow-up-right"
+                  className="inline-block h-3.5 w-3.5 align-[-2px]"
+                />
               </button>
               {resultado && (
                 <p
@@ -384,7 +401,13 @@ export default function PublicLanding({ onPortal }: { onPortal: () => void }) {
             © {new Date().getFullYear()} Laboratório Catarina Domingos
           </span>
           <span>Todos os direitos reservados.</span>
-          <button onClick={() => go('inicio')}>Voltar ao topo ↑</button>
+          <button onClick={() => go('inicio')}>
+            Voltar ao topo{' '}
+            <AppIcon
+              name="arrow-up"
+              className="inline-block h-3.5 w-3.5 align-[-2px]"
+            />
+          </button>
         </div>
       </footer>
     </div>

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { exigirCargo, exigirLogin, podeVerOrdem } from '../../comum/acesso.ts';
+import { exigirCargo, exigirLogin, podeVerOrdem, podeVerTrabalho } from '../../comum/acesso.ts';
 import { apagarFicheiro } from '../../comum/armazenamento.ts';
 import { bd, escreverComo } from '../../comum/bd.ts';
 import { enviarErro } from '../../comum/erros.ts';
@@ -64,8 +64,7 @@ export async function rotasComentarios(app: FastifyInstance) {
   // GET /api/v1/trabalhos/1/notas: as notas internas do trabalho
   app.get('/trabalhos/:id/notas', { schema: listarNotasTrabalho, preHandler: laboratorio }, async (request, reply) => {
     const { id } = request.params as { id: number };
-    const trabalho = await bd.query('SELECT id FROM vw_trabalho WHERE id = $1', [id]);
-    if (trabalho.rows.length === 0) {
+    if (!(await podeVerTrabalho(request.user, id))) {
       return enviarErro(reply, 404, 'O trabalho não existe.');
     }
     const resultado = await bd.query('SELECT * FROM vw_comentario WHERE trabalho_id = $1 ORDER BY data_criacao', [id]);
@@ -81,7 +80,10 @@ export async function rotasComentarios(app: FastifyInstance) {
       ficheiros?: number[];
       etapa_trabalho_id?: number;
     };
-    // Se o trabalho não existir, a função responde 404 (no_data_found); se a etapa não for dele, 400
+    if (!(await podeVerTrabalho(request.user, id))) {
+      return enviarErro(reply, 404, 'O trabalho não existe.');
+    }
+    // Se a etapa não for do trabalho, a função responde 400
     const resultado = await escreverComo(
       request.user.id,
       `SELECT fn_comentario_crud('CREATE', NULL, p_trabalho_id => $1, p_utilizador_id => $2, p_conteudo => $3,

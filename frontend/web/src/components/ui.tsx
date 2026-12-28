@@ -325,7 +325,7 @@ export function DeadlineBadge({
 
 // ─── Button ────────────────────────────────────────────────────────────────────
 
-type BtnVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
+type BtnVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'sucesso'
 interface BtnProps {
   children: ReactNode
   variant?: BtnVariant
@@ -353,6 +353,8 @@ export function Btn({
     ghost: 'bg-transparent text-[var(--ink)] hover:bg-[var(--soft)]',
     danger:
       'bg-[var(--badge-standby-bg)] border border-[var(--badge-standby-text)] text-[var(--badge-standby-text)] hover:brightness-95',
+    // Verde, para concluir (por exemplo "Concluir Etapa")
+    sucesso: 'bg-emerald-600 text-white hover:bg-emerald-700',
   }[variant]
   return (
     <button
@@ -886,9 +888,10 @@ export function Pagination({
         <button
           onClick={() => onChange(page - 1)}
           disabled={page === 1}
-          className="px-2 py-1 text-[11px] text-[var(--muted)] hover:text-[var(--ink)] disabled:opacity-30 disabled:cursor-not-allowed"
+          aria-label="Página anterior"
+          className="px-2 py-1 text-[var(--muted)] hover:text-[var(--ink)] disabled:opacity-30 disabled:cursor-not-allowed"
         >
-          ‹
+          <AppIcon name="chevron-left" className="h-3.5 w-3.5" />
         </button>
         {paginasVisiveis(page, pages).map((p, i) =>
           p === 0 ? (
@@ -915,9 +918,10 @@ export function Pagination({
         <button
           onClick={() => onChange(page + 1)}
           disabled={page === pages}
-          className="px-2 py-1 text-[11px] text-[var(--muted)] hover:text-[var(--ink)] disabled:opacity-30 disabled:cursor-not-allowed"
+          aria-label="Página seguinte"
+          className="px-2 py-1 text-[var(--muted)] hover:text-[var(--ink)] disabled:opacity-30 disabled:cursor-not-allowed"
         >
-          ›
+          <AppIcon name="chevron-right" className="h-3.5 w-3.5" />
         </button>
       </div>
     </div>
@@ -1031,14 +1035,17 @@ export function ErrorState({
 
 // ─── Warning banner ────────────────────────────────────────────────────────────
 
+// acao (opcional): um botão à direita do aviso, por exemplo para abrir uma lista
 export function WarningBanner({
   message,
   tone,
   onDismiss,
+  acao,
 }: {
   message: string
   tone: 'error' | 'warning'
   onDismiss?: () => void
+  acao?: { texto: string; onClick: () => void }
 }) {
   return (
     <div
@@ -1052,6 +1059,16 @@ export function WarningBanner({
       <span className="text-[12px] text-[var(--badge-standby-text)] flex-1">
         {message}
       </span>
+      {acao && (
+        <button
+          type="button"
+          onClick={acao.onClick}
+          className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--badge-standby-text)] underline-offset-2 hover:underline cursor-pointer whitespace-nowrap"
+        >
+          {acao.texto}
+          <AppIcon name="arrow-right" className="h-3 w-3" />
+        </button>
+      )}
       {onDismiss && (
         <button
           onClick={onDismiss}

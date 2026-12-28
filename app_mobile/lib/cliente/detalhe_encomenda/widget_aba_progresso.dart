@@ -5,27 +5,16 @@ import 'package:app_mobile/comum/tema/cores_app.dart';
 import 'package:app_mobile/comum/widgets/widget_cartao_seccao.dart';
 import 'package:app_mobile/comum/widgets/widget_etiqueta_estado.dart';
 
-// Aba "Progresso": avanço da encomenda a partir do estado da ordem.
-// A clínica não vê as etapas, que são internas do laboratório.
+// Aba "Progresso": o estado da encomenda e a percentagem das etapas já feitas.
+// A clínica não vê as etapas, que são internas do laboratório: só quantas estão feitas.
 class AbaProgresso extends StatelessWidget {
   const AbaProgresso({super.key, required this.encomenda});
 
   final Encomenda encomenda;
 
-  int _percentagem() {
-    return switch (encomenda.estado) {
-      'Em avaliação' => 10,
-      'Por iniciar' => 25,
-      'Em processamento' || 'Em espera' => 50,
-      'Em prova' => 75,
-      'Concluído' || 'Entregue' => 100,
-      _ => 0,
-    };
-  }
-
   @override
   Widget build(BuildContext context) {
-    final percentagem = _percentagem();
+    final percentagem = encomenda.percentagem;
     const legenda = TextStyle(fontSize: 12, color: CoresApp.textoSuave);
     return ListView(
       padding: const EdgeInsets.all(16),

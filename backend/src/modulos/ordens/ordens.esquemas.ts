@@ -88,6 +88,11 @@ export const esquemaOrdem = {
     },
     trabalhos: { type: 'array', items: { $ref: 'Trabalho#' } },
     natureza,
+    etapas_concluidas: {
+      type: 'integer',
+      description: 'Etapas já concluídas, somando todos os trabalhos da ordem (o progresso que a clínica vê).',
+    },
+    etapas_total: { type: 'integer', description: 'Total de etapas de todos os trabalhos da ordem.' },
   },
   required: [
     'id', 'cliente_id', 'cliente', 'criado_por', 'aceite_por', 'estado_ordem_id', 'estado',

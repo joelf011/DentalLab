@@ -168,6 +168,7 @@ class _PaginaPedidosState extends State<PaginaPedidos> {
           const SizedBox(height: 16),
           TextField(
             controller: _controladorPesquisa,
+            onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
             decoration: const InputDecoration(
               hintText: 'Pesquisar por identificador, ref...',
               labelText: 'Pesquisar por número, paciente ou médico',

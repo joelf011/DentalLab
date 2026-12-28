@@ -705,9 +705,10 @@ export default function ClinicDesktopNewOrder({
                                 ?.name || 'Selecionar tipo'}
                             </span>
                           </span>
-                          <span className="text-[18px] text-[var(--gold-ink)]">
-                            {expanded ? '−' : '+'}
-                          </span>
+                          <AppIcon
+                            name={expanded ? 'minus' : 'plus'}
+                            className="h-4 w-4 text-[var(--gold-ink)]"
+                          />
                         </button>
                         <button
                           type="button"

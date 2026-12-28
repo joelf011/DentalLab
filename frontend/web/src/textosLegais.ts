@@ -109,7 +109,7 @@ export function textosLegais(
         titulo: 'Os seus direitos',
         blocos: [
           'Pode pedir o acesso aos seus dados, a sua correção, o seu apagamento, a limitação ou a oposição ao tratamento e a portabilidade, nos termos do RGPD.',
-          'Os dados da clínica podem ser corrigidos no próprio portal (Conta → Pedir alteração dos dados). Para os restantes pedidos, contacte-nos ' +
+          'Os dados da clínica podem ser corrigidos no próprio portal (na página Conta, em "Pedir alteração dos dados"). Para os restantes pedidos, contacte-nos ' +
             contactos(lab) +
             '.',
           'Tem também o direito de apresentar reclamação à Comissão Nacional de Proteção de Dados (CNPD), em www.cnpd.pt.',

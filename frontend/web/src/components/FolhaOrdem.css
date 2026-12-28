@@ -129,6 +129,48 @@
   break-inside: avoid;
 }
 
+/* A secção dos trabalhos pode passar para a página seguinte (com as etapas fica comprida);
+   o que não se corta é cada trabalho com as suas etapas */
+.folha-seccao-trabalhos {
+  break-inside: auto;
+}
+
+.folha-trabalho,
+.folha-etapas {
+  break-inside: avoid;
+}
+
+/* A tabela das etapas, por baixo de cada trabalho */
+.folha-trabalhos td.folha-etapas-celula {
+  padding: 0 0 2.5mm 8mm;
+  border-top: none;
+}
+
+.folha-etapas {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9pt;
+}
+
+.folha-etapas th,
+.folha-etapas td {
+  border: 0.5pt solid #bbb;
+  padding: 1.2mm 2mm;
+  text-align: left;
+}
+
+.folha-etapas th {
+  font-size: 7.5pt;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: #f7f7f7;
+}
+
+/* A coluna para assinar à mão na bancada */
+.folha-etapas td.folha-visto {
+  width: 22mm;
+}
+
 .folha-texto {
   margin: 0;
   min-height: 14mm;

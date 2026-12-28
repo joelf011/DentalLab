@@ -33,6 +33,21 @@ void main() {
     expect(find.text('Entrar'), findsOneWidget);
   });
 
+  testWidgets('tocar fora do campo remove o foco do teclado', (tester) async {
+    await tester.pumpWidget(const MyApp());
+
+    final focoDoCampo = tester
+        .widget<EditableText>(find.byType(EditableText).first)
+        .focusNode;
+    await tester.tap(find.byType(TextFormField).first);
+    await tester.pump();
+    expect(focoDoCampo.hasFocus, isTrue);
+
+    await tester.tap(find.text('Entrar'));
+    await tester.pump();
+    expect(focoDoCampo.hasFocus, isFalse);
+  });
+
   testWidgets('a clínica vê os 5 separadores', (tester) async {
     await entrar(tester, 'clinica');
 

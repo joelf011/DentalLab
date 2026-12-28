@@ -44,10 +44,7 @@ class _PaginaOsMeusState extends State<PaginaOsMeus> {
     if (trabalho.estaEmExecucaoPor(Sessao.atual!.id)) {
       return VarianteCartaoTrabalho.emProcessamento;
     }
-    final emProducao =
-        trabalho.estadoOrdem == 'Por iniciar' ||
-        trabalho.estadoOrdem == 'Em processamento';
-    if (emProducao && trabalho.etapaAtual?.dataInicio == null) {
+    if (trabalho.estaEmProducao && trabalho.etapaAtual?.dataInicio == null) {
       return VarianteCartaoTrabalho.emEspera;
     }
     return VarianteCartaoTrabalho.normal;

@@ -121,13 +121,31 @@ export async function lerSessao(request: FastifyRequest): Promise<UtilizadorLogi
   return resultado.rows[0] ?? null;
 }
 
-// A ordem existe e quem pede pode vê-la? A clínica só vê as suas; o laboratório vê todas.
+// Estados das ordens que o Colaborador não vê: ainda por aceitar, ou rejeitadas.
+// Aceitar e rejeitar encomendas é só do Administrador; o Colaborador trabalha nas aceites.
+export const ESTADOS_SO_ADMINISTRADOR = ['Em avaliação', 'Rejeitado'];
+
+// O Colaborador pode ver uma ordem neste estado?
+export function colaboradorVeEstado(utilizador: UtilizadorLogin, estado: string): boolean {
+  return utilizador.cargo !== 'Colaborador' || !ESTADOS_SO_ADMINISTRADOR.includes(estado);
+}
+
+// A ordem existe e quem pede pode vê-la? A clínica só vê as suas; o Administrador vê todas;
+// o Colaborador vê as aceites (não vê as "Em avaliação" nem as "Rejeitado").
 // Usada nas rotas que dependem de uma ordem (comentários, ficheiros): se der false, responde-se 404.
 export async function podeVerOrdem(utilizador: UtilizadorLogin, ordemId: number): Promise<boolean> {
-  const resultado = await bd.query('SELECT cliente_id FROM vw_ordem_trabalho WHERE id = $1', [ordemId]);
+  const resultado = await bd.query('SELECT cliente_id, estado FROM vw_ordem_trabalho WHERE id = $1', [ordemId]);
   const ordem = resultado.rows[0];
-  if (!ordem) {
+  if (!ordem || !colaboradorVeEstado(utilizador, ordem.estado)) {
     return false;
   }
   return utilizador.cargo !== 'Cliente' || ordem.cliente_id === utilizador.cliente_id;
+}
+
+// O trabalho existe e quem pede (do laboratório) pode vê-lo? As mesmas regras da sua ordem.
+// Usada nas rotas de um trabalho (detalhe, notas internas, ficheiros internos): se der false, 404.
+export async function podeVerTrabalho(utilizador: UtilizadorLogin, trabalhoId: number): Promise<boolean> {
+  const resultado = await bd.query('SELECT estado_ordem FROM vw_trabalho_producao WHERE id = $1', [trabalhoId]);
+  const trabalho = resultado.rows[0];
+  return Boolean(trabalho) && colaboradorVeEstado(utilizador, trabalho.estado_ordem);
 }

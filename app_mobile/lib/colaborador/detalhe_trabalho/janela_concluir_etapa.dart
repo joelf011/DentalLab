@@ -262,8 +262,10 @@ class _JanelaConcluirEtapaState extends State<JanelaConcluirEtapa> {
                 ),
                 const SizedBox(height: 20),
 
-                const Text(
-                  'Outras opções: prova clínica ou standby',
+                Text(
+                  widget.trabalho.podeStandby
+                      ? 'Outras opções: prova clínica ou standby'
+                      : 'Outras opções: prova clínica',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                 ),
                 const SizedBox(height: 8),
@@ -271,19 +273,21 @@ class _JanelaConcluirEtapaState extends State<JanelaConcluirEtapa> {
                   initialValue: _destino,
                   isExpanded: true,
                   decoration: _decoracao(),
-                  items: const [
-                    DropdownMenuItem(
+                  items: [
+                    const DropdownMenuItem(
                       value: 'avancar',
                       child: Text('Avançar na sequência de produção'),
                     ),
-                    DropdownMenuItem(
+                    const DropdownMenuItem(
                       value: 'prova',
                       child: Text('Enviar para Prova Clínica'),
                     ),
-                    DropdownMenuItem(
-                      value: 'standby',
-                      child: Text('Colocar em standby'),
-                    ),
+                    // na prova não há standby
+                    if (widget.trabalho.podeStandby)
+                      const DropdownMenuItem(
+                        value: 'standby',
+                        child: Text('Colocar em standby'),
+                      ),
                   ],
                   onChanged: _mudarDestino,
                 ),

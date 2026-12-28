@@ -14,6 +14,7 @@ import {
   RoleBadge,
   SearchInput,
 } from '../../components/ui'
+import { AppIcon } from '../../components/icons'
 
 // Registo de Atividades (só o Administrador): quem alterou o quê e quando.
 // As linhas são escritas sozinhas pelo trigger da BD (fn_trg_auditoria) em cada alteração;
@@ -57,6 +58,8 @@ export default function AuditLogs() {
   const [pagina, setPagina] = useState(1)
 
   const [resultado, setResultado] = useState<PaginaAtividadesApi | null>(null)
+  // Os filtros (em texto) do último resultado que chegou da API
+  const [filtrosDoResultado, setFiltrosDoResultado] = useState('')
   const [erro, setErro] = useState('')
   const [autores, setAutores] = useState<UtilizadorApi[]>([])
   const [abertaId, setAbertaId] = useState<number | null>(null)
@@ -70,30 +73,36 @@ export default function AuditLogs() {
       .catch(() => setAutores([]))
   }, [])
 
+  // Os filtros e a página, como vão no endereço do pedido
+  const parametros = new URLSearchParams({
+    pagina: String(pagina),
+    tamanho: String(TAMANHO),
+  })
+  if (pesquisa.trim()) parametros.set('pesquisa', pesquisa.trim())
+  if (autorId) parametros.set('utilizador_id', autorId)
+  if (tipoAcao) parametros.set('tipo_acao', tipoAcao)
+  if (area) parametros.set('entidade', area)
+  if (de) parametros.set('de', de)
+  if (ate) parametros.set('ate', ate)
+  const filtros = parametros.toString()
+
+  // Os filtros mudaram e o resultado novo ainda não chegou
+  const aFiltrar = resultado !== null && filtrosDoResultado !== filtros
+
   // Pede a página à API sempre que um filtro ou a página mudam.
   // Espera 400 ms antes de pedir: assim, ao escrever na pesquisa, não vai um pedido por cada letra.
   useEffect(() => {
-    const parametros = new URLSearchParams({
-      pagina: String(pagina),
-      tamanho: String(TAMANHO),
-    })
-    if (pesquisa.trim()) parametros.set('pesquisa', pesquisa.trim())
-    if (autorId) parametros.set('utilizador_id', autorId)
-    if (tipoAcao) parametros.set('tipo_acao', tipoAcao)
-    if (area) parametros.set('entidade', area)
-    if (de) parametros.set('de', de)
-    if (ate) parametros.set('ate', ate)
-
     const espera = setTimeout(() => {
-      pedido<PaginaAtividadesApi>('GET', `/auditoria?${parametros}`)
+      pedido<PaginaAtividadesApi>('GET', `/auditoria?${filtros}`)
         .then((pag) => {
           setResultado(pag)
+          setFiltrosDoResultado(filtros)
           setErro('')
         })
         .catch((falha: Error) => setErro(falha.message))
     }, 400)
     return () => clearTimeout(espera)
-  }, [pesquisa, autorId, tipoAcao, area, de, ate, pagina, tentativa])
+  }, [filtros, tentativa])
 
   // Um filtro novo começa sempre na primeira página
   function filtrar(mudar: (valor: string) => void) {
@@ -152,10 +161,23 @@ export default function AuditLogs() {
           <button
             type="button"
             onClick={limparFiltros}
-            className="px-3 py-2 text-[11px] text-[var(--muted)] hover:text-[var(--ink)]"
+            className="px-3 py-2 text-[11px] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
           >
             Limpar filtros
           </button>
+          {/* Enquanto espera pela API, "A filtrar…"; depois, quantos registos há */}
+          {aFiltrar ? (
+            <span className="ml-auto inline-flex items-center gap-1.5 py-2 text-[11px] text-[var(--muted)]">
+              <AppIcon name="loader" className="h-3.5 w-3.5 animate-spin" />
+              <span>A filtrar…</span>
+            </span>
+          ) : (
+            resultado && (
+              <span className="ml-auto py-2 text-[11px] font-mono text-[var(--muted)]">
+                {resultado.total} registo{resultado.total !== 1 ? 's' : ''}
+              </span>
+            )
+          )}
         </div>
       </div>
 
@@ -168,7 +190,9 @@ export default function AuditLogs() {
         )}
         {!erro && !resultado && <LoadingState />}
         {!erro && resultado && (
-          <div className="min-w-[1050px]">
+          <div
+            className={`min-w-[1050px] transition-opacity ${aFiltrar ? 'opacity-50' : ''}`}
+          >
             <div className="grid grid-cols-[150px_210px_110px_150px_minmax(300px,1fr)] gap-4 px-7 py-3 border-b border-[var(--line)] bg-[var(--soft)] sticky top-0">
               {['Data e hora', 'Autor', 'Ação', 'Área', 'Descrição'].map(
                 (titulo) => (

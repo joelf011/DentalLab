@@ -46,7 +46,12 @@ import {
   LoadingState,
 } from '../../components/ui'
 import StepCompletion from '../../components/StepCompletion'
-import { podeAssumirTrabalho, podeConcluirEtapa } from '../../workflow'
+import {
+  emProducao,
+  estadoAoRetomar,
+  etapaAtual,
+  podeConcluirEtapa,
+} from '../../workflow'
 import EditWorkModal from '../../components/EditWorkModal'
 
 // ─── Odontogram ───────────────────────────────────────────────────────────────
@@ -197,7 +202,10 @@ function ProcessStep({
           {done ? (
             <AppIcon name="check" className="h-3.5 w-3.5 text-emerald-700" />
           ) : atual && emEspera ? (
-            <span className="text-orange-700 dark-warning-text text-xs">⏸</span>
+            <AppIcon
+              name="pause"
+              className="h-3.5 w-3.5 text-orange-700 dark-warning-text"
+            />
           ) : atual ? (
             <span
               className={`w-2.5 h-2.5 rounded-full bg-[var(--gold)] ${active ? 'animate-pulse' : ''}`}
@@ -356,11 +364,15 @@ function AcceptWorkModal({
           </label>
           <div className="px-3 py-2 bg-[#FFFFFF] border border-[#E5E7EB] rounded-sm">
             <p className="text-[12px] text-[#1F2937]">{work.tipoName}</p>
-            <p className="text-[10px] text-[#64748B] font-mono mt-0.5">
+            <p className="text-[10px] text-[#64748B] font-mono mt-0.5 flex items-center gap-1 flex-wrap">
               {work.steps.length} etapa{work.steps.length === 1 ? '' : 's'}
-              {work.steps.length > 0
-                ? ` · ${work.steps[0].name} → ${work.steps[work.steps.length - 1].name}`
-                : ''}
+              {work.steps.length > 0 && (
+                <>
+                  {` · ${work.steps[0].name}`}
+                  <AppIcon name="arrow-right" className="h-3 w-3" />
+                  {work.steps[work.steps.length - 1].name}
+                </>
+              )}
             </p>
           </div>
         </div>
@@ -976,7 +988,6 @@ interface Props {
   onBack: () => void
   userRole: UserRole
   currentUser: User
-  collaboratorView?: 'inicio' | 'disponiveis' | 'meus' | 'prazos'
 }
 
 export default function TrabalhoDetalhe({
@@ -984,7 +995,6 @@ export default function TrabalhoDetalhe({
   onBack,
   userRole,
   currentUser,
-  collaboratorView,
 }: Props) {
   const [real, setReal] = useState<WorkOrder>()
   const [erroReal, setErroReal] = useState('')
@@ -1046,6 +1056,8 @@ export default function TrabalhoDetalhe({
     'accept' | 'assume' | 'complete' | 'reopen' | 'edit' | null
   >(null)
   const [standbyWarningDismissed, setStandbyWarningDismissed] = useState(false)
+  // true enquanto se espera pela API ao iniciar ou retomar (evita o duplo clique)
+  const [aEnviar, setAEnviar] = useState(false)
   const { show, ToastEl } = useToast()
 
   // Enquanto carrega, mostra "A carregar..." (o ErrorState tem sempre o título "Erro ao carregar")
@@ -1055,18 +1067,73 @@ export default function TrabalhoDetalhe({
   // Dias até ao prazo: vem da API (calculado na BD, no dia de Portugal)
   const days = work.diasParaPrazo ?? 0
   const isLate = Boolean(work.prazo) && work.status !== 'concluido' && days < 0
-  const showLateWarning = userRole !== 'colaborador' && isLate
+  // Os avisos de prazo excedido e de standby (o Administrador e o colaborador veem-nos)
+  const showLateWarning = isLate
   const showStandbyWarning =
-    userRole !== 'colaborador' &&
-    work.status === 'em_standby' &&
-    !standbyWarningDismissed
+    work.status === 'em_standby' && !standbyWarningDismissed
   const isInternalManager = userRole === 'admin'
+  // O colaborador segue as mesmas regras da app:
+  // - Assumir: a etapa atual ainda não é de ninguém;
+  // - Iniciar: a etapa atual foi-lhe atribuída mas ainda não começou;
+  // - Concluir: a etapa atual é dele e já começou.
+  const etapa = etapaAtual(work)
+  const colaborador = userRole === 'colaborador'
   const collaboratorCanAssume =
-    userRole === 'colaborador' &&
-    collaboratorView === 'disponiveis' &&
-    podeAssumirTrabalho(work)
+    colaborador && emProducao(work) && !!etapa && !etapa.collaboratorId
+  const collaboratorCanStart =
+    colaborador &&
+    emProducao(work) &&
+    etapa?.collaboratorId === currentUser.id &&
+    !etapa.startedAt
   const collaboratorCanComplete =
-    userRole === 'colaborador' && podeConcluirEtapa(work, currentUser)
+    colaborador &&
+    emProducao(work) &&
+    !!etapa?.startedAt &&
+    podeConcluirEtapa(work, currentUser)
+  // Retomar um trabalho em espera: o Administrador e o colaborador
+  const podeRetomar = work.estadoOrdem === 'Em espera'
+
+  // Iniciar a etapa atribuída: POST /etapas-trabalho/:id/assumir (fica iniciada por quem pede)
+  const iniciar = async () => {
+    if (!etapa || aEnviar) return
+    setAEnviar(true)
+    try {
+      await pedido('POST', `/etapas-trabalho/${etapa.id}/assumir`)
+      recarregar()
+      show('Etapa iniciada')
+    } catch (causa) {
+      show(
+        causa instanceof Error
+          ? causa.message
+          : 'Não foi possível iniciar a etapa.',
+        'error',
+      )
+    } finally {
+      setAEnviar(false)
+    }
+  }
+
+  // Retomar: a ordem sai de "Em espera" (POST /ordens/:id/estado)
+  const retomar = async () => {
+    if (aEnviar) return
+    setAEnviar(true)
+    try {
+      await pedido('POST', `/ordens/${work.ordemId}/estado`, {
+        estado: estadoAoRetomar(work),
+      })
+      recarregar()
+      show('Trabalho retomado')
+    } catch (causa) {
+      show(
+        causa instanceof Error
+          ? causa.message
+          : 'Não foi possível retomar o trabalho.',
+        'error',
+      )
+    } finally {
+      setAEnviar(false)
+    }
+  }
 
   const tabs = [
     { id: 'processo', label: 'Processo' },
@@ -1107,19 +1174,21 @@ export default function TrabalhoDetalhe({
           isLate ? 'border-b-red-500/40 dark-error-line' : 'border-b-[#E5E7EB]'
         }`}
       >
-        <div className="flex items-center gap-3 px-7 py-3 border-b border-[#E5E7EB]">
+        <div className="flex items-center gap-3 px-4 md:px-7 py-3 border-b border-[#E5E7EB]">
           <button
             onClick={onBack}
-            className="text-[#64748B] hover:text-[#1F2937] transition-colors text-sm flex items-center gap-1"
+            className="text-[#64748B] hover:text-[#1F2937] transition-colors flex items-center gap-1.5"
           >
-            ← <span className="text-[12px]">Trabalhos</span>
+            <AppIcon name="arrow-left" className="h-3.5 w-3.5" />
+            <span className="text-[12px]">Trabalhos</span>
           </button>
           <span className="text-[#9CA3AF]">/</span>
           <span className="text-[11px] font-mono text-[#C9A227]">
             {work.ref}
           </span>
         </div>
-        <div className="px-7 py-4 flex items-start gap-4">
+        {/* No telemóvel, os botões ficam por baixo do título */}
+        <div className="px-4 md:px-7 py-4 flex flex-col sm:flex-row sm:items-start gap-4">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap mb-1">
               <StatusBadge status={work.status} stage={work.etapaAtual} />
@@ -1136,7 +1205,7 @@ export default function TrabalhoDetalhe({
               {work.identificadorPaciente || '—'}
             </p>
           </div>
-          <div className="flex items-center gap-2 flex-shrink-0 flex-wrap justify-end">
+          <div className="flex items-center gap-2 flex-shrink-0 flex-wrap sm:justify-end">
             {work.prazo && (
               <DeadlineBadge prazo={work.prazo} status={work.status} />
             )}
@@ -1153,21 +1222,57 @@ export default function TrabalhoDetalhe({
               work.status !== 'concluido' &&
               work.status !== 'por_receber' && (
                 <>
-                  <Btn size="sm" onClick={() => setModal('assume')}>
+                  <Btn
+                    size="sm"
+                    variant="primary"
+                    onClick={() => setModal('assume')}
+                  >
                     Assumir Etapa
                   </Btn>
-                  <Btn size="sm" onClick={() => setModal('complete')}>
+                  <Btn
+                    size="sm"
+                    variant="sucesso"
+                    onClick={() => setModal('complete')}
+                  >
                     Concluir Etapa
                   </Btn>
                 </>
               )}
-            {collaboratorCanAssume && work.status !== 'concluido' && (
-              <Btn size="sm" onClick={() => setModal('assume')}>
+            {podeRetomar && (
+              <Btn
+                size="sm"
+                variant="primary"
+                onClick={retomar}
+                disabled={aEnviar}
+              >
+                Retomar
+              </Btn>
+            )}
+            {collaboratorCanAssume && (
+              <Btn
+                size="sm"
+                variant="primary"
+                onClick={() => setModal('assume')}
+              >
                 Assumir Etapa
               </Btn>
             )}
-            {collaboratorCanComplete && work.status !== 'concluido' && (
-              <Btn size="sm" onClick={() => setModal('complete')}>
+            {collaboratorCanStart && (
+              <Btn
+                size="sm"
+                variant="primary"
+                onClick={iniciar}
+                disabled={aEnviar}
+              >
+                Iniciar Etapa
+              </Btn>
+            )}
+            {collaboratorCanComplete && (
+              <Btn
+                size="sm"
+                variant="sucesso"
+                onClick={() => setModal('complete')}
+              >
                 Concluir Etapa
               </Btn>
             )}
@@ -1191,9 +1296,10 @@ export default function TrabalhoDetalhe({
         </div>
       </div>
 
-      <div className="flex-1 overflow-hidden flex">
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <div className="flex items-center border-b border-[#E5E7EB] px-7 flex-shrink-0 overflow-x-auto">
+      {/* Abaixo de 768px, o processo e os dados do trabalho ficam um por baixo do outro */}
+      <div className="flex-1 overflow-y-auto md:overflow-hidden flex flex-col md:flex-row">
+        <div className="flex flex-col min-w-0 md:flex-1 md:overflow-hidden">
+          <div className="flex items-center border-b border-[#E5E7EB] px-4 md:px-7 flex-shrink-0 overflow-x-auto">
             {tabs.map((t) => (
               <button
                 key={t.id}
@@ -1209,7 +1315,7 @@ export default function TrabalhoDetalhe({
             ))}
           </div>
 
-          <div className="flex-1 overflow-y-auto p-7">
+          <div className="p-4 md:p-7 md:flex-1 md:overflow-y-auto">
             {activeTab === 'processo' && (
               <div className="max-w-2xl space-y-0">
                 {work.steps.map((step, i) => (
@@ -1287,7 +1393,7 @@ export default function TrabalhoDetalhe({
           </div>
         </div>
 
-        <div className="w-72 flex-shrink-0 border-l border-[#E5E7EB] overflow-y-auto">
+        <div className="w-full md:w-72 flex-shrink-0 border-t md:border-t-0 md:border-l border-[#E5E7EB] md:overflow-y-auto">
           <div className="p-5 space-y-5">
             <div className="space-y-3">
               <SectionTitle>Dados do Trabalho</SectionTitle>

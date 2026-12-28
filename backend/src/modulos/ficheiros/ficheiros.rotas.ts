@@ -2,7 +2,7 @@ import fastifyMultipart from '@fastify/multipart';
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import { extname } from 'node:path';
-import { type UtilizadorLogin, exigirCargo, exigirLogin, podeVerOrdem } from '../../comum/acesso.ts';
+import { type UtilizadorLogin, exigirCargo, exigirLogin, podeVerOrdem, podeVerTrabalho } from '../../comum/acesso.ts';
 import { apagarFicheiro, guardarFicheiro, lerFicheiro } from '../../comum/armazenamento.ts';
 import { bd, escreverComo } from '../../comum/bd.ts';
 import { enviarErro } from '../../comum/erros.ts';
@@ -133,7 +133,9 @@ export async function rotasFicheiros(app: FastifyInstance) {
   // POST /api/v1/trabalhos/1/ficheiros?tipo=Fotografia: envia um ficheiro interno do laboratório
   app.post('/trabalhos/:id/ficheiros', { schema: enviarFicheiroTrabalho, preHandler: laboratorio }, async (request, reply) => {
     const { id } = request.params as { id: number };
-    // Se o trabalho não existir, a fn_ficheiro_crud responde 404 (e o ficheiro gravado é apagado)
+    if (!(await podeVerTrabalho(request.user, id))) {
+      return enviarErro(reply, 404, 'O trabalho não existe.');
+    }
     return receberFicheiro(request, reply, { trabalhoId: id });
   });
 
@@ -150,8 +152,7 @@ export async function rotasFicheiros(app: FastifyInstance) {
   // GET /api/v1/trabalhos/1/ficheiros: os ficheiros internos do trabalho
   app.get('/trabalhos/:id/ficheiros', { schema: listarFicheirosTrabalho, preHandler: laboratorio }, async (request, reply) => {
     const { id } = request.params as { id: number };
-    const trabalho = await bd.query('SELECT id FROM vw_trabalho WHERE id = $1', [id]);
-    if (trabalho.rows.length === 0) {
+    if (!(await podeVerTrabalho(request.user, id))) {
       return enviarErro(reply, 404, 'O trabalho não existe.');
     }
     const resultado = await bd.query('SELECT * FROM vw_ficheiro WHERE trabalho_id = $1 ORDER BY data_carregamento', [id]);

@@ -151,3 +151,18 @@ export const PROXIMOS_ESTADOS: Partial<Record<EstadoOrdem, EstadoOrdem[]>> = {
 
 // Estados que obrigam a indicar o motivo
 export const ESTADOS_COM_MOTIVO: readonly string[] = ['Em espera', 'Rejeitado']
+
+// A percentagem que a clínica vê: as etapas já concluídas, somando todos os trabalhos da
+// encomenda (colunas etapas_concluidas e etapas_total da vw_ordem_trabalho).
+// Concluída, entregue ou rejeitada: 100.
+// Exemplo: percentagemClinica({ estado: 'Em prova', etapas_concluidas: 3, etapas_total: 4 })  →  75
+export function percentagemClinica(ordem: {
+  estado: string
+  etapas_concluidas?: number
+  etapas_total?: number
+}): number {
+  if (['Concluído', 'Entregue', 'Rejeitado'].includes(ordem.estado)) return 100
+  const total = ordem.etapas_total ?? 0
+  if (total === 0) return 0
+  return Math.round(((ordem.etapas_concluidas ?? 0) * 100) / total)
+}

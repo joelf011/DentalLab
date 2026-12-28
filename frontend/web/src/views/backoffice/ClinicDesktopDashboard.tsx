@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { User } from '../../data'
 import { NatureBadge, Pagination } from '../../components/ui'
 import { pedido } from '../../api'
-import { coresDoEstado, estadoClinica, type EstadoClinica } from '../../estados'
+import { coresDoEstado, estadoClinica, percentagemClinica } from '../../estados'
 import {
   formatarDia,
   type ClienteApi,
@@ -12,6 +12,7 @@ import {
 import ClinicDesktopNewOrder from './ClinicDesktopNewOrder'
 import PedidoAlteracaoClinica from '../../components/PedidoAlteracaoClinica'
 import ClinicDesktopOrderDetail from './ClinicDesktopOrderDetail'
+import { AppIcon } from '../../components/icons'
 
 // Encomendas por página na lista
 const POR_PAGINA = 20
@@ -34,20 +35,14 @@ interface AlertaApi {
   lida: boolean
 }
 
-// O progresso que a clínica vê: o estado resumido (estados.ts), com a cor da app
-const PERCENTAGEM: Record<EstadoClinica, number> = {
-  Iniciar: 33,
-  Processamento: 66,
-  Concluído: 100,
-  Rejeitado: 100,
-}
-
-function getMacroProgress(estado: string) {
-  const resumo = estadoClinica(estado)
-  const cores = coresDoEstado(estado, true)
+// O progresso que a clínica vê: o estado resumido (estados.ts), com a cor da app,
+// e a percentagem das etapas já concluídas
+function getMacroProgress(order: OrdemApi) {
+  const resumo = estadoClinica(order.estado)
+  const cores = coresDoEstado(order.estado, true)
   return {
     label: resumo,
-    percentage: PERCENTAGEM[resumo],
+    percentage: percentagemClinica(order),
     color: cores.barra,
     textColor: cores.texto,
   }
@@ -76,7 +71,7 @@ function OrderCard({
   order: OrdemApi
   onSelect: () => void
 }) {
-  const progress = getMacroProgress(order.estado)
+  const progress = getMacroProgress(order)
 
   return (
     <button
@@ -120,6 +115,19 @@ function OrderCard({
           />
         </div>
       </div>
+    </button>
+  )
+}
+
+// O botão "Nova Encomenda", igual no Início e nas Encomendas
+function BotaoNovaEncomenda({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className="inline-flex items-center justify-center self-start gap-2 px-5 py-3 bg-[#C9A227] text-[#1F2937] rounded-md text-[13px] font-semibold hover:bg-[#D4AF37] active:opacity-90 transition-all shadow-sm cursor-pointer"
+    >
+      <span className="text-[17px] font-medium leading-none">+</span>
+      Nova Encomenda
     </button>
   )
 }
@@ -215,7 +223,11 @@ export default function ClinicDesktopDashboard({
     )
   }
 
-  if (creatingOrder && activeView === 'inicio') {
+  // O formulário da encomenda nova abre-se no Início ou nas Encomendas
+  if (
+    creatingOrder &&
+    (activeView === 'inicio' || activeView === 'encomendas')
+  ) {
     return (
       <ClinicDesktopNewOrder
         onCancel={() => setCreatingOrder(false)}
@@ -232,11 +244,16 @@ export default function ClinicDesktopDashboard({
     return (
       <div className="flex-1 overflow-y-auto">
         <div className="p-4 md:p-7 max-w-[1100px] space-y-5">
-          <div>
-            <p className="text-[22px] font-serif text-[#1F2937]">Encomendas</p>
-            <p className="text-[12px] text-[#64748B] mt-1">
-              Acompanhe o progresso das suas encomendas.
-            </p>
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <div>
+              <p className="text-[22px] font-serif text-[#1F2937]">
+                Encomendas
+              </p>
+              <p className="text-[12px] text-[#64748B] mt-1">
+                Acompanhe o progresso das suas encomendas.
+              </p>
+            </div>
+            <BotaoNovaEncomenda onClick={() => setCreatingOrder(true)} />
           </div>
           <div className="space-y-2.5">
             {semLista}
@@ -395,13 +412,7 @@ export default function ClinicDesktopDashboard({
           ))}
         </div>
 
-        <button
-          onClick={() => setCreatingOrder(true)}
-          className="inline-flex items-center justify-center self-start gap-2 px-5 py-3 bg-[#C9A227] text-[#1F2937] rounded-md text-[13px] font-semibold hover:bg-[#D4AF37] active:opacity-90 transition-all shadow-sm"
-        >
-          <span className="text-[17px] font-medium leading-none">+</span>
-          Nova Encomenda
-        </button>
+        <BotaoNovaEncomenda onClick={() => setCreatingOrder(true)} />
 
         <div>
           <div className="flex items-center justify-between mb-3">
@@ -410,9 +421,10 @@ export default function ClinicDesktopDashboard({
             </p>
             <button
               onClick={() => onViewChange('encomendas')}
-              className="text-[12px] text-[#C9A227] hover:text-[#8A6F14] transition-colors"
+              className="inline-flex items-center gap-1 text-[12px] text-[#C9A227] hover:text-[#8A6F14] transition-colors"
             >
-              Ver todas →
+              Ver todas
+              <AppIcon name="arrow-right" className="h-3.5 w-3.5" />
             </button>
           </div>
           <div className="space-y-2.5">
