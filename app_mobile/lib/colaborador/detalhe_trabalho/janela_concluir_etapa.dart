@@ -310,7 +310,8 @@ class _JanelaConcluirEtapaState extends State<JanelaConcluirEtapa> {
                     onPressed: _aGuardar ? null : _guardar,
                     style: FilledButton.styleFrom(
                       backgroundColor: CoresApp.dourado,
-                      foregroundColor: CoresApp.superficie,
+                      // texto escuro, como os outros botões dourados (contraste)
+                      foregroundColor: CoresApp.textoForte,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
