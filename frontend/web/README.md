@@ -1,75 +1,75 @@
-# React + TypeScript + Vite
+# Site e backoffice DentalLab
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Site do **Laboratório Catarina Domingos**, em **React + TypeScript + Vite** e **Tailwind CSS**. Tem três partes:
 
-Currently, two official plugins are available:
+- **página pública:** apresentação do laboratório, contacto e páginas legais (privacidade, termos, cookies);
+- **backoffice do laboratório:** Administrador e Colaborador (painel, encomendas, produção, clientes, colaboradores, catálogo, registo de atividades e configurações);
+- **portal da clínica:** encomendas novas, acompanhamento, alertas e conta.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+O site não fala com a base de dados: pede tudo à API (`backend/`).
 
-## React Compiler
+## O que é preciso
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **Node.js 24** ou mais recente (`node --version`).
+- A API a responder: a online (por omissão) ou a do PC (ver [backend/README.md](../../backend/README.md)).
 
-## Expanding the ESLint configuration
+## Arrancar no PC
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+Dentro da pasta `frontend/web`:
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm install     # só da primeira vez (e sempre que o package.json mudar)
+npm run dev     # abre o site em http://localhost:5173
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Por omissão, o site usa a **API online** (Render), com os dados reais do Supabase.
+Para usar a API a correr no PC:
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+1. Copiar `.env.example` para `.env` (o `.env` não vai para o Git).
+2. No `.env`, tirar o `#` da linha `DESTINO_API=http://localhost:3000`.
+3. Voltar a arrancar o `npm run dev`.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+### Como o site chega à API
 
-```
+O site pede sempre a `/api/v1/...`, no **próprio endereço** do site. Assim o cookie da sessão funciona sem configurações de CORS.
+
+- **No PC:** o Vite passa esses pedidos à API (o `proxy` do `vite.config.ts`).
+- **Online:** é o Vercel que os passa à API do Render (o `vercel.json`).
+
+## Outros comandos
+
+| Comando | O que faz |
+| --- | --- |
+| `npm run build` | Confirma os tipos (`tsc -b`) e gera o site final na pasta `dist/` |
+| `npm run preview` | Abre a versão gerada em `dist/`, para a experimentar antes de publicar |
+| `npm run lint` | Procura erros no código (ESLint). Tem de dar 0 erros |
+| `npx prettier --check src` | Confirma a formatação. Para a corrigir: `npx prettier --write src` |
+
+## Publicar
+
+O site está publicado no **Vercel**: https://labcatarinadomingos.vercel.app.
+
+Para o publicar noutro sítio:
+
+1. `npm run build`.
+2. Publicar o conteúdo da pasta `dist/` num alojamento de sites estáticos.
+3. Fazer o mesmo que o `vercel.json`: passar os pedidos a `/api/...` para a API.
+4. Juntar o endereço novo do site ao `CORS_ORIGENS` da API.
+
+O site guarda a interface no navegador (service worker: `src/sw.js`, preparado no build pelo `vite.config.ts`). Quando há uma versão nova, aparece um aviso com o botão "Atualizar a aplicação".
+
+## Organização
+
+| Pasta / ficheiro | O que tem |
+| --- | --- |
+| `src/App.tsx` | Entrada, sessão, menu lateral e escolha do ecrã de cada perfil |
+| `src/views/institucional/` | Página pública e páginas legais |
+| `src/views/auth/` | Entrar e recuperar a palavra-passe |
+| `src/views/backoffice/` | Ecrãs do laboratório e da clínica |
+| `src/components/` | Peças reutilizadas: botões, avisos, odontograma, folha de impressão, ícones (SVG) |
+| `src/api.ts` | Pedidos à API (`pedido`, `enviarFicheiro`) |
+| `src/conversoes.ts` | Tipos das respostas da API e conversão para o formato dos ecrãs |
+| `src/estados.ts`, `src/workflow.ts` | Estados das encomendas e regras de quem pode fazer o quê |
+| `src/theme.tsx`, `src/index.css` | Modo claro e escuro |
+| `public/` | Ícone do separador (`favicon.svg`) e ícones (`icons.svg`) |
+| `scripts/` | `sincronizar-odontograma.mjs`: copia os desenhos dos dentes do site (`src/assets/odontograma.json`) para a app |
