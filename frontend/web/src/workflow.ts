@@ -35,12 +35,20 @@ export function etapaAtual(work: WorkOrder): WorkOrderStep | undefined {
   return work.steps.find((etapa) => etapa.status !== 'concluida')
 }
 
-// A ordem está em produção: as etapas podem ser assumidas e iniciadas
+// A ordem está em produção: as etapas podem ser assumidas, iniciadas e concluídas.
+// A prova clínica não pára a produção: com a ordem "Em prova", quem inicia ou conclui
+// uma etapa põe a ordem outra vez "Em processamento" (trigger T7 da BD).
 export function emProducao(work: WorkOrder): boolean {
   return (
     work.estadoOrdem === 'Por iniciar' ||
-    work.estadoOrdem === 'Em processamento'
+    work.estadoOrdem === 'Em processamento' ||
+    work.estadoOrdem === 'Em prova'
   )
+}
+
+// O standby só se pode pôr fora da prova (da prova, a BD só deixa voltar a "Em processamento")
+export function podeStandby(work: WorkOrder): boolean {
+  return work.estadoOrdem !== 'Em prova'
 }
 
 // Disponível: em produção e a etapa atual ainda não é de ninguém

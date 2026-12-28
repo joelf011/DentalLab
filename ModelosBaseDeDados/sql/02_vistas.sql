@@ -188,7 +188,17 @@ SELECT o.id,
                    'cor', t.cor, 'dentes', t.dentes) ORDER BY t.id), '[]'::jsonb)
         FROM vw_trabalho t
         WHERE t.ordem_trabalho_id = o.id) AS trabalhos,
-       o.natureza
+       o.natureza,
+       -- o progresso que a clínica vê: as etapas concluídas e o total, somando todos os trabalhos
+       -- da ordem (só os números; as etapas em si são internas do laboratório)
+       (SELECT count(*) FILTER (WHERE et.data_conclusao IS NOT NULL)
+        FROM etapa_trabalho et
+        JOIN trabalho t ON t.id = et.trabalho_id
+        WHERE t.ordem_trabalho_id = o.id AND t.eliminado_em IS NULL)::integer AS etapas_concluidas,
+       (SELECT count(*)
+        FROM etapa_trabalho et
+        JOIN trabalho t ON t.id = et.trabalho_id
+        WHERE t.ordem_trabalho_id = o.id AND t.eliminado_em IS NULL)::integer AS etapas_total
 FROM ordem_trabalho o
 JOIN cliente c          ON c.id = o.cliente_id
 JOIN utilizador uc      ON uc.id = o.criado_por

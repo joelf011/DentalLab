@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import { NatureBadge } from '../../components/ui'
 import EstadoOrdemBadge from '../../components/EstadoOrdemBadge'
 import ImprimirOrdem from '../../components/FolhaOrdem'
-import { coresDoEstado, estadoClinica, type EstadoClinica } from '../../estados'
+import { coresDoEstado, estadoClinica, percentagemClinica } from '../../estados'
 import { enderecoFicheiro, pedido } from '../../api'
 import {
   formatarDia,
@@ -33,20 +33,14 @@ const TABS: { id: DetailTab; label: string }[] = [
   { id: 'historico', label: 'Histórico' },
 ]
 
-// O progresso que a clínica vê: o estado resumido (estados.ts), com a cor da app
-const PERCENTAGEM: Record<EstadoClinica, number> = {
-  Iniciar: 10,
-  Processamento: 35,
-  Concluído: 100,
-  Rejeitado: 100,
-}
-
-function getMacroState(estado: string) {
-  const resumo = estadoClinica(estado)
+// O progresso que a clínica vê: o estado resumido (estados.ts), com a cor da app,
+// e a percentagem das etapas já concluídas
+function getMacroState(order: OrdemApi) {
+  const resumo = estadoClinica(order.estado)
   return {
     label: resumo,
-    percentage: PERCENTAGEM[resumo],
-    bar: coresDoEstado(estado, true).barra,
+    percentage: percentagemClinica(order),
+    bar: coresDoEstado(order.estado, true).barra,
   }
 }
 
@@ -193,7 +187,7 @@ export default function ClinicDesktopOrderDetail({
     )
   }
 
-  const macroState = getMacroState(order.estado)
+  const macroState = getMacroState(order)
   const deadline = order.prazo_entrega
     ? formatarDia(order.prazo_entrega)
     : 'A definir'

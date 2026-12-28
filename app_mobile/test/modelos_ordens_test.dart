@@ -138,6 +138,35 @@ void main() {
     });
   });
 
+  group('Encomenda.percentagem (o progresso que a clínica vê)', () {
+    test('lê as etapas feitas e o total, e calcula a percentagem', () {
+      final encomenda = Encomenda.deJson({
+        ...ordemDaApi(),
+        'etapas_concluidas': 3,
+        'etapas_total': 4,
+      });
+      expect(encomenda.etapasConcluidas, 3);
+      expect(encomenda.etapasTotal, 4);
+      expect(encomenda.percentagem, 75);
+    });
+
+    test('sem etapas (ou API sem os números): 0%', () {
+      expect(Encomenda.deJson(ordemDaApi()).percentagem, 0);
+    });
+
+    test('concluída, entregue ou rejeitada: 100%', () {
+      for (final estado in ['Concluído', 'Entregue', 'Rejeitado']) {
+        final encomenda = Encomenda.deJson({
+          ...ordemDaApi(),
+          'estado': estado,
+          'etapas_concluidas': 1,
+          'etapas_total': 4,
+        });
+        expect(encomenda.percentagem, 100, reason: estado);
+      }
+    });
+  });
+
   group('TrabalhoEncomenda.deJson', () {
     test('lê os trabalhos da ordem', () {
       final encomenda = Encomenda.deJson(ordemDaApi());

@@ -1078,7 +1078,7 @@ export default function TrabalhoDetalhe({
     !etapa.startedAt
   const collaboratorCanComplete =
     colaborador &&
-    work.estadoOrdem === 'Em processamento' &&
+    emProducao(work) &&
     !!etapa?.startedAt &&
     podeConcluirEtapa(work, currentUser)
   // Retomar um trabalho em espera: o Administrador e o colaborador

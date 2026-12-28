@@ -355,7 +355,7 @@ Resumo. Os campos de cada rota, os obrigatórios e as respostas possíveis estã
 | `GET /api/v1/ordens` | Ordens (encomendas), com os trabalhos, a `natureza` (FISICO ou DIGITAL), a `referencia`, o `estado_cliente` (o estado resumido da clínica) e a `situacao_prazo`; `?estado=...` filtra (Cliente: só as suas; Administrador: todas; Colaborador: todas menos as "Em avaliação" e "Rejeitado") |
 | `GET /api/v1/estados-ordem` | Lista os 8 estados de uma ordem, que são fixos, pela ordem do processo (login) |
 | `GET /api/v1/ordens/resumo` | Os números do painel: por receber, em produção, em espera, concluídas no mês, perto do prazo e atrasadas (laboratório) |
-| `GET /api/v1/ordens/:id` | Uma ordem, com os trabalhos (Cliente: só as suas; Colaborador: 404 nas "Em avaliação" e "Rejeitado") |
+| `GET /api/v1/ordens/:id` | Uma ordem, com os trabalhos e o progresso (`etapas_concluidas` e `etapas_total`) (Cliente: só as suas; Colaborador: 404 nas "Em avaliação" e "Rejeitado") |
 | `POST /api/v1/ordens` | Cria a encomenda com os trabalhos, de uma vez (`fn_criar_encomenda`): `{ "nome_medico_responsavel", "natureza", ..., "trabalhos": [{ "tipo_trabalho_id", "cor", "dentes" }] }`; a `natureza` (FISICO ou DIGITAL) é obrigatória e vale para todos os trabalhos; a `data_proxima_consulta` é obrigatória e de hoje em diante (Cliente; o Administrador indica o `cliente_id`) |
 | `PATCH /api/v1/ordens/:id` | Altera os dados da ordem: médico, paciente, consulta, observações, prazo, natureza (Administrador) |
 | `POST /api/v1/ordens/:id/aceitar` | Aceita a ordem "Em avaliação": `{ "prazo_entrega" }` (Administrador) |

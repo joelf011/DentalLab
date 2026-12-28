@@ -1,7 +1,8 @@
 // Modelos da vista da clínica, iguais às vistas da base de dados:
 // Encomenda = vw_ordem_trabalho, TrabalhoEncomenda = vw_trabalho,
 // Comentario = comentário associado à ordem (partilhado com a clínica).
-// A clínica não vê as etapas: são internas do laboratório.
+// A clínica não vê as etapas (são internas do laboratório): só quantas já estão
+// feitas, para a percentagem do progresso.
 
 // Estados da ordem (tabela estado_ordem).
 const estadosOrdem = [
@@ -37,6 +38,8 @@ class Encomenda {
     this.motivoRejeicao,
     this.trabalhos = const [],
     this.comentarios = const [],
+    this.etapasConcluidas = 0,
+    this.etapasTotal = 0,
   });
 
   final int id;
@@ -59,6 +62,16 @@ class Encomenda {
   final String? motivoRejeicao;
   final List<TrabalhoEncomenda> trabalhos;
   final List<Comentario> comentarios;
+  final int etapasConcluidas; // etapas feitas, somando todos os trabalhos
+  final int etapasTotal; // total de etapas de todos os trabalhos
+
+  // A percentagem que a clínica vê: as etapas já concluídas (igual ao site).
+  // Concluída, entregue ou rejeitada: 100.
+  int get percentagem {
+    if (['Concluído', 'Entregue', 'Rejeitado'].contains(estado)) return 100;
+    if (etapasTotal == 0) return 0;
+    return (etapasConcluidas * 100 / etapasTotal).round();
+  }
 
   // Uma ordem tal como vem da API (GET /ordens e GET /ordens/:id, vista vw_ordem_trabalho).
   // Os comentários vêm à parte (GET /ordens/:id/comentarios): passam-se em comentarios.
@@ -90,6 +103,8 @@ class Encomenda {
           TrabalhoEncomenda.deJson(trabalho as Map<String, dynamic>),
       ],
       comentarios: comentarios,
+      etapasConcluidas: json['etapas_concluidas'] as int? ?? 0,
+      etapasTotal: json['etapas_total'] as int? ?? 0,
     );
   }
 

@@ -589,7 +589,17 @@ SELECT o.id,
                    'cor', t.cor, 'dentes', t.dentes) ORDER BY t.id), '[]'::jsonb)
         FROM vw_trabalho t
         WHERE t.ordem_trabalho_id = o.id) AS trabalhos,
-       o.natureza
+       o.natureza,
+       -- o progresso que a clínica vê: as etapas concluídas e o total, somando todos os trabalhos
+       -- da ordem (só os números; as etapas em si são internas do laboratório)
+       (SELECT count(*) FILTER (WHERE et.data_conclusao IS NOT NULL)
+        FROM etapa_trabalho et
+        JOIN trabalho t ON t.id = et.trabalho_id
+        WHERE t.ordem_trabalho_id = o.id AND t.eliminado_em IS NULL)::integer AS etapas_concluidas,
+       (SELECT count(*)
+        FROM etapa_trabalho et
+        JOIN trabalho t ON t.id = et.trabalho_id
+        WHERE t.ordem_trabalho_id = o.id AND t.eliminado_em IS NULL)::integer AS etapas_total
 FROM ordem_trabalho o
 JOIN cliente c          ON c.id = o.cliente_id
 JOIN utilizador uc      ON uc.id = o.criado_por
@@ -3109,6 +3119,8 @@ CREATE TRIGGER trg_etapa_trabalho_validar_inicio
 -- ---------------------------------------------------------------------
 -- T7. O progresso das etapas muda o estado da ordem
 --   * quando começa a primeira etapa, a ordem "Por iniciar" passa a "Em processamento";
+--   * a prova clínica não pára a produção: se a ordem está "Em prova" e uma etapa
+--     começa ou termina, a ordem volta a "Em processamento";
 --   * quando termina a última etapa de todos os trabalhos, a ordem passa a "Concluído".
 -- Este UPDATE à ordem dispara, por sua vez, os triggers T1, T2 e T3.
 -- ---------------------------------------------------------------------
@@ -3128,8 +3140,9 @@ BEGIN
     JOIN estado_ordem e   ON e.id = o.estado_ordem_id
     WHERE t.id = NEW.trabalho_id;
 
-    -- uma etapa começou
-    IF OLD.data_inicio IS NULL AND NEW.data_inicio IS NOT NULL AND v_estado = 'Por iniciar' THEN
+    -- uma etapa começou (na primeira, ou depois da prova)
+    IF OLD.data_inicio IS NULL AND NEW.data_inicio IS NOT NULL
+       AND v_estado IN ('Por iniciar', 'Em prova') THEN
         UPDATE ordem_trabalho
         SET estado_ordem_id = (SELECT id FROM estado_ordem WHERE designacao = 'Em processamento')
         WHERE id = v_ordem_id;
@@ -3147,6 +3160,11 @@ BEGIN
         IF n = 0 THEN
             UPDATE ordem_trabalho
             SET estado_ordem_id = (SELECT id FROM estado_ordem WHERE designacao = 'Concluído')
+            WHERE id = v_ordem_id;
+        -- ainda há etapas: se estava na prova, a produção continua
+        ELSIF v_estado = 'Em prova' THEN
+            UPDATE ordem_trabalho
+            SET estado_ordem_id = (SELECT id FROM estado_ordem WHERE designacao = 'Em processamento')
             WHERE id = v_ordem_id;
         END IF;
     END IF;
