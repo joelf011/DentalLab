@@ -50,6 +50,7 @@ export type IconName =
   | 'pause'
   | 'minus'
   | 'menu'
+  | 'grip'
 
 // Os ícones do site são todos desenhados aqui, em SVG. Não se usam símbolos de texto
 // (como ⌕, ◷ ou ☾) como ícones: dependem das fontes de cada sistema e, em muitos
@@ -275,6 +276,17 @@ const paths: Record<IconName, React.ReactNode> = {
   ),
   check: <path d="M20 6 9 17l-5-5" />,
   x: <path d="M18 6 6 18M6 6l12 12" />,
+  // 6 pontos: "pegar aqui para arrastar"
+  grip: (
+    <>
+      <circle cx="9" cy="6" r="1.2" fill="currentColor" />
+      <circle cx="15" cy="6" r="1.2" fill="currentColor" />
+      <circle cx="9" cy="12" r="1.2" fill="currentColor" />
+      <circle cx="15" cy="12" r="1.2" fill="currentColor" />
+      <circle cx="9" cy="18" r="1.2" fill="currentColor" />
+      <circle cx="15" cy="18" r="1.2" fill="currentColor" />
+    </>
+  ),
 }
 
 export function AppIcon({

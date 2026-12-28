@@ -15,7 +15,6 @@ import {
   Pagination,
   EmptyState,
   SkeletonRow,
-  Select,
   Modal,
   Input,
   Textarea,
@@ -124,6 +123,10 @@ interface Props {
 type SortKey = 'padrao' | 'prazo' | 'criadoEm' | 'ref' | 'status'
 type SortDir = 'asc' | 'desc'
 
+// O aspeto dos cinco filtros das Encomendas (todos iguais)
+const FILTRO =
+  'px-3 py-1.5 bg-[var(--surface)] border border-[var(--input-line)] rounded-sm text-[12px] text-[var(--ink)] focus:border-[var(--gold-ink)] focus:outline-none cursor-pointer'
+
 // Os 8 estados da BD (estados.ts), pela ordem em que uma ordem passa por eles
 const STATUS_OPTS: { value: string; label: string }[] = [
   { value: '', label: 'Todos os estados' },
@@ -136,7 +139,7 @@ function posicaoEstado(estado?: string) {
 }
 
 const NAT_OPTS: { value: string; label: string }[] = [
-  { value: '', label: 'Todas' },
+  { value: '', label: 'Todas as naturezas' },
   { value: 'fisico', label: 'Físico' },
   { value: 'digital', label: 'Digital' },
 ]
@@ -168,6 +171,44 @@ function resumoTrabalhos(encomenda: Encomenda) {
   const total = encomenda.trabalhos.length
   const tipos = encomenda.trabalhos.map((w) => w.tipoName).join(', ')
   return `${total} ${total === 1 ? 'trabalho' : 'trabalhos'}: ${tipos}`
+}
+
+// Quem está na etapa atual dos trabalhos da encomenda (a coluna "Responsável").
+// texto: "—" (sem etapa em curso), "Não atribuído", "Ana" ou "Ana +1";
+// nomes: todos os nomes, para o title; atribuido: falso quando não há ninguém.
+function responsaveis(encomenda: Encomenda) {
+  const estado = encomenda.dados.estadoOrdem ?? ''
+  if (['Em avaliação', 'Rejeitado', 'Concluído', 'Entregue'].includes(estado))
+    return { texto: '—', nomes: '', atribuido: false }
+  // Cada pessoa só conta uma vez, mesmo que tenha vários trabalhos
+  const nomes = [
+    ...new Set(
+      encomenda.trabalhos
+        .map((w) => w.responsavelName)
+        .filter((nome): nome is string => Boolean(nome) && nome !== '—'),
+    ),
+  ]
+  if (nomes.length === 0)
+    return { texto: 'Não atribuído', nomes: '', atribuido: false }
+  const primeiro = nomes[0].split(' ')[0]
+  const texto =
+    nomes.length === 1 ? nomes[0] : `${primeiro} +${nomes.length - 1}`
+  return { texto, nomes: nomes.join(', '), atribuido: true }
+}
+
+// O texto da coluna "Responsável": a cinzento quando não há nome
+function ColunaResponsavel({ encomenda }: { encomenda: Encomenda }) {
+  const r = responsaveis(encomenda)
+  return (
+    <p
+      title={r.nomes || r.texto}
+      className={`min-w-0 text-[11px] truncate ${
+        r.atribuido ? 'text-[var(--ink)]' : 'text-[var(--muted)]'
+      }`}
+    >
+      {r.texto}
+    </p>
+  )
 }
 
 // "Dentes 11, 12 · Cor A2"
@@ -223,7 +264,11 @@ export default function Trabalhos({
   const [loading, setLoading] = useState(true)
   const [erro, setErro] = useState('')
   const [mudarEstado, setMudarEstado] = useState<WorkOrder | null>(null)
-  const [aImprimir, setAImprimir] = useState<OrdemApi | null>(null)
+  // A ordem a imprimir e os trabalhos dela tal como vêm na lista (com as etapas)
+  const [aImprimir, setAImprimir] = useState<{
+    ordem: OrdemApi
+    trabalhos: WorkOrder[]
+  } | null>(null)
   const [search, setSearch] = useState('')
   const [filterStatus, setFilterStatus] = useState('')
   const [filterNat, setFilterNat] = useState<WorkNature | ''>('')
@@ -262,10 +307,11 @@ export default function Trabalhos({
       .finally(() => setLoading(false))
   }, [])
 
-  // Imprimir a ordem do trabalho: GET /ordens/:id (a ordem com todos os seus trabalhos)
-  const imprimir = (work: WorkOrder) => {
-    pedido<OrdemApi>('GET', `/ordens/${work.ordemId}`)
-      .then(setAImprimir)
+  // Imprimir a encomenda: GET /ordens/:id (a ordem com todos os seus trabalhos).
+  // Os trabalhos da lista vão junto, porque são eles que trazem as etapas.
+  const imprimir = (encomenda: Encomenda) => {
+    pedido<OrdemApi>('GET', `/ordens/${encomenda.dados.ordemId}`)
+      .then((ordem) => setAImprimir({ ordem, trabalhos: encomenda.trabalhos }))
       .catch((causa: Error) => window.alert(causa.message))
   }
 
@@ -465,16 +511,17 @@ export default function Trabalhos({
         )}
       </div>
 
-      {/* Filters */}
+      {/* Filtros: os cinco com o mesmo aspeto, cada um com o seu aria-label */}
       {showFilters && (
         <div className="flex items-center [&>*]:w-full [&>*]:max-w-full sm:[&>*]:w-auto gap-3 px-4 md:px-7 py-3 border-b border-[var(--line)] bg-[var(--surface)] flex-shrink-0 flex-wrap gap-y-2">
           <select
+            aria-label="Filtrar por estado"
             value={filterStatus}
             onChange={(e) => {
               setFilterStatus(e.target.value)
               setPage(1)
             }}
-            className="px-3 py-1.5 bg-[var(--surface)] border border-[var(--input-line)] rounded-sm text-[12px] text-[var(--ink)] focus:border-[var(--gold-ink)] focus:outline-none"
+            className={FILTRO}
           >
             {opcoesEstado.map((o) => (
               <option key={o.value} value={o.value}>
@@ -483,12 +530,13 @@ export default function Trabalhos({
             ))}
           </select>
           <select
+            aria-label="Filtrar por natureza"
             value={filterNat}
             onChange={(e) => {
               setFilterNat(e.target.value as WorkNature | '')
               setPage(1)
             }}
-            className="px-3 py-1.5 bg-[var(--surface)] border border-[var(--input-line)] rounded-sm text-[12px] text-[var(--ink)] focus:border-[var(--gold-ink)] focus:outline-none"
+            className={FILTRO}
           >
             {NAT_OPTS.map((o) => (
               <option key={o.value} value={o.value}>
@@ -497,12 +545,13 @@ export default function Trabalhos({
             ))}
           </select>
           <select
+            aria-label="Filtrar por cliente"
             value={filterCliente}
             onChange={(e) => {
               setFilterCliente(e.target.value)
               setPage(1)
             }}
-            className="px-3 py-1.5 bg-[var(--surface)] border border-[var(--input-line)] rounded-sm text-[12px] text-[var(--ink)] focus:border-[var(--gold-ink)] focus:outline-none"
+            className={FILTRO}
           >
             <option value="">Todos os clientes</option>
             {clientes.map((c) => (
@@ -511,30 +560,37 @@ export default function Trabalhos({
               </option>
             ))}
           </select>
-          <Select
-            label="Tipo"
+          <select
+            aria-label="Filtrar por tipo"
             value={filterType}
-            onChange={(value) => {
-              setFilterType(value)
+            onChange={(e) => {
+              setFilterType(e.target.value)
               setPage(1)
             }}
-            options={[
-              { value: '', label: 'Todos os tipos' },
-              ...tipos.map((type) => ({
-                value: type.nome,
-                label: type.nome,
-              })),
-            ]}
-          />
-          <Select
-            label="Prazo"
+            className={FILTRO}
+          >
+            <option value="">Todos os tipos</option>
+            {tipos.map((tipo) => (
+              <option key={tipo.id} value={tipo.nome}>
+                {tipo.nome}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Filtrar por prazo"
             value={filterDeadline}
-            onChange={(value) => {
-              setFilterDeadline(value as DeadlineFilter)
+            onChange={(e) => {
+              setFilterDeadline(e.target.value as DeadlineFilter)
               setPage(1)
             }}
-            options={DEADLINE_OPTIONS}
-          />
+            className={FILTRO}
+          >
+            {DEADLINE_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
           {activeFilters > 0 && (
             <button
               onClick={() => {
@@ -606,15 +662,18 @@ export default function Trabalhos({
                   onSort={handleSort}
                 />
               </div>
-              <div className="flex-1 min-w-0 grid grid-cols-3 gap-2">
-                <span className="text-[10px] font-mono text-[var(--muted)] uppercase tracking-wider">
+              <div className="flex-1 min-w-0 grid grid-cols-4 gap-2">
+                <span className="min-w-0 truncate text-[10px] font-mono text-[var(--muted)] uppercase tracking-wider">
                   Cliente · Médico
                 </span>
-                <span className="text-[10px] font-mono text-[var(--muted)] uppercase tracking-wider">
+                <span className="min-w-0 truncate text-[10px] font-mono text-[var(--muted)] uppercase tracking-wider">
                   Paciente
                 </span>
-                <span className="text-[10px] font-mono text-[var(--muted)] uppercase tracking-wider">
+                <span className="min-w-0 truncate text-[10px] font-mono text-[var(--muted)] uppercase tracking-wider">
                   Trabalhos
+                </span>
+                <span className="min-w-0 truncate text-[10px] font-mono text-[var(--muted)] uppercase tracking-wider">
+                  Responsável
                 </span>
               </div>
               <div className="w-20 flex-shrink-0">
@@ -672,7 +731,7 @@ export default function Trabalhos({
                           ? () => setMudarEstado(encomenda.dados)
                           : undefined
                       }
-                      onPrint={() => imprimir(encomenda.dados)}
+                      onPrint={() => imprimir(encomenda)}
                     />
                   ))}
                 </div>
@@ -691,7 +750,7 @@ export default function Trabalhos({
                           ? () => setMudarEstado(encomenda.dados)
                           : undefined
                       }
-                      onPrint={() => imprimir(encomenda.dados)}
+                      onPrint={() => imprimir(encomenda)}
                     />
                   ))}
                 </div>
@@ -709,7 +768,11 @@ export default function Trabalhos({
       </div>
 
       {aImprimir && (
-        <ImprimirOrdem ordem={aImprimir} onFim={() => setAImprimir(null)} />
+        <ImprimirOrdem
+          ordem={aImprimir.ordem}
+          trabalhosComEtapas={aImprimir.trabalhos}
+          onFim={() => setAImprimir(null)}
+        />
       )}
 
       {mudarEstado && (
@@ -838,6 +901,10 @@ function EncomendaCard({
           <p className="text-[11px] text-[var(--muted)] truncate">
             {resumoTrabalhos(encomenda)}
           </p>
+          <div className="flex items-center gap-1 text-[11px] text-[var(--muted)]">
+            <span className="flex-shrink-0">Responsável:</span>
+            <ColunaResponsavel encomenda={encomenda} />
+          </div>
         </div>
         <div className="flex flex-col items-end justify-between flex-shrink-0">
           {order.prazo ? (
@@ -921,7 +988,7 @@ function EncomendaRow({
             {order.ref}
           </span>
         </div>
-        <div className="flex-1 min-w-0 grid grid-cols-3 gap-2">
+        <div className="flex-1 min-w-0 grid grid-cols-4 gap-2">
           <div className="min-w-0">
             <p className="text-[12px] text-[var(--ink)] truncate">
               {order.clienteName}
@@ -945,6 +1012,9 @@ function EncomendaRow({
             <p className="min-w-0 text-[11px] text-[var(--muted)] truncate">
               {resumoTrabalhos(encomenda)}
             </p>
+          </div>
+          <div className="min-w-0 flex items-center">
+            <ColunaResponsavel encomenda={encomenda} />
           </div>
         </div>
         <div className="w-20 flex-shrink-0">
