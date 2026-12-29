@@ -21,6 +21,7 @@ export interface User {
   email: string
   role: UserRole
   avatar?: string
+  passwordTemporaria?: boolean // entrou com uma palavra-passe temporária: tem de a mudar
 }
 
 export interface WorkType {

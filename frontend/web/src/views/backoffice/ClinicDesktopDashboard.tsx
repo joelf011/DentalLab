@@ -11,6 +11,7 @@ import {
 } from '../../conversoes'
 import ClinicDesktopNewOrder from './ClinicDesktopNewOrder'
 import PedidoAlteracaoClinica from '../../components/PedidoAlteracaoClinica'
+import FormularioPalavraPasse from '../../components/FormularioPalavraPasse'
 import ClinicDesktopOrderDetail from './ClinicDesktopOrderDetail'
 import { AppIcon } from '../../components/icons'
 
@@ -353,6 +354,19 @@ export default function ClinicDesktopDashboard({
             ))}
           </div>
           {clinic && <PedidoAlteracaoClinica clinica={clinic} />}
+          {/* A palavra-passe muda-se logo (não precisa da aprovação do laboratório) */}
+          <div className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-xl p-5 space-y-4">
+            <div>
+              <p className="text-[14px] font-semibold text-[#1F2937]">
+                Palavra-passe
+              </p>
+              <p className="text-[12px] text-[#64748B] mt-1">
+                Escreva a palavra-passe atual e a nova. Muda logo, sem precisar
+                da aprovação do laboratório.
+              </p>
+            </div>
+            <FormularioPalavraPasse />
+          </div>
         </div>
       </div>
     )

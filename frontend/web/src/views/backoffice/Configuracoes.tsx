@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ErroApi, pedido } from '../../api'
 import { Erro, acao, campo, useFormulario } from '../../formularios'
 import type { User } from '../../data'
+import FormularioPalavraPasse from '../../components/FormularioPalavraPasse'
 
 const campos = {
   Laboratório: {
@@ -13,15 +14,16 @@ const campos = {
     apresentacao: 'Apresentação',
   },
   Conta: { nome: 'Nome', email: 'Email' },
-  Segurança: {
-    password_atual: 'Palavra-passe atual',
-    password_nova: 'Nova palavra-passe',
-    confirmar: 'Confirmar nova palavra-passe',
-  },
 }
-type Secao = keyof typeof campos
+// Os separadores: a Segurança é a mudança da palavra-passe (FormularioPalavraPasse)
+const SECOES = ['Laboratório', 'Conta', 'Segurança'] as const
+type Secao = (typeof SECOES)[number]
 type Props = { user: User; onUser: (user: User) => void }
-function Formulario({ secao, user, onUser }: Props & { secao: Secao }) {
+function Formulario({
+  secao,
+  user,
+  onUser,
+}: Props & { secao: keyof typeof campos }) {
   const [dados, setDados] = useState<Record<string, string>>(
     secao === 'Conta' ? { nome: user.name, email: user.email } : {},
   )
@@ -64,59 +66,38 @@ function Formulario({ secao, user, onUser }: Props & { secao: Secao }) {
   function guardar() {
     setAviso('')
     const problemas: Record<string, string> = {}
-    if (secao !== 'Segurança') {
-      if (!dados.nome?.trim() || dados.nome.trim().length > 150)
-        problemas.nome = 'Indique um nome até 150 caracteres.'
-      if (
-        (secao === 'Conta' || dados.email) &&
-        !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(dados.email ?? '')
-      )
-        problemas.email = 'Indique um email válido.'
-      if (dados.nif && !/^\d{9}$/.test(dados.nif))
-        problemas.nif = 'Indique nove algarismos.'
-    } else {
-      if (!dados.password_atual)
-        problemas.password_atual = 'Indique a palavra-passe atual.'
-      if (
-        !dados.password_nova ||
-        dados.password_nova.length < 8 ||
-        dados.password_nova.length > 72
-      )
-        problemas.password_nova = 'Use entre 8 e 72 caracteres.'
-      if (dados.confirmar !== dados.password_nova)
-        problemas.confirmar = 'As palavras-passe devem coincidir.'
-    }
+    if (!dados.nome?.trim() || dados.nome.trim().length > 150)
+      problemas.nome = 'Indique um nome até 150 caracteres.'
+    if (
+      (secao === 'Conta' || dados.email) &&
+      !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(dados.email ?? '')
+    )
+      problemas.email = 'Indique um email válido.'
+    if (dados.nif && !/^\d{9}$/.test(dados.nif))
+      problemas.nif = 'Indique nove algarismos.'
     if (Object.keys(problemas).length) {
       setErros(problemas)
       return
     }
     executar(async () => {
-      if (secao === 'Segurança') {
-        await pedido('PUT', '/conta/palavra-passe', {
-          password_atual: dados.password_atual,
-          password_nova: dados.password_nova,
+      const alterados = Object.fromEntries(
+        Object.entries(dados)
+          .filter(([chave, valor]) => valor !== base[chave])
+          .map(([chave, valor]) => [chave, valor.trim()]),
+      )
+      if (!Object.keys(alterados).length) return
+      await pedido(
+        'PATCH',
+        secao === 'Conta' ? '/utilizadores/' + user.id : '/laboratorio',
+        alterados,
+      )
+      if (secao === 'Conta')
+        onUser({
+          ...user,
+          name: dados.nome.trim(),
+          email: dados.email.trim(),
         })
-        setDados({})
-      } else {
-        const alterados = Object.fromEntries(
-          Object.entries(dados)
-            .filter(([chave, valor]) => valor !== base[chave])
-            .map(([chave, valor]) => [chave, valor.trim()]),
-        )
-        if (!Object.keys(alterados).length) return
-        await pedido(
-          'PATCH',
-          secao === 'Conta' ? '/utilizadores/' + user.id : '/laboratorio',
-          alterados,
-        )
-        if (secao === 'Conta')
-          onUser({
-            ...user,
-            name: dados.nome.trim(),
-            email: dados.email.trim(),
-          })
-        setBase(dados)
-      }
+      setBase(dados)
       setAviso('Alterações guardadas.')
     })
   }
@@ -146,13 +127,7 @@ function Formulario({ secao, user, onUser }: Props & { secao: Secao }) {
             {label}
             <input
               className={campo}
-              type={
-                secao === 'Segurança'
-                  ? 'password'
-                  : chave === 'email'
-                    ? 'email'
-                    : 'text'
-              }
+              type={chave === 'email' ? 'email' : 'text'}
               value={dados[chave] ?? ''}
               onChange={(event) =>
                 setDados({ ...dados, [chave]: event.target.value })
@@ -189,7 +164,7 @@ export function Conta(props: Props) {
           Para mudar o nome ou o email, fale com o Administrador.
         </p>
       </dl>
-      <Formulario secao="Segurança" {...props} />
+      <FormularioPalavraPasse titulo="Segurança" />
     </div>
   )
 }
@@ -200,7 +175,7 @@ export default function Configuracoes(props: Props) {
     <div className="flex-1 overflow-y-auto p-7 space-y-6">
       <h1 className="font-serif text-2xl">Configurações</h1>
       <nav className="flex gap-4">
-        {(Object.keys(campos) as Secao[]).map((chave) => (
+        {SECOES.map((chave) => (
           <button
             key={chave}
             aria-pressed={chave === secao}
@@ -211,7 +186,11 @@ export default function Configuracoes(props: Props) {
           </button>
         ))}
       </nav>
-      <Formulario key={secao} secao={secao} {...props} />
+      {secao === 'Segurança' ? (
+        <FormularioPalavraPasse titulo="Segurança" />
+      ) : (
+        <Formulario key={secao} secao={secao} {...props} />
+      )}
     </div>
   )
 }

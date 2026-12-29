@@ -5,6 +5,7 @@ import type { User, UserRole } from './data'
 import { Avatar, RoleBadge } from './components/ui'
 import Login from './views/auth/Login'
 import RecuperarPalavraPasse from './views/auth/RecuperarPalavraPasse'
+import PalavraPasseTemporaria from './views/auth/PalavraPasseTemporaria'
 import Dashboard from './views/backoffice/Dashboard'
 import Trabalhos, { type GrupoPainel } from './views/backoffice/Trabalhos'
 import TrabalhoDetalhe from './views/backoffice/TrabalhoDetalhe'
@@ -638,6 +639,16 @@ export default function App() {
 
   if (!user)
     return <Login onLogin={handleLabLogin} onBack={() => navigate('#/')} />
+
+  // Entrou com uma palavra-passe temporária: escolhe uma nova antes de continuar
+  if (user.passwordTemporaria)
+    return (
+      <PalavraPasseTemporaria
+        nome={user.name}
+        onMudada={() => setUser({ ...user, passwordTemporaria: false })}
+        onSair={handleLogout}
+      />
+    )
 
   // O Administrador abre o trabalho nas Encomendas; o colaborador fica na secção
   // de onde veio (ex.: Os Meus Trabalhos), para o "voltar" o levar lá

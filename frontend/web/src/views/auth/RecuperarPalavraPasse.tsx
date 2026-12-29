@@ -3,6 +3,7 @@ import BrandLogo from '../../components/BrandLogo'
 import { pedido } from '../../api'
 import { ThemeToggle } from '../../theme'
 import { AppIcon } from '../../components/icons'
+import CampoPalavraPasse from '../../components/CampoPalavraPasse'
 
 // Página "Recuperar palavra-passe": abre-se pelo link do email (#/recuperar?codigo=...),
 // pedido no "Esqueci-me da palavra-passe" do login.
@@ -104,9 +105,8 @@ export default function RecuperarPalavraPasse({
                   >
                     Palavra-passe nova
                   </label>
-                  <input
+                  <CampoPalavraPasse
                     id="recuperar-nova"
-                    type="password"
                     required
                     maxLength={72}
                     value={nova}
@@ -123,9 +123,8 @@ export default function RecuperarPalavraPasse({
                   >
                     Confirmar a palavra-passe nova
                   </label>
-                  <input
+                  <CampoPalavraPasse
                     id="recuperar-confirmar"
-                    type="password"
                     required
                     maxLength={72}
                     value={confirmar}
