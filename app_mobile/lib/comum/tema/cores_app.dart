@@ -5,13 +5,13 @@ import 'package:flutter/material.dart';
 // tal como se usa Colors.blue. Não escrever Color(0xFF...) nos ecrãs.
 class CoresApp {
   static const dourado = Color(0xFFC9A227); // botões principais
-  static const douradoEscuro = Color(0xFF8A6F14); // texto sobre dourado claro
+  static const douradoEscuro = Color(0xFF806712); // texto sobre dourado claro
   static const douradoClaro = Color(0xFFF7F2E7); // fundos suaves
   static const fundo = Color(0xFFF3F4F6); // fundo dos ecrãs
   static const superficie = Color(0xFFFFFFFF); // cartões e barras
   static const textoForte = Color(0xFF1F2937); // títulos
   static const texto = Color(0xFF475569); // texto normal
-  static const textoSuave = Color(0xFF64748B); // legendas
+  static const textoSuave = Color(0xFF5F6B7E); // legendas
   static const linha = Color(0xFFE5E7EB); // contornos e divisões
   static const sucesso = Color(0xFF047857); // concluído
   static const sucessoClaro = Color(0xFFECFDF5);
