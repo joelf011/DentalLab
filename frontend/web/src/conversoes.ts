@@ -234,6 +234,7 @@ export function paraUser(utilizador: UtilizadorSessaoApi): User {
     name: utilizador.nome,
     email: utilizador.email,
     role: paraPerfil(utilizador.cargo),
+    passwordTemporaria: utilizador.password_temporaria,
   }
 }
 

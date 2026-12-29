@@ -13,7 +13,9 @@ String? validarEmail(String? valor) {
   return null;
 }
 
+// As mesmas regras da API: entre 8 e 72 caracteres
 String? validarPalavraPasse(String? valor) {
   if (valor == null || valor.length < 8) return 'Use pelo menos 8 caracteres.';
+  if (valor.length > 72) return 'Use no máximo 72 caracteres.';
   return null;
 }

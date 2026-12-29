@@ -6,6 +6,7 @@ import { paraUser, type UtilizadorSessaoApi } from '../../conversoes'
 
 import { ThemeToggle } from '../../theme'
 import { AppIcon } from '../../components/icons'
+import CampoPalavraPasse from '../../components/CampoPalavraPasse'
 
 interface LoginProps {
   onLogin: (user: User) => void
@@ -113,10 +114,14 @@ export default function Login({ onLogin, onBack, onSwitchApp }: LoginProps) {
                 </p>
                 <form onSubmit={handleForgot} className="space-y-4">
                   <div className="space-y-1">
-                    <label className="text-[10px] font-mono text-[var(--muted)] uppercase tracking-wider">
+                    <label
+                      htmlFor="recuperar-email"
+                      className="text-[10px] font-mono text-[var(--muted)] uppercase tracking-wider"
+                    >
                       E-mail
                     </label>
                     <input
+                      id="recuperar-email"
                       type="email"
                       required
                       maxLength={254}
@@ -189,10 +194,14 @@ export default function Login({ onLogin, onBack, onSwitchApp }: LoginProps) {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <label className="text-[11px] font-medium text-[var(--ink)]">
+            <label
+              htmlFor="entrar-email"
+              className="text-[11px] font-medium text-[var(--ink)]"
+            >
               E-mail
             </label>
             <input
+              id="entrar-email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -204,11 +213,14 @@ export default function Login({ onLogin, onBack, onSwitchApp }: LoginProps) {
           </div>
 
           <div className="space-y-2">
-            <label className="text-[11px] font-medium text-[var(--ink)]">
+            <label
+              htmlFor="entrar-palavra-passe"
+              className="text-[11px] font-medium text-[var(--ink)]"
+            >
               Palavra-passe
             </label>
-            <input
-              type="password"
+            <CampoPalavraPasse
+              id="entrar-palavra-passe"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required

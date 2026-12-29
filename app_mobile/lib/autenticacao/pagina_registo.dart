@@ -24,6 +24,7 @@ class _PaginaRegistoState extends State<PaginaRegisto> {
   late TextEditingController _controladorContacto;
   late TextEditingController _controladorEmail;
   late TextEditingController _controladorPalavraPasse;
+  late TextEditingController _controladorConfirmar;
   int _passo = 1;
   bool _aRegistar = false;
 
@@ -36,6 +37,7 @@ class _PaginaRegistoState extends State<PaginaRegisto> {
     _controladorContacto = TextEditingController();
     _controladorEmail = TextEditingController();
     _controladorPalavraPasse = TextEditingController();
+    _controladorConfirmar = TextEditingController();
   }
 
   @override
@@ -46,6 +48,7 @@ class _PaginaRegistoState extends State<PaginaRegisto> {
     _controladorContacto.dispose();
     _controladorEmail.dispose();
     _controladorPalavraPasse.dispose();
+    _controladorConfirmar.dispose();
     super.dispose();
   }
 
@@ -184,6 +187,14 @@ class _PaginaRegistoState extends State<PaginaRegisto> {
     ];
   }
 
+  // A confirmação tem de ser igual à palavra-passe escrita em cima
+  String? _validarConfirmacao(String? valor) {
+    if (valor != _controladorPalavraPasse.text) {
+      return 'As palavras-passe não coincidem.';
+    }
+    return null;
+  }
+
   List<Widget> _camposDeAcesso() {
     return [
       CampoTexto(
@@ -200,6 +211,13 @@ class _PaginaRegistoState extends State<PaginaRegisto> {
         dica: 'Mínimo 8 caracteres',
         oculto: true,
         validador: validarPalavraPasse,
+      ),
+      const SizedBox(height: 16),
+      CampoTexto(
+        etiqueta: 'Confirmar palavra-passe',
+        controlador: _controladorConfirmar,
+        oculto: true,
+        validador: _validarConfirmacao,
       ),
       const SizedBox(height: 16),
       Container(
